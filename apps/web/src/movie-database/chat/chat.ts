@@ -67,8 +67,13 @@ export async function chat({
     },
     providerOptions: chatProviderOptions,
     stopWhen: isStepCount(8),
-    prepareStep: ({ messages, model }) => ({
-      messages: addCacheControlToMessages({ messages, model }),
+    // Do not use `messages` here: it keeps the cache breakpoint of every
+    // earlier step, and the API accepts at most 4.
+    prepareStep: ({ initialMessages, responseMessages, model }) => ({
+      messages: addCacheControlToMessages({
+        messages: [...initialMessages, ...responseMessages],
+        model,
+      }),
     }),
   });
 }
