@@ -6,7 +6,7 @@ import { addCacheControlToMessages } from "./add-cache-control-to-messages";
 function anthropicModel() {
   return new MockLanguageModelV3({
     provider: "anthropic",
-    modelId: "claude-sonnet-4-6",
+    modelId: "claude-sonnet-5-6",
   });
 }
 

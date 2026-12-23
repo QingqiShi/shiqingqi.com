@@ -2,7 +2,7 @@ import "server-only";
 import { getAnthropicProvider } from "@tuja/server-clients/get-anthropic-provider";
 import type { AssistantModel } from "./types.ts";
 
-const AGENT_MODEL_ID = "claude-sonnet-5-5";
+const AGENT_MODEL_ID = "claude-sonnet-5-6";
 const READER_MODEL_ID = "claude-haiku-5-5";
 
 export interface AgentModels {

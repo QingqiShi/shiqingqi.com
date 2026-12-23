@@ -17,11 +17,11 @@ interface Price {
   search: number;
 }
 
-/** Claude Sonnet 5.5, US dollars per million tokens, and per web search. */
+/** Claude Sonnet 5.6, US dollars per million tokens, and per web search. */
 const SONNET_PRICE: Price = {
   input: 2,
   cacheWrite: 2.5,
-  cacheRead: 0.2,
+  cacheRead: 0.1,
   output: 10,
   search: 0.01,
 };

@@ -22,7 +22,7 @@ export const USAGE_WARNING_RATIO = 0.6;
  * per-message costs low until that point, so no intermediate clearing is
  * needed.
  *
- * Claude Sonnet 5.5 has a 1M context window. The production threshold
+ * Claude Sonnet 5.6 has a 1M context window. The production threshold
  * (100k) avoids quality degradation ("context rot") that occurs well before
  * the hard limit.
  */

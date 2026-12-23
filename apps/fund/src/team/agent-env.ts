@@ -33,7 +33,9 @@ const PASSED_ON = [
  * only the host variables that the process needs to find the subscription
  * login. It also sets variables that give each subagent `subagentModel`
  * (unless the agent's call or the subagent's type names another model), keep
- * the account's connectors out, and bound what a long agent session costs.
+ * the account's connectors out, bound what a long agent session costs, and
+ * fix the versions of `sonnet` and `opus`: the first start of a new Agent SDK
+ * release once ran `sonnet` on the version before.
  *
  * The process gets no API key, no other `CLAUDE_*` or `ANTHROPIC_*` setting,
  * and nothing from the app's env files, because an API key would outrank the
@@ -57,6 +59,8 @@ export function agentEnv(
   env.HOME = home;
   if (claudeToken !== undefined) env.CLAUDE_CODE_OAUTH_TOKEN = claudeToken;
   env.CLAUDE_CODE_SUBAGENT_MODEL = subagentModel;
+  env.ANTHROPIC_DEFAULT_SONNET_MODEL = "claude-sonnet-5-6";
+  env.ANTHROPIC_DEFAULT_OPUS_MODEL = "claude-opus-5-6";
   env.ENABLE_CLAUDEAI_MCP_SERVERS = "false";
   env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = "400000";
   env.CLAUDE_CODE_PROMPT_CACHE_TTL = "5m";

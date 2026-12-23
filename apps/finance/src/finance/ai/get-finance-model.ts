@@ -5,7 +5,7 @@ import "server-only";
 import type { LabellingModel } from "./label-bank-transactions.ts";
 
 const LABELLING_MODEL_ID = "jev-1.13.0";
-const INSTRUCTION_CHANGE_MODEL_ID = "claude-sonnet-5-5";
+const INSTRUCTION_CHANGE_MODEL_ID = "claude-sonnet-5-6";
 const INSTITUTION_DOMAIN_MODEL_ID = "claude-haiku-5-5";
 
 const models = new Map<string, LanguageModel>();
