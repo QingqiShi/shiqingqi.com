@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { AgentModel } from "./model-presets.ts";
+import type { ModelPreset } from "./model-presets.ts";
 
 /** The file with the long-lived subscription token from `claude setup-token`, when the user has saved one. */
 export const CLAUDE_TOKEN_FILE = path.join(
@@ -31,11 +31,12 @@ const PASSED_ON = [
 /**
  * Builds the environment of the agent process that runs an agent. It passes
  * only the host variables that the process needs to find the subscription
- * login. It also sets variables that give each subagent `subagentModel`
- * (unless the agent's call or the subagent's type names another model), keep
- * the account's connectors out, bound what a long agent session costs, and
- * fix the versions of `sonnet` and `opus`: the first start of a new Agent SDK
- * release once ran `sonnet` on the version before.
+ * login. It also sets variables that give each subagent the preset's model,
+ * keep the account's connectors out, bound what a long agent session costs,
+ * and fix the versions of `sonnet` and `opus`: the first start of a new Agent
+ * SDK release once ran `sonnet` on the version before. Unless the preset
+ * forces its subagent model, the agent's call or the subagent's type can name
+ * another one.
  *
  * The process gets no API key, no other `CLAUDE_*` or `ANTHROPIC_*` setting,
  * and nothing from the app's env files, because an API key would outrank the
@@ -48,7 +49,7 @@ const PASSED_ON = [
 export function agentEnv(
   hostEnv: Partial<Record<string, string>>,
   home: string,
-  subagentModel: AgentModel,
+  preset: Pick<ModelPreset, "subagent" | "forceSubagent">,
   claudeToken?: string,
 ): Record<string, string> {
   const env: Record<string, string> = {};
@@ -58,7 +59,8 @@ export function agentEnv(
   }
   env.HOME = home;
   if (claudeToken !== undefined) env.CLAUDE_CODE_OAUTH_TOKEN = claudeToken;
-  env.CLAUDE_CODE_SUBAGENT_MODEL = subagentModel;
+  env.CLAUDE_CODE_SUBAGENT_MODEL = preset.subagent;
+  if (preset.forceSubagent) env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1";
   env.ANTHROPIC_DEFAULT_SONNET_MODEL = "claude-sonnet-5-6";
   env.ANTHROPIC_DEFAULT_OPUS_MODEL = "claude-opus-5-6";
   env.ENABLE_CLAUDEAI_MCP_SERVERS = "false";

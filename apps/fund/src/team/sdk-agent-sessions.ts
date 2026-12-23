@@ -174,12 +174,7 @@ export class SdkAgentSessions implements AgentSessions {
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),
-          env: agentEnv(
-            process.env,
-            folders.agentHome,
-            preset.subagent,
-            claudeToken,
-          ),
+          env: agentEnv(process.env, folders.agentHome, preset, claudeToken),
           ...(sessionId === undefined ? {} : { resume: sessionId }),
         },
       });

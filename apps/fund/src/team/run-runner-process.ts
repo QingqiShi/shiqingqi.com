@@ -270,7 +270,7 @@ export async function runRunnerProcess({
     });
 
     log(
-      `Models: pm ${preset.pm}, the researcher and bear-case sub-agents ${preset.subagent}, any other sub-agent ${preset.subagent} unless the call names another${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
+      `Models: pm ${preset.pm}, the researcher and bear-case sub-agents ${preset.subagent}, any other sub-agent ${preset.subagent}${preset.forceSubagent ? "" : " unless the call names another"}${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
     );
 
     try {

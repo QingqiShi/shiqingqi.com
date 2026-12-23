@@ -1,10 +1,11 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
+import { claudeModelId } from "@tuja/server-clients/claude-model-id";
 import type { LanguageModel } from "ai";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import type { ToolCallSummary } from "./types";
 
-const JUDGE_MODEL = "claude-sonnet-5-6";
+const JUDGE_MODEL = claudeModelId("claude-sonnet-5-6");
 
 let cachedModel: LanguageModel | null = null;
 

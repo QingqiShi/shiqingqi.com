@@ -8,19 +8,22 @@ export interface ModelPreset {
   pm: AgentModel;
   /** The model of the researcher and bear-case sub-agents, and of any other sub-agent when the call names no model. */
   subagent: AgentModel;
+  /** Every sub-agent runs on `subagent`, also when a call names another model. */
+  forceSubagent?: true;
   effort?: EffortLevel;
 }
 
 /**
  * The presets. A runner process uses `development` unless it is asked for
- * `live` by name: the user decides when the stronger models run. A call of
- * a sub-agent other than the researcher and the bear case can still name
- * any model for that sub-agent.
+ * `live` by name: the user decides when the stronger models run. On `live`,
+ * a call of a sub-agent other than the researcher and the bear case can
+ * still name any model for that sub-agent.
  */
 export const MODEL_PRESETS: Record<"development" | "live", ModelPreset> = {
   development: {
     pm: "haiku",
     subagent: "haiku",
+    forceSubagent: true,
   },
   live: {
     pm: "fable",

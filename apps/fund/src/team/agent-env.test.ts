@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agentEnv } from "./agent-env.ts";
+import { MODEL_PRESETS } from "./model-presets.ts";
 
 const HOST = {
   PATH: "/usr/bin:/bin",
@@ -11,7 +12,7 @@ const HOST = {
 
 describe("agentEnv", () => {
   it("gives the agent process no credential of the host", () => {
-    const env = agentEnv(HOST, "/team/agent-home", "haiku");
+    const env = agentEnv(HOST, "/team/agent-home", MODEL_PRESETS.development);
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
     expect(env.FUND_RUNNER_SECRET).toBeUndefined();
@@ -19,8 +20,21 @@ describe("agentEnv", () => {
   });
 
   it("signs in with the saved token, not the host's", () => {
-    const env = agentEnv(HOST, "/team/agent-home", "haiku", "saved-token");
+    const env = agentEnv(
+      HOST,
+      "/team/agent-home",
+      MODEL_PRESETS.development,
+      "saved-token",
+    );
     expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe("saved-token");
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+  });
+
+  it("runs every sub-agent on Haiku in development, also when a call names another model", () => {
+    const development = agentEnv(HOST, "/home", MODEL_PRESETS.development);
+    expect(development.CLAUDE_CODE_SUBAGENT_MODEL).toBe("haiku");
+    expect(development.CLAUDE_CODE_SUBAGENT_MODEL_FORCE).toBe("1");
+    const live = agentEnv(HOST, "/home", MODEL_PRESETS.live);
+    expect(live.CLAUDE_CODE_SUBAGENT_MODEL_FORCE).toBeUndefined();
   });
 });
