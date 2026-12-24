@@ -9,7 +9,7 @@ import {
   type CaseCondition,
 } from "../decisions/decisions-schema.ts";
 import { loadCurrentViews } from "../decisions/load-current-views.ts";
-import { investorNotesSince } from "../desk/get-investor-notes.ts";
+import { getInvestorNotes } from "../desk/get-investor-notes.ts";
 import { fills, orders } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { loadPriceSplits } from "../ledger/load-price-splits.ts";
@@ -365,7 +365,7 @@ export async function loadSessionOpening(
       checkOn: view.checkOn,
     })),
     orders: await changedOrders(db, since, today),
-    investorNotes: await investorNotesSince(db, since),
+    investorNotes: (await getInvestorNotes(db, teamSessionId)).length,
     deskNotes: await deskNotesSince(db, since),
     dueReminders: reminders.length,
     unconfirmedSplits: state.unconfirmedSplits.length,
