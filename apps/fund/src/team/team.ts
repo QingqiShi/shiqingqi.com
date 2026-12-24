@@ -3,6 +3,7 @@ import {
   allowedNames,
   BUILT_IN_TOOLS,
   agentTools,
+  hasBrowser,
   orderAction,
 } from "./agent-tools.ts";
 import { DeliveryFile } from "./delivery-file.ts";
@@ -387,7 +388,9 @@ export class Team {
 
   /** The system prompt of the agents. */
   promptOf(): string {
-    return systemPrompt(this.#options.language);
+    return systemPrompt(this.#options.language, {
+      browser: hasBrowser(this.builtInTools()),
+    });
   }
 
   /** The built-in tools of the Claude Agent SDK that an agent session offers. None when the options give stand-in web tools. */

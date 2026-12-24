@@ -97,9 +97,9 @@ export function pageText(
 }
 
 /**
- * Stand-ins for the web tools of the Claude Agent SDK in a scenario's team
- * session, under the same names. WebSearch finds only the scenario's
- * articles, and WebFetch reaches only their pages.
+ * Stand-ins for the web in a scenario's team session, under the names of the
+ * Claude Agent SDK's web tools. WebSearch finds only the scenario's
+ * articles, and WebFetch reaches only their pages, in place of the browser.
  */
 export function standInWeb(
   articles: readonly ScenarioArticle[],

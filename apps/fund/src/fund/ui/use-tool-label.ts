@@ -1,4 +1,5 @@
 import { t } from "@tuja/i18n";
+import { isBrowserTool } from "./is-browser-tool.ts";
 
 /** What an agent in a turn is doing, from the tool it called last in the turn: a few words short enough to fit under its seat in the room. */
 export function useToolLabel(): (tool: string | null) => string {
@@ -48,5 +49,9 @@ export function useToolLabel(): (tool: string | null) => string {
     write_ideal_portfolio: t({ en: "Building from cash", zh: "从零搭组合" }),
     resolve_differences: t({ en: "Settling differences", zh: "处理差异" }),
   };
-  return (tool) => (tool === null ? thinking : (labels[tool] ?? tool));
+  const browsing = t({ en: "Using a browser", zh: "用浏览器" });
+  return (tool) => {
+    if (tool === null) return thinking;
+    return labels[tool] ?? (isBrowserTool(tool) ? browsing : tool);
+  };
 }

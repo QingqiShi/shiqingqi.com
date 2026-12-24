@@ -12,7 +12,7 @@ Yahoo Finance's news pages list the day's stories from its editors and the news 
 - The economy: https://finance.yahoo.com/topic/economic-news/
 - Everything, newest first: https://finance.yahoo.com/topic/latest-news/
 
-Read a page with WebFetch. WebFetch hands the page to a smaller model with your prompt, so ask it for every headline word for word, with its source, its time and the ticker symbols shown next to it; a summary loses the stories you did not know to ask about. A page gives a few dozen stories, from the last few hours to the last day or two. Its times are relative to when you read it, such as "3h ago".
+Read a page with your browser tools. The text of the whole page gives every headline with its source and time; the ticker symbols are next to it. A page gives a few dozen stories, from the last few hours to the last day or two. Its times are relative to when you read it, such as "3h ago".
 
 A page is Yahoo's selection, not all the news. The yfinance skill shows how to get the day's biggest gainers and losers, and every story Yahoo has about a symbol, in your own code.
 

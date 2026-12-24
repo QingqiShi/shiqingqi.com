@@ -92,7 +92,7 @@ function bashDescription(agent: TeamAgent, folders: TeamFolders): string {
 - ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes and scripts here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
 - ${folders.files}: the team folder. The fund saves every version of each file in it.
 - ${folders.logs} (read-only): sessions/ holds one file per session, with the session's own entries (when work began, was interrupted, resumed and ended), named by the session's date (a second session on a date adds -2, a third -3). metrics/ holds one file per session, with how long you worked, which tool calls failed, and token usage. orders.json holds every order, as get_orders gives it. trade-log.json is the trade log, with the corrections of closes.
-- ${folders.research} (read-only): where get_data saves the data it gives as files, and where the fund saves each run of its screen (screen/).`;
+- ${folders.research} (read-only): where get_data saves the data it gives as files, where the fund saves each run of its screen (screen/), and where your browser saves downloads and pictures (browser/pm/).`;
 }
 
 function bashTool(

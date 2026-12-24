@@ -3,6 +3,7 @@ import { z } from "zod";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
+import { BROWSER_SERVERS, browserTools } from "./browser-server.ts";
 import { failedChecks, pmUnavailableNote } from "./finish-day.ts";
 import type { OpeningFacts } from "./load-opening-facts.ts";
 import { LogsFolder } from "./logs-folder.ts";
@@ -250,11 +251,12 @@ describe("what the portfolio manager sees", () => {
     }
   });
 
-  it("lets the agent session call exactly its tools and the built-in tools of the Claude Agent SDK, the Agent tool for sub-agents included", () => {
+  it("lets the agent session call exactly its tools, its browser and the built-in tools of the Claude Agent SDK, the Agent tool for sub-agents included", () => {
     expect(team.allowedTools(pm).toSorted()).toEqual(
       [
         ...[...own].map((name) => `mcp__fund__${name}`),
         ...team.builtInTools(),
+        ...Object.values(BROWSER_SERVERS).flatMap(browserTools),
       ].toSorted(),
     );
     expect(team.builtInTools()).toContain("Agent");
@@ -323,6 +325,33 @@ describe("the sub-agents", () => {
     }
     expect([...SUBAGENT_FUND_TOOLS].toSorted()).toEqual(
       ["WebSearch", "WebFetch", "get_data"].toSorted(),
+    );
+  });
+
+  it("each browse in a browser of their own, without the tools that run code or send files from outside the sandbox", () => {
+    const browsing = subagents(
+      { subagent: "haiku" },
+      { command: "browser-command" },
+    );
+    const servers = Object.values(browsing).map(
+      ({ tools = [], disallowedTools, mcpServers }) => {
+        const [server] = Object.keys(
+          z.record(z.string(), z.unknown()).parse(mcpServers?.[0]),
+        );
+        expect(
+          tools.filter((name) => name.includes("browser")).toSorted(),
+        ).toEqual(browserTools(server).toSorted());
+        expect(disallowedTools).toContain(
+          `mcp__${server}__browser_run_code_unsafe`,
+        );
+        return server;
+      },
+    );
+    expect(new Set([BROWSER_SERVERS.pm, ...servers]).size).toBe(3);
+    expect(browserTools(BROWSER_SERVERS.pm)).not.toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/run_code|file_upload|browser_drop/),
+      ]),
     );
   });
 
