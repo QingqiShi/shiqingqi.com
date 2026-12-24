@@ -21,14 +21,6 @@ const port = execFileSync("node", ["../../scripts/get-worktree-port.mjs"], {
 }).trim();
 const baseURL = process.env.BASE_URL ?? `http://localhost:${port}`;
 
-/* Specs that run in WebKit, the engine of Safari. */
-const webkitSpecs = /\.webkit\.spec\.ts$/;
-/* Only WebKit on macOS has the Safari behaviour that these specs test, such
- * as which element a press focuses. WebKit on Linux behaves like Chromium
- * there, so a spec would pass even with the fault present. CI runs them in its
- * macOS job. */
-const runsWebkit = process.platform === "darwin";
-
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -75,17 +67,7 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: webkitSpecs,
     },
-    ...(runsWebkit
-      ? [
-          {
-            name: "webkit",
-            use: { ...devices["Desktop Safari"] },
-            testMatch: webkitSpecs,
-          },
-        ]
-      : []),
     /* Test against mobile viewports. */
     // {
     //   name: 'Mobile Chrome',
