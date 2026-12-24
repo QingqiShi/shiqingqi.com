@@ -118,7 +118,7 @@ function segment(
   } = {},
 ) {
   return {
-    v: 3,
+    v: 4,
     agentSessionId,
     name,
     etag,
@@ -271,6 +271,37 @@ describe("a transcript stream", () => {
       "If-None-Match": growing.headers.get("ETag") ?? "",
     });
     expect(unchanged.status).toBe(304);
+  });
+
+  it("keeps a sub-agent's transcript apart from the transcript of the agent that started it", async () => {
+    const teamSession = await openSession();
+    const subagent = "toolu_01ResearcherCall";
+    await call(segment(FIRST, 0, 1), { teamSession });
+    await call({ ...segment(SECOND, 0, 2), subagent }, { teamSession });
+
+    const sessionsOf = async (agent: string) =>
+      (
+        await loadTranscriptIndex(db, store, {
+          teamSessionId: teamSession,
+          agent,
+        })
+      )?.agentSessions.map(({ id }) => id);
+    expect(await sessionsOf("pm")).toEqual([FIRST]);
+    expect(await sessionsOf(subagent)).toEqual([SECOND]);
+    expect(
+      await call(
+        { ...segment(SECOND, 0, 1), subagent: "../pm" },
+        { teamSession },
+      ),
+    ).toMatchObject({ status: 400 });
+  });
+
+  it("still takes and reads the entries of a runner process that started before entries named their model", async () => {
+    const teamSession = await openSession();
+    expect(
+      await call({ ...segment(FIRST, 0, 1), v: 3 }, { teamSession }),
+    ).toMatchObject({ status: 200 });
+    expect(transcriptItems({ v: 3, items: [said(0)] })).toEqual([said(0)]);
   });
 
   it("is read only by a page of this app with a sign-in session", async () => {

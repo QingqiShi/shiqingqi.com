@@ -1,12 +1,14 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
   agentSessionId,
+  subagentId,
   type TranscriptEntry,
 } from "#src/fund/runner/transcript-entry.ts";
 import { readClaudeToken } from "./agent-env.ts";
+import { subagentTranscripts } from "./find-transcript.ts";
 import { Roster } from "./roster.ts";
 import {
   appEnv,
@@ -15,7 +17,10 @@ import {
   runnerSecret,
 } from "./server-client.ts";
 import { teamFolders } from "./team-folders.ts";
-import { TranscriptReporter } from "./transcript-reporter.ts";
+import {
+  TranscriptReporter,
+  type WatchedSubagent,
+} from "./transcript-reporter.ts";
 import { withoutSecrets } from "./without-secrets.ts";
 
 const USAGE =
@@ -41,11 +46,57 @@ interface Transcript {
   file: string;
   agentSessionId: string;
   agent: string;
+  subagent: WatchedSubagent | undefined;
   first: number;
   last: number;
 }
 
-/** Each agent session's transcript in `projects`, with its agent (the last part of its working folder path) and the times of its first and last line. */
+const subagentMetaSchema = z.object({ toolUseId: subagentId });
+
+/** The sub-agents' transcripts next to the agent session's transcript `started`, each with the times of its first and last line. */
+function subagentTranscriptsOf(started: Transcript): Transcript[] {
+  return subagentTranscripts(started.file).flatMap((file): Transcript[] => {
+    const meta = `${file.slice(0, -".jsonl".length)}.meta.json`;
+    if (!existsSync(meta)) return [];
+    const parsed = subagentMetaSchema.safeParse(
+      JSON.parse(readFileSync(meta, "utf8")),
+    );
+    const { times } = timesOf(file);
+    if (!parsed.success || times.length === 0) return [];
+    return [
+      {
+        file,
+        agentSessionId: path.basename(file, ".jsonl").replace(/^agent-/, ""),
+        agent: started.agent,
+        subagent: {
+          id: parsed.data.toolUseId,
+          startedBy: started.agentSessionId,
+        },
+        first: Math.min(...times),
+        last: Math.max(...times),
+      },
+    ];
+  });
+}
+
+function timesOf(file: string) {
+  const lines = readFileSync(file, "utf8")
+    .split("\n")
+    .flatMap((raw) => {
+      try {
+        const parsed = lineSchema.safeParse(JSON.parse(raw));
+        return parsed.success ? [parsed.data] : [];
+      } catch {
+        return [];
+      }
+    });
+  const times = lines
+    .map((line) => Date.parse(line.timestamp))
+    .filter((time) => !Number.isNaN(time));
+  return { lines, times };
+}
+
+/** Each agent session's transcript in `projects`, and those of its sub-agents, with its agent (the last part of its working folder path) and the times of its first and last line. */
 function transcriptsIn(projects: string): Transcript[] {
   return readdirSync(projects, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -56,31 +107,21 @@ function transcriptsIn(projects: string): Transcript[] {
           const id = name.slice(0, -".jsonl".length);
           if (!agentSessionId.safeParse(id).success) return [];
           const file = path.join(projects, project.name, name);
-          const lines = readFileSync(file, "utf8")
-            .split("\n")
-            .flatMap((raw) => {
-              try {
-                const parsed = lineSchema.safeParse(JSON.parse(raw));
-                return parsed.success ? [parsed.data] : [];
-              } catch {
-                return [];
-              }
-            });
-          const times = lines
-            .map((line) => Date.parse(line.timestamp))
-            .filter((time) => !Number.isNaN(time));
+          const { lines, times } = timesOf(file);
           if (lines.length === 0 || times.length === 0) return [];
           return [
             {
               file,
               agentSessionId: id,
               agent: path.basename(lines[0].cwd),
+              subagent: undefined,
               first: Math.min(...times),
               last: Math.max(...times),
             },
           ];
         }),
     )
+    .flatMap((started) => [started, ...subagentTranscriptsOf(started)])
     .sort((a, b) => a.first - b.first);
 }
 
@@ -225,7 +266,7 @@ async function main() {
       closeMs: NO_LIMIT_MS,
       mapEntry: retime,
     });
-    reporter.watch(agent, transcript.agentSessionId);
+    reporter.watch(agent, transcript.agentSessionId, transcript.subagent);
     await reporter.close();
     log(
       `${transcript.agentSessionId} (${agent}) to ${teamSession.key}: ${String(writes)} answers${denied === undefined ? "" : `; denied: ${denied}`}.`,

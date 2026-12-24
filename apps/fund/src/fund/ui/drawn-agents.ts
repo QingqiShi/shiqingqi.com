@@ -10,7 +10,7 @@ import type { BubbleKind } from "./room-bubble.tsx";
 /** An agent in the room as the scenes draw it. */
 export interface DrawnAgent {
   id: string;
-  /** Whether it is a sub-agent, which has no transcript of its own on the site and never sits in a meeting. */
+  /** Whether it is a sub-agent, which never sits in a meeting. */
   subagent: boolean;
   look: AgentLook;
   label: string;

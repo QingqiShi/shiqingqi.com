@@ -222,10 +222,10 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
 
   write_transcript_segment: tool(
     RUNNER_TOOL_INPUTS.write_transcript_segment.input,
-    (ctx, { agentSessionId, v: _v, ...segment }) =>
+    (ctx, { agentSessionId, subagent, v: _v, ...segment }) =>
       writeTranscriptSegment(ctx.blobs(), {
         teamSessionId: teamSessionOf(ctx).id,
-        agent: agentOf(ctx).id,
+        agent: subagent ?? agentOf(ctx).id,
         agentSessionId,
         segment,
       }),

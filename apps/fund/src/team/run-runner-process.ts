@@ -7,7 +7,7 @@ import {
 import type { SourceProvider } from "#src/research/types.ts";
 import { readClaudeToken } from "./agent-env.ts";
 import { ExitGuard } from "./exit-guard.ts";
-import { findTranscript } from "./find-transcript.ts";
+import { findSubagentTranscript, findTranscript } from "./find-transcript.ts";
 import { LogsFolder } from "./logs-folder.ts";
 import { modelPreset } from "./model-presets.ts";
 import {
@@ -184,8 +184,14 @@ export async function runRunnerProcess({
           agentId,
           TRANSCRIPT_LIMIT_MS,
         ),
-      fileOf: (agentSessionId) =>
-        findTranscript(folders.agentHome, agentSessionId),
+      fileOf: (agentSessionId, subagent) =>
+        subagent === undefined
+          ? findTranscript(folders.agentHome, agentSessionId)
+          : findSubagentTranscript(
+              folders.agentHome,
+              subagent.startedBy,
+              agentSessionId,
+            ),
       clean: (text) => withoutSecrets(text, secrets),
       log,
     });

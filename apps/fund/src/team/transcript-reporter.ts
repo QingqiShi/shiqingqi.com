@@ -20,14 +20,27 @@ const CLOSE_MS = 5_000;
 /** One write of an agent session's transcript stream, as the tool `write_transcript_segment` takes it. */
 export type TranscriptSegment = SegmentRequest<TranscriptEntry> & {
   v: typeof TRANSCRIPT_VERSION;
+  /** The sub-agent whose transcript it is; none for the agent's own. */
+  subagent?: string;
   agentSessionId: string;
 };
+
+/** A sub-agent of an agent session. */
+export interface WatchedSubagent {
+  /** The id of the call of the Agent tool that started it. */
+  id: string;
+  /** The agent session that started it. */
+  startedBy: string;
+}
 
 export interface TranscriptReporterOptions {
   /** Sends one write of the agent's transcript stream, with its own time limit. It may reject. */
   send: (agentId: string, segment: TranscriptSegment) => Promise<ServerAnswer>;
-  /** The path of the agent session's transcript file, or undefined until the agent process has created it. */
-  fileOf: (agentSessionId: string) => string | undefined;
+  /** The path of the transcript file of the agent session, or of the sub-agent's task, or undefined until the agent process has created it. */
+  fileOf: (
+    agentSessionId: string,
+    subagent?: WatchedSubagent,
+  ) => string | undefined;
   /** Removes the runner's secrets from a text. */
   clean: (text: string) => string;
   log: (line: string) => void;
@@ -44,6 +57,7 @@ export interface TranscriptReporterOptions {
 interface Watched {
   agentId: string;
   agentSessionId: string;
+  subagent: WatchedSubagent | undefined;
   file: string | undefined;
   /** The number of bytes of the file already given to the writer, or skipped. */
   offset: number;
@@ -58,8 +72,9 @@ interface Watched {
 }
 
 /**
- * Sends the transcripts of a runner process's agent sessions to the server,
- * so that the site can show what each agent read, thought and did. Each
+ * Sends the transcripts of a runner process's agent sessions, and of the
+ * sub-agents that they started, to the server, so that the site can show what
+ * each agent read, thought and did. Each
  * agent session's transcript is a segmented stream (`streams/segment-name.ts`)
  * whose lines are the lines of its transcript file. About every 15 s, and
  * when a turn's attempt ends, the reporter reads the file's new complete
@@ -97,24 +112,34 @@ export class TranscriptReporter {
     this.#timer.unref();
   }
 
-  /** Starts watching the transcript that the agent's agent session `agentSessionId` writes. */
-  watch(agentId: string, agentSessionId: string): void {
+  /** Starts watching the transcript that the agent's agent session `agentSessionId` writes. For a sub-agent of the agent, `agentSessionId` is the id of the sub-agent's task. */
+  watch(
+    agentId: string,
+    agentSessionId: string,
+    subagent?: WatchedSubagent,
+  ): void {
     if (this.#off || this.#watched.has(agentSessionId)) return;
     const { send, log, segmentBytes } = this.#options;
     this.#watched.set(agentSessionId, {
       agentId,
       agentSessionId,
+      subagent,
       file: undefined,
       offset: 0,
       line: 0,
       skipBefore: 0,
       writer: new SegmentWriter({
         send: (segment) =>
-          send(agentId, { v: TRANSCRIPT_VERSION, agentSessionId, ...segment }),
+          send(agentId, {
+            v: TRANSCRIPT_VERSION,
+            ...(subagent === undefined ? {} : { subagent: subagent.id }),
+            agentSessionId,
+            ...segment,
+          }),
         sizeOf: (entry) => Buffer.byteLength(JSON.stringify(entry)),
         denied: (status) => {
           log(
-            `   (the site denied a write of ${agentId}'s transcript, answer ${String(status)}: it will show that transcript with a gap)`,
+            `   (the site denied a write of the transcript of ${subagent === undefined ? agentId : `a sub-agent of ${agentId}`}, answer ${String(status)}: it will show that transcript with a gap)`,
           );
         },
         segmentBytes,
@@ -217,7 +242,10 @@ export class TranscriptReporter {
 
   async #send(watched: Watched, seal: boolean): Promise<void> {
     const { writer } = watched;
-    watched.file ??= this.#options.fileOf(watched.agentSessionId);
+    watched.file ??= this.#options.fileOf(
+      watched.agentSessionId,
+      watched.subagent,
+    );
     if (watched.file === undefined) return;
     if (!writer.known) {
       const probed = await writer.probe();

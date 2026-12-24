@@ -15,8 +15,8 @@ import type { MessageLogLine } from "../views/load-team-session.ts";
 import { agentLooks } from "./agent-looks.ts";
 import { SessionChat, type ChatItem } from "./session-chat.tsx";
 import { SessionRoom } from "./session-room.tsx";
-import { TranscriptSheet } from "./transcript-sheet.tsx";
-import { useAgentLabel } from "./use-agent-label.ts";
+import { TranscriptSheet, type Opened } from "./transcript-sheet.tsx";
+import { useAgentLabel, useSubagentKind } from "./use-agent-label.ts";
 import { useAgentName } from "./use-agent-name.ts";
 
 const BESIDE = "@container (width >= 46rem)";
@@ -211,7 +211,8 @@ export function SessionStage({
     const agent = agents.find((candidate) => candidate.id === id);
     return agent === undefined ? agentName(id) : agentLabel(agent);
   };
-  const [transcriptOf, setTranscriptOf] = useState<string | null>(null);
+  const subagentKind = useSubagentKind();
+  const [opened, setOpened] = useState<Opened | null>(null);
   const tappedRef = useRef<HTMLElement | null>(null);
   return (
     <div css={styles.frame}>
@@ -251,7 +252,15 @@ export function SessionStage({
               fit
               onAgent={(agentId, from) => {
                 tappedRef.current = from;
-                setTranscriptOf(agentId);
+                setOpened(
+                  agentId in subagents
+                    ? {
+                        agent: agentId,
+                        name: subagentKind(subagents[agentId].type),
+                        task: subagents[agentId].about,
+                      }
+                    : { agent: agentId, name: nameOf(agentId) },
+                );
               }}
             />
           </div>
@@ -269,18 +278,15 @@ export function SessionStage({
       </div>
       <TranscriptSheet
         teamSessionId={teamSessionId}
-        opened={
-          transcriptOf === null
-            ? null
-            : { agent: transcriptOf, name: nameOf(transcriptOf) }
-        }
+        opened={opened}
+        onOpen={setOpened}
         looks={looks}
         nameOf={nameOf}
         until={until}
-        context={transcriptOf === null ? undefined : contexts[transcriptOf]}
+        context={opened === null ? undefined : contexts[opened.agent]}
         liftFrom={() => tappedRef.current}
         onClose={() => {
-          setTranscriptOf(null);
+          setOpened(null);
         }}
       />
     </div>

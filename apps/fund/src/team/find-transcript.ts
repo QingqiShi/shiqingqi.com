@@ -18,9 +18,25 @@ export function findTranscript(
   return undefined;
 }
 
+function subagentsDir(file: string): string {
+  return path.join(file.slice(0, -".jsonl".length), "subagents");
+}
+
+/** The path of the transcript of the subagent `taskId` that the agent session `sessionId` started. */
+export function findSubagentTranscript(
+  home: string,
+  sessionId: string,
+  taskId: string,
+): string | undefined {
+  const started = findTranscript(home, sessionId);
+  if (started === undefined) return undefined;
+  const file = path.join(subagentsDir(started), `agent-${taskId}.jsonl`);
+  return existsSync(file) ? file : undefined;
+}
+
 /** The transcripts of the subagents that an agent session started, next to its own. */
-function subagentTranscripts(file: string): string[] {
-  const dir = path.join(file.slice(0, -".jsonl".length), "subagents");
+export function subagentTranscripts(file: string): string[] {
+  const dir = subagentsDir(file);
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((name) => name.endsWith(".jsonl"))
