@@ -64,10 +64,10 @@ export async function readProcess(
   };
 }
 
-/** How long a page's server render waits for the events before it renders without them. */
+/** How long a page's server render waits for a session's streams before it renders without them. */
 const RENDER_WAIT_MS = 8_000;
 
-/** The result of `read`, or `fallback` when it fails or takes longer than a page's server render can wait: the page then renders without the events, and a live page reads them itself. */
+/** The result of `read`, or `fallback` when it fails or takes longer than a page's server render can wait: the page then renders without them, and a live page reads them itself. */
 export async function eventsOrFallback<T>(
   read: () => Promise<T>,
   fallback: T,
@@ -83,7 +83,7 @@ export async function eventsOrFallback<T>(
       }),
     ]);
   } catch (error) {
-    console.error("Could not read the runner events.", error);
+    console.error("Could not read the streams of a session.", error);
     return fallback;
   } finally {
     clearTimeout(timer);

@@ -9,20 +9,18 @@ import {
   type Subagents,
 } from "../runner-events/step-subagents.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
+import { chatItems, type ChatItem, type WorkItem } from "./work-items.ts";
 
 type Working = ReadonlyMap<string, string | null>;
 type Contexts = Readonly<Record<string, AgentContext>>;
 
-/** An entry of the message log, with the time in the replay at which it plays. */
-export interface ReplayLine {
-  line: MessageLogLine;
+/** An entry of the chat, with the time in the replay at which it plays. */
+export type ReplayLine = ChatItem & {
   /** Milliseconds into the replay. */
   at: number;
-  /** When it happened, as a timestamp in milliseconds. */
-  happenedAt: number;
   /** The meeting state after this entry. */
   meetingState: MeetingState;
-}
+};
 
 /** A part of the session: a meeting, or the work between two of them. */
 export interface ReplayChapter {
@@ -57,6 +55,11 @@ const DWELL_MS: Partial<Record<string, number>> = {
   note: 500,
 };
 const OTHER_DWELL_MS = 900;
+const WORK_DWELL_MS: Record<WorkItem["kind"], number> = {
+  words: 2_200,
+  sent: 1_000,
+  decided: 2_200,
+};
 const LAST_DWELL_MS = 2_500;
 /** A silence between entries plays at this many times normal speed, and for at most `SILENCE_MS`. */
 const SILENCE_RATE = 60;
@@ -72,10 +75,17 @@ function stepWorking(working: Working | null, event: ReplayEvent): Working {
   return next;
 }
 
+function dwellOf({ line, work }: ChatItem): number {
+  return line === null
+    ? WORK_DWELL_MS[work.kind]
+    : (DWELL_MS[line.kind] ?? OTHER_DWELL_MS);
+}
+
 /**
- * The replay of a session: its message log played one entry at a time, each
- * for as long as its kind takes to read, with long silences between entries
- * cut short, and with who was in a turn meanwhile, as the runner reported it.
+ * The replay of a session: its message log and its work (`work`) played one
+ * entry at a time, each for as long as its kind takes to read, with long
+ * silences between entries cut short, and with who was in a turn meanwhile,
+ * as the runner reported it.
  * An entry's time is the runner's clock where the runner reported it, and
  * otherwise the server's clock.
  */
@@ -83,28 +93,38 @@ export function buildReplay(
   messageLog: readonly MessageLogLine[],
   events: readonly ReplayEvent[],
   pm: string | undefined,
+  work: readonly WorkItem[] = [],
 ): Replay {
   const reportedAt = new Map(
     events.flatMap((event) =>
       event.position === null ? [] : [[event.position, event.at] as const],
     ),
   );
-  const lines: ReplayLine[] = [];
-  let meetingState: MeetingState | undefined;
-  let at = 0;
+  const logged: { line: MessageLogLine; happenedAt: number }[] = [];
   for (const line of messageLog) {
-    const before = lines.at(-1);
     const happenedAt = Math.max(
       reportedAt.get(line.position) ?? Date.parse(line.at),
-      before?.happenedAt ?? 0,
+      logged.at(-1)?.happenedAt ?? 0,
     );
+    logged.push({ line, happenedAt });
+  }
+  const lines: ReplayLine[] = [];
+  let meetingState = meetingStateOf([], pm);
+  let at = 0;
+  for (const item of chatItems(logged, work)) {
+    const before = lines.at(-1);
     if (before !== undefined) {
       at +=
-        (DWELL_MS[before.line.kind] ?? OTHER_DWELL_MS) +
-        Math.min(SILENCE_MS, (happenedAt - before.happenedAt) / SILENCE_RATE);
+        dwellOf(before) +
+        Math.min(
+          SILENCE_MS,
+          (item.happenedAt - before.happenedAt) / SILENCE_RATE,
+        );
     }
-    meetingState = meetingStateOf([line], pm, meetingState);
-    lines.push({ line, at, happenedAt, meetingState });
+    if (item.line !== null) {
+      meetingState = meetingStateOf([item.line], pm, meetingState);
+    }
+    lines.push({ ...item, at, meetingState });
   }
   const last = lines.at(-1);
   return {
@@ -137,11 +157,9 @@ function activityOf(
   const activity: Replay["activity"][number][] = [];
   const moments = [
     ...events.map((event) => ({ when: event.at, event, kind: null })),
-    ...lines.map(({ line, happenedAt }) => ({
-      when: happenedAt,
-      event: null,
-      kind: line.kind,
-    })),
+    ...lines.flatMap(({ line, happenedAt }) =>
+      line === null ? [] : [{ when: happenedAt, event: null, kind: line.kind }],
+    ),
   ].sort((a, b) => a.when - b.when);
   let working: Working | null = null;
   let subagents: Subagents = {};

@@ -17,6 +17,7 @@ import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { loadLiveEvents } from "#src/fund/runner-events/load-live-events.ts";
 import { loadReplayEvents } from "#src/fund/runner-events/load-replay-events.ts";
 import { sessionDate } from "#src/fund/team-sessions/session-date.ts";
+import { loadSessionWork } from "#src/fund/transcripts/load-session-work.ts";
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { displayTime } from "#src/fund/ui/session-label.ts";
 import { sessionPagePath } from "#src/fund/ui/session-page-path.ts";
@@ -27,6 +28,7 @@ import {
   loadReplayAgents,
 } from "#src/fund/views/load-live-message-log.ts";
 import { loadSessionLog } from "#src/fund/views/load-session-log.ts";
+import { managerAlone, teamAt } from "#src/fund/views/team-at.ts";
 import { PageStack } from "#src/shell/page-stack.tsx";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
@@ -67,6 +69,11 @@ export default async function Page({
     isLive ? loadOrdersStamp(db, id.data) : "",
     isLive ? loadLiveEvents(blobs, id.data) : null,
   ]);
+  const pm = managerAlone(
+    teamAt(sessionAgents, teamSession.openedAt.toISOString()),
+  );
+  const work =
+    isLive || pm === null ? [] : await loadSessionWork(blobs, id.data, pm);
   const heading = (
     <>
       <Heading level={1} look="h4">
@@ -90,6 +97,7 @@ export default async function Page({
     messageLog: view.messageLog,
     events,
     liveEvents,
+    work: work ?? [],
   });
   return (
     <TeamTextSeed translations={seed}>
@@ -110,6 +118,7 @@ export default async function Page({
             agents={sessionAgents}
             live={isLive ? { orders, events: liveEvents } : null}
             events={events}
+            work={work}
           />
         )}
       </PageStack>

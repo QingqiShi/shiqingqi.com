@@ -83,7 +83,9 @@ export function placeOf(id: string, count: number): number {
 }
 
 /** How a sub-agent looks: a hat for its kind, and a tint of its own that stays while others come and go. */
-export function subagentLook(subagent: Subagent): AgentLook {
+export function subagentLook(
+  subagent: Pick<Subagent, "id" | "type">,
+): AgentLook {
   return {
     tint: ANALYST_TINTS[placeOf(subagent.id, ANALYST_TINTS.length)],
     hat: SUBAGENT_HATS[subagent.type] ?? "sprout",
