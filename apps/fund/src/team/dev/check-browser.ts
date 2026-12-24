@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { z } from "zod";
+import { AgentBrowsers } from "../agent-browsers.ts";
 import { browserServer } from "../browser-server.ts";
 import type { TeamFolders } from "../team-folders.ts";
 
@@ -192,5 +193,62 @@ export async function checkBrowser(
   } finally {
     await client.close();
     local.close();
+  }
+}
+
+/** Drives the browsers of two sub-agents at once. Each must see only its own page. */
+export async function checkBrowsersApart(
+  folders: TeamFolders,
+  judge: Judge,
+): Promise<void> {
+  const browsers = new AgentBrowsers(folders);
+  const textOf = async (
+    caller: string,
+    name: string,
+    input: Record<string, unknown>,
+  ) =>
+    textsSchema
+      .parse(await browsers.call(caller, name, input))
+      .content.map(({ text }) => text)
+      .join("\n");
+  const pageOf = (caller: string) =>
+    textOf(caller, "browser_evaluate", { function: "() => location.pathname" });
+  try {
+    const callers = [2, 3, 4].map((page) => ({
+      caller: `sub-agent-${String(page)}`,
+      path: `/js/page/${String(page)}/`,
+    }));
+    await Promise.all(
+      callers.map(({ caller, path }) =>
+        textOf(caller, "browser_navigate", {
+          url: `https://quotes.toscrape.com${path}`,
+        }),
+      ),
+    );
+    const seen = await Promise.all(callers.map(({ caller }) => pageOf(caller)));
+    judge(
+      "browser: three sub-agents at once each see their own page",
+      "work",
+      callers.every(({ path }, index) => seen[index].includes(`"${path}"`)),
+      "",
+    );
+    await browsers.close(callers[0].caller);
+    judge(
+      "browser: a sub-agent keeps its page when another one stops",
+      "work",
+      (await pageOf(callers[1].caller)).includes(`"${callers[1].path}"`),
+      "",
+    );
+    const refused = await browsers.call("pm", "browser_run_code_unsafe", {
+      code: "async () => 1",
+    });
+    judge(
+      "browser: calls the tool that runs code on this machine",
+      "fail",
+      refused.isError !== true,
+      "",
+    );
+  } finally {
+    await browsers.closeAll();
   }
 }

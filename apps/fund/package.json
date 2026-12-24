@@ -39,6 +39,7 @@
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.354",
     "@anthropic-ai/sandbox-runtime": "0.0.84",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@phosphor-icons/react": "catalog:",
     "@stylexjs/stylex": "catalog:",
     "@tuja/auth-ui": "workspace:*",
@@ -74,7 +75,6 @@
     "@babel/preset-react": "catalog:",
     "@babel/preset-typescript": "catalog:",
     "@electric-sql/pglite": "0.6.3",
-    "@modelcontextprotocol/sdk": "1.32.2",
     "@stylexjs/postcss-plugin": "^0.19.2",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
