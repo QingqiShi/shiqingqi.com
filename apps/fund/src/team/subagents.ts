@@ -1,6 +1,6 @@
 import type { AgentDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { SERVER } from "./agent-tools.ts";
-import { browserNote, browserTools } from "./browser-server.ts";
+import { BROWSER_NOTE, browserTools } from "./browser-server.ts";
 import type { ModelPreset } from "./model-presets.ts";
 
 /** The fund's tools that a sub-agent may call: get_data, and a scenario's stand-ins for the web tools. Every other tool of the fund refuses a sub-agent's call. The bear-case sub-agent must find its own evidence, so no sub-agent reads the portfolio manager's cases, views or orders. */
@@ -57,7 +57,7 @@ function withBrowser(
   return {
     prompt: `${prompt}
 
-${browserNote({ shell: false })}`,
+${BROWSER_NOTE}`,
     tools: [...TOOLS, ...browserTools()],
   };
 }

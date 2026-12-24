@@ -6,6 +6,7 @@ import {
   researchFile,
   writeAtomically,
 } from "#src/research/research-file.ts";
+import { MAX_ANSWER_BYTES } from "./answer.ts";
 import {
   DATA_FIELDS,
   DATA_SETS,
@@ -16,6 +17,8 @@ import {
   type DataSetName,
 } from "./data-sets.ts";
 import { newYorkInstant } from "./new-york-instant.ts";
+import { plainText } from "./plain-text.ts";
+import { textParts } from "./text-parts.ts";
 
 const ANSWERS_FOLDER = "answers";
 
@@ -31,10 +34,23 @@ export const GET_DATA_DESCRIPTION = [
     const { about, takes, source } = DATA_SETS[name];
     return `- ${name}: ${[about, takes, source].filter((part) => part !== undefined).join(" ")}`;
   }),
-  "A dataset with a refresh parameter answers from stored data, most of it fetched once a day. Pass refresh: true to fetch the data again.",
-  "In a result, now is the current time and fetchedAt is when that data was fetched, both in New York time.",
-  "A dataset that saves its data as a file in the research folder gives the file's path and a summary every time. Read the file with bash, for example with python3.",
+  "`prices` and `financial_facts` answer from stored data, most of it fetched once a day. `refresh: true` fetches it again, and no other dataset takes `refresh`.",
+  "In an answer, `now` is the current time and `fetchedAt` is when that data was fetched, both in New York time.",
+  "Some datasets save their data as a file in the research folder. The answer then gives the file's path and a summary, and the portfolio manager reads the file with its bash tool.",
+  "With `part`, the answer holds the data itself and names no file.",
+  "A long answer is divided into parts, and `part: 1` is the first.",
+  "A sub-agent has no bash tool, so it always gets the data itself, starting from part 1 when it gives no `part`.",
 ].join("\n");
+
+const ONLY_FILES =
+  "The dataset `institutional_holdings` consists only of large files, and a sub-agent cannot open files. The portfolio manager can read them.";
+
+function partLine(part: number, parts: number): string {
+  const line = `This is part ${String(part)} of ${String(parts)}.`;
+  return part === parts
+    ? line
+    : `${line} The same call with the next number in \`part\` gives the next part.`;
+}
 
 function deny(name: DataSetName, problem: string): ResearchError {
   const dataset = DATA_SETS[name];
@@ -59,6 +75,21 @@ function answerJson(answer: unknown): string {
       ? newYorkInstant(new Date(value))
       : value,
   );
+}
+
+/** The part of the answer that the caller asked for, as text, with a line that says which part it is when there are more. */
+function partOf(answer: Record<string, unknown>, part: number): string {
+  const parts = textParts(plainText(answer), MAX_ANSWER_BYTES - 500);
+  const text = parts.at(part - 1);
+  if (text === undefined) {
+    throw new ResearchError(
+      "no_such_part",
+      `There is no part ${String(part)}. The number of parts in this answer is ${String(parts.length)}.`,
+    );
+  }
+  return parts.length === 1
+    ? text
+    : `${partLine(part, parts.length)}\n\n${text}`;
 }
 
 const answerSchema = z.record(z.string(), z.unknown());
@@ -116,7 +147,7 @@ export async function getData(
   const dataset = DATA_SETS[name];
   const takes = new Set<string>(dataset.fields);
   const foreign = Object.keys(given).filter(
-    (field) => field !== "dataset" && !takes.has(field),
+    (field) => field !== "dataset" && field !== "part" && !takes.has(field),
   );
   if (foreign.length > 0) {
     throw deny(
@@ -131,11 +162,18 @@ export async function getData(
       `The input is not valid: ${typed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}.`,
     );
   }
-  const input: DataInput = typed.data;
+  const { part, ...input } = typed.data;
+  if (dataset.onlyFiles && !context.opensFiles) {
+    throw new ResearchError("only_files", ONLY_FILES);
+  }
   try {
     const json = answerJson(await dataset.run(input, context));
     const answer = answerSchema.parse(JSON.parse(json));
-    const { saved } = dataset;
+    const { saved, whole } = dataset;
+    if (part !== undefined || !context.opensFiles) {
+      const { files: _, ...data } = whole?.(answer, context) ?? answer;
+      return partOf({ now: newYorkInstant(context.now), ...data }, part ?? 1);
+    }
     return {
       now: newYorkInstant(context.now),
       ...(saved?.when(input)

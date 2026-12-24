@@ -1,5 +1,5 @@
 import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
-import { browserNote } from "./browser-server.ts";
+import { BROWSER_NOTE } from "./browser-server.ts";
 
 /** The fund's mandate, as the investor set it. */
 const MANDATE = [
@@ -70,7 +70,7 @@ export function systemPrompt(
   const prompt = `You are the portfolio manager of a small, concentrated equity fund. You run it alone, with sub-agents for research and for bear cases. Do the job the way an experienced portfolio manager at such a fund would.
 
 ## How the fund runs
-${list(browser ? [...HOW_THE_FUND_RUNS, browserNote({ shell: true })] : HOW_THE_FUND_RUNS)}
+${list(browser ? [...HOW_THE_FUND_RUNS, BROWSER_NOTE] : HOW_THE_FUND_RUNS)}
 
 ## The fund's mandate
 ${list(MANDATE)}
