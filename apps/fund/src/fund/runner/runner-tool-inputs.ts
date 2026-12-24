@@ -436,8 +436,11 @@ export const RUNNER_TOOL_INPUTS = {
     }),
   },
   get_cases: {
-    description: `Returns your current case on every stock, grouped by decision: own, watch and pass, each in the fields of its kind. A stock's current case is its newest version, of any kind. Each case comes with the stock's latest close, its return since the case was written and the S&P 500's return over the same days, and a case with scenarios comes with its expected return. ${EXPECTED_RETURN} Pass cases are kept, so their returns show what passing cost or saved. A watch or pass version written before each kind had its own fields also gives the fields of a case to own that it has. Give symbol to get every version of that stock's case instead, newest first, each in the fields of its decision; a version of a case to own comes with its outcome once it is scored.`,
-    input: z.strictObject({ symbol: z.string().min(1).optional() }),
+    description: `Returns your cases. A case is your written judgement on one stock. There are three kinds of case: own, watch and pass. Without parameters, the tool returns a list with the current case of each stock, grouped by kind. In the list, an own or watch case has its confidence, its main risk, expectedReturn, the stock's latest close, two returns and checkDates. ${EXPECTED_RETURN} One return is the stock's since the case was written, and the other is the S&P 500's over the same days. checkDates has every date on which something in the case is due to be checked. In the list, a pass case has only the date it was written and the two returns. Pass cases are kept, so their returns show what passing cost or saved. The list leaves out what a case says, such as its conclusion, its reasoning and the views that it rests on. The full case has all of that, and the stock's latest close. With symbol, the tool returns that stock's current case in full, and one line for each earlier version, with the version's id. With symbol and version, it returns that version in full. A version of an own case has its outcome once it has been scored. A watch or pass version that was written before each kind had its own fields also has the own-case fields that were filled in then.`,
+    input: z.strictObject({
+      symbol: z.string().min(1).optional(),
+      version: z.number().int().positive().optional(),
+    }),
   },
   score_case: {
     description:
@@ -476,8 +479,11 @@ export const RUNNER_TOOL_INPUTS = {
   },
   get_views: {
     description:
-      "Returns the current version of every view, in two groups: held, then dropped. A view is the portfolio manager's judgement of how businesses or an industry will change, as a chain of cause and effect; cases rest on views. Each comes with its outcome once it is scored, and nextSignalBy, the earliest check date among a held view's signals. Give name to get every version of that view instead, newest first.",
-    input: z.strictObject({ name: z.string().min(1).optional() }),
+      "Returns your views. A view is your written judgement on how businesses or an industry will change, as a chain of cause and effect. Your cases rest on your views. Without parameters, the tool returns a list with the current version of each view, in two groups: held and dropped. In the list, each view has its name, its title and the date it was written. A held view also has its confidence, checkOn and nextSignalBy. checkOn is the date from which the view can be scored. nextSignalBy is the earliest check date among the view's signals. The list leaves out what a view says, such as its claim, its chain, its evidence, its signals and why it was dropped. The full view has all of that. With name, the tool returns that view's current version in full, and one line for each earlier version, with the version's id. With name and version, it returns that version in full. A version has its outcome once it has been scored.",
+    input: z.strictObject({
+      name: z.string().min(1).optional(),
+      version: z.number().int().positive().optional(),
+    }),
   },
   score_view: {
     description:

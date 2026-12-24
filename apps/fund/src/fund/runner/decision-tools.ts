@@ -1,21 +1,22 @@
 import type { z } from "zod";
 import { requirePm } from "../agents/require-pm.ts";
 import { addConclusion } from "../decisions/add-conclusion.ts";
-import {
-  byDecision,
-  caseRecord,
-  trackedRecord,
-} from "../decisions/case-record.ts";
+import { caseList, caseVersionLine } from "../decisions/case-list.ts";
+import { caseRecord, trackedRecord } from "../decisions/case-record.ts";
 import { cashViewRecord, loadCashViews } from "../decisions/load-cash-views.ts";
 import {
   loadCaseHistory,
   loadCurrentCases,
+  type TrackedCase,
 } from "../decisions/load-current-cases.ts";
 import {
   loadCurrentViews,
   loadViewHistory,
   viewRecord,
+  listedView,
+  viewVersionLine,
 } from "../decisions/load-current-views.ts";
+import { oneVersion, requireNoVersion } from "../decisions/one-version.ts";
 import { scoreCase } from "../decisions/score-case.ts";
 import { scoreCashView } from "../decisions/score-cash-view.ts";
 import { scoreView } from "../decisions/score-view.ts";
@@ -33,7 +34,6 @@ import { writeView } from "../decisions/write-view.ts";
 import { loadScoreboard } from "../scoreboard/load-scoreboard.ts";
 import { loadCurrentScreen } from "../screen/load-current-screen.ts";
 import { writeScreenCriteria } from "../screen/write-screen-criteria.ts";
-import { ServerError } from "../server-error.ts";
 import { screenCriteriaRecord } from "../views/load-screen-criteria.ts";
 import {
   RUNNER_TOOL_INPUTS,
@@ -122,31 +122,28 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.get_cases.input,
     async (ctx, input) => {
       const deps = { provider: ctx.provider(), now: ctx.now, today: ctx.today };
-      if (input.symbol !== undefined) {
-        const versions = await loadCaseHistory(ctx.db, input.symbol, deps);
-        if (versions.length === 0) {
-          throw new ServerError(
-            404,
-            "no_case",
-            `There is no case on ${input.symbol.trim().toUpperCase()}.`,
-          );
-        }
-        return {
-          date: ctx.today,
-          symbol: versions[0].row.symbol,
-          versions: await withExpectedReturns(
-            ctx.db,
-            versions.map(trackedRecord),
-            { today: ctx.today },
-          ),
-        };
+      const valued = async (cases: readonly TrackedCase[]) =>
+        withExpectedReturns(ctx.db, cases.map(trackedRecord), {
+          today: ctx.today,
+        });
+      if (input.symbol === undefined) {
+        requireNoVersion(input.version, "symbol");
+        const cases = await valued(await loadCurrentCases(ctx.db, deps));
+        return { date: ctx.today, ...caseList(cases) };
       }
-      const cases = await withExpectedReturns(
-        ctx.db,
-        (await loadCurrentCases(ctx.db, deps)).map(trackedRecord),
-        { today: ctx.today },
+      const versions = await valued(
+        await loadCaseHistory(ctx.db, input.symbol, deps),
       );
-      return { date: ctx.today, ...byDecision(cases) };
+      const { chosen, earlierVersions } = oneVersion(versions, input.version, {
+        code: "no_case",
+        noun: `case on ${input.symbol.trim().toUpperCase()}`,
+        line: caseVersionLine,
+      });
+      return {
+        date: ctx.today,
+        ...chosen,
+        ...(earlierVersions && { earlierVersions }),
+      };
     },
     { reads: true },
   ),
@@ -176,26 +173,26 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   get_views: tool(
     RUNNER_TOOL_INPUTS.get_views.input,
     async (ctx, input) => {
-      if (input.name !== undefined) {
-        const versions = await loadViewHistory(ctx.db, input.name);
-        if (versions.length === 0) {
-          throw new ServerError(
-            404,
-            "no_view",
-            `There is no view named ${input.name.trim()}.`,
-          );
-        }
-        return {
-          date: ctx.today,
-          name: versions[0].name,
-          versions: versions.map(viewRecord),
-        };
+      if (input.name === undefined) {
+        requireNoVersion(input.version, "name");
+        const views = await loadCurrentViews(ctx.db);
+        const of = (status: "held" | "dropped") =>
+          views.filter((view) => view.status === status).map(listedView);
+        return { date: ctx.today, held: of("held"), dropped: of("dropped") };
       }
-      const views = (await loadCurrentViews(ctx.db)).map(viewRecord);
+      const { chosen, earlierVersions } = oneVersion(
+        await loadViewHistory(ctx.db, input.name),
+        input.version,
+        {
+          code: "no_view",
+          noun: `view named ${input.name.trim()}`,
+          line: viewVersionLine,
+        },
+      );
       return {
         date: ctx.today,
-        held: views.filter((view) => view.status === "held"),
-        dropped: views.filter((view) => view.status === "dropped"),
+        ...viewRecord(chosen),
+        ...(earlierVersions && { earlierVersions }),
       };
     },
     { reads: true },

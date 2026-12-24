@@ -238,12 +238,3 @@ export function trackedRecord(entry: TrackedCase): TrackedCaseRecord {
     sp500ReturnSinceWrittenPct: entry.sp500ReturnSinceWrittenPct,
   };
 }
-
-/** Case records grouped by decision. */
-export function byDecision<T extends CaseRecord>(records: readonly T[]) {
-  return {
-    own: records.filter((record) => record.decision === "own"),
-    watch: records.filter((record) => record.decision === "watch"),
-    pass: records.filter((record) => record.decision === "pass"),
-  };
-}

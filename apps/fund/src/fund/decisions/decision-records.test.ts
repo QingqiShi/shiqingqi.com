@@ -262,11 +262,15 @@ describe("cases", () => {
     expect(await missing()).toEqual([]);
     const read = await call("get_cases", { symbol: "AAPL" });
     expect(read.body).toMatchObject({
-      versions: [
-        { version: 2, conclusion: "The price is too high." },
-        { version: 1, conclusion: null },
-      ],
+      version: 2,
+      conclusion: "The price is too high.",
+      earlierVersions: [{ version: 1, conclusion: null }],
     });
+    const first = await call("get_cases", { symbol: "AAPL", version: 1 });
+    expect(first.body).toMatchObject({ version: 1, conclusion: null });
+    expect(
+      errorCode((await call("get_cases", { symbol: "AAPL", version: 3 })).body),
+    ).toBe("no_case_version");
   });
 
   it("lets only the portfolio manager write a case", async () => {
@@ -354,8 +358,8 @@ describe("cases", () => {
       pass: [
         {
           symbol: "GLOBX",
-          returnSinceWrittenPct: 0,
-          sp500ReturnSinceWrittenPct: 2,
+          returnPct: 0,
+          sp500Pct: 2,
         },
       ],
     });
@@ -375,7 +379,7 @@ describe("cases", () => {
     const read = await call("get_cases", {});
     // 11 after the 2-for-1 split is 22 before it, against 20 at writing.
     expect(read.body).toMatchObject({
-      pass: [{ symbol: "GLOBX", returnSinceWrittenPct: 10 }],
+      pass: [{ symbol: "GLOBX", returnPct: 10 }],
     });
   });
 
