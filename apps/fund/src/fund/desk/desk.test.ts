@@ -317,6 +317,7 @@ describe("order notes", () => {
       .values({
         date: "2026-11-03",
         status: "closed",
+        minutes: "What the session did.",
         openedAt: at("2026-11-03T12:00:00Z"),
       })
       .returning();
@@ -397,7 +398,7 @@ describe("order notes", () => {
           status.notesFromTheInvestorSincePreviousSession,
         ],
       );
-    expect((await getInvestorNotes(db)).map((n) => n.body)).toEqual([
+    expect((await getInvestorNotes(db, null)).map((n) => n.body)).toEqual([
       "Hold more cash.",
     ]);
     expect(await deskNotes()).toEqual(["Leave it working."]);
@@ -410,6 +411,39 @@ describe("order notes", () => {
       (await loadInvestorNotes(db, { archived })).map((n) => n.body);
     expect(await bodies(false)).toEqual(["Hold more cash."]);
     expect(await bodies(true)).toEqual(["Ask the analysts first."]);
+  });
+
+  it("gives a note from the investor to one session, and again only when that session stopped before its summary", async () => {
+    const began = (day: string, minutes: string | null) =>
+      db
+        .insert(teamSessions)
+        .values({
+          date: day,
+          status: "closed",
+          minutes,
+          openedAt: new Date(`${day}T12:00:00Z`),
+        })
+        .returning()
+        .then(([session]) => session.id);
+    const read = async (session: string | null) =>
+      (await getInvestorNotes(db, session)).map((note) => note.body);
+    await addInvestorNote(db, {
+      body: "Look at the views again.",
+      now: new Date("2026-11-04T09:00:00Z"),
+    });
+
+    const stopped = await began("2026-11-04", null);
+    const finished = await began("2026-11-05", "What the session did.");
+    const later = await began("2026-11-06", null);
+    expect(await read(stopped)).toEqual(["Look at the views again."]);
+    expect(await read(finished)).toEqual(["Look at the views again."]);
+    expect(await read(later)).toEqual([]);
+
+    await addInvestorNote(db, {
+      body: "Written after them all.",
+      now: new Date("2026-11-07T09:00:00Z"),
+    });
+    expect(await read(null)).toEqual(["Written after them all."]);
   });
 
   it("delivers each note at the first later session of its own team", async () => {

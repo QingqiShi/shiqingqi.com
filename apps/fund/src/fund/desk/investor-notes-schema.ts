@@ -5,8 +5,9 @@ import { createdAt } from "../fund-schema.ts";
 
 /**
  * A note that the user, as the fund's investor, writes to the portfolio
- * manager. The portfolio manager reads it with get_investor_notes, except
- * the notes written to the former team.
+ * manager. The next session's portfolio manager reads it with
+ * get_investor_notes (`getInvestorNotes`), except the notes written to the
+ * former team.
  */
 export const investorNotes = pgTable(
   "investor_notes",

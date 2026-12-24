@@ -376,7 +376,9 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     RUNNER_TOOL_INPUTS.get_investor_notes.input,
     async (ctx) => {
       requirePm(agentOf(ctx), "read the investor's notes");
-      return { notes: await getInvestorNotes(ctx.db) };
+      return {
+        notes: await getInvestorNotes(ctx.db, ctx.teamSession?.id ?? null),
+      };
     },
     { reads: true },
   ),

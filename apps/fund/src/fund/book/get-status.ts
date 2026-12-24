@@ -1,7 +1,7 @@
 import { and, count, desc, eq, gte, lt } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { loadTeam } from "../agents/load-team.ts";
-import { investorNotesSince } from "../desk/get-investor-notes.ts";
+import { getInvestorNotes } from "../desk/get-investor-notes.ts";
 import { orderNotes, orders, teamSessions } from "../fund-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { navClose } from "../ledger/nav-close.ts";
@@ -214,10 +214,9 @@ export async function getStatus(
       db,
       since,
     ),
-    notesFromTheInvestorSincePreviousSession: await investorNotesSince(
-      db,
-      since,
-    ),
+    notesFromTheInvestorSincePreviousSession: (
+      await getInvestorNotes(db, teamSessionId)
+    ).length,
     reminders: reminders.map((reminder) => ({
       id: reminder.id,
       dueOn: reminder.dueOn,
