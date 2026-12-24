@@ -11,6 +11,11 @@ import { checkPathname } from "./check-pathname.ts";
 import { sameEtag } from "./same-etag.ts";
 import type { BlobStore, ListedBlob } from "./types.ts";
 
+/** `get` can answer a weak etag (`W/"…"`), and `put` never matches its `ifMatch` to one. */
+function strongEtag(etag: string): string {
+  return etag.replace(/^W\//, "");
+}
+
 /** A `BlobStore` in a private Vercel Blob store, with its read-write token. */
 export function vercelBlobStore(token: string): BlobStore {
   const options = {
@@ -91,11 +96,11 @@ export function vercelBlobStore(token: string): BlobStore {
         sameEtag(result.blob.etag, ifNoneMatch)
       ) {
         await result.stream.cancel();
-        return { bytes: null, etag: result.blob.etag };
+        return { bytes: null, etag: strongEtag(result.blob.etag) };
       }
       return {
         bytes: new Uint8Array(await new Response(result.stream).arrayBuffer()),
-        etag: result.blob.etag,
+        etag: strongEtag(result.blob.etag),
       };
     },
     async list(prefix) {
