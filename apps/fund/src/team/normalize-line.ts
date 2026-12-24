@@ -38,7 +38,9 @@ const assistantLine = z.object({
   type: z.literal("assistant"),
   timestamp,
   isApiErrorMessage: z.boolean().optional(),
+  effort: z.string().optional(),
   message: z.object({
+    model: z.string().optional(),
     content: z.array(z.object({ type: z.string() }).loose()),
   }),
 });
@@ -175,6 +177,12 @@ function assistantEntries(
   line: z.infer<typeof assistantLine>,
   base: { line: number; at: string },
 ): TranscriptEntry[] {
+  const { model } = line.message;
+  const written = {
+    ...base,
+    ...(model === undefined ? {} : { model }),
+    ...(line.effort === undefined ? {} : { effort: line.effort }),
+  };
   return line.message.content.flatMap((raw): TranscriptEntry[] => {
     const block = assistantBlock.safeParse(raw);
     if (!block.success) return [];
@@ -184,15 +192,15 @@ function assistantEntries(
         if (data.text.trim() === "") return [];
         return line.isApiErrorMessage === true
           ? [{ ...base, kind: "system", label: "api_error", text: data.text }]
-          : [{ ...base, kind: "text", text: data.text }];
+          : [{ ...written, kind: "text", text: data.text }];
       case "thinking":
-        return [{ ...base, kind: "thinking", text: data.thinking ?? "" }];
+        return [{ ...written, kind: "thinking", text: data.thinking ?? "" }];
       case "redacted_thinking":
-        return [{ ...base, kind: "thinking", text: "" }];
+        return [{ ...written, kind: "thinking", text: "" }];
       default:
         return [
           {
-            ...base,
+            ...written,
             kind: "tool_use",
             id: data.id,
             name: toolName(data.name),

@@ -197,6 +197,12 @@ export class SdkAgentSessions implements AgentSessions {
           transcripts?.watch(agent.id, message.session_id);
           void this.#readLimits(agent.id, run);
         }
+        if (startedId !== undefined && startsSubagent(message)) {
+          transcripts?.watch(agent.id, message.task_id, {
+            id: message.tool_use_id,
+            startedBy: startedId,
+          });
+        }
         if (
           message.type === "system" &&
           message.subtype === "compact_boundary"
@@ -274,6 +280,22 @@ export class SdkAgentSessions implements AgentSessions {
       return;
     }
   }
+}
+
+type SubagentStart = Extract<
+  SDKMessage,
+  { type: "system"; subtype: "task_started" }
+> & { tool_use_id: string };
+
+/** Whether the message says that a call of the Agent tool started a sub-agent. */
+function startsSubagent(message: SDKMessage): message is SubagentStart {
+  return (
+    message.type === "system" &&
+    message.subtype === "task_started" &&
+    message.task_type === "local_agent" &&
+    message.ambient !== true &&
+    message.tool_use_id !== undefined
+  );
 }
 
 /** What `readMessage` counts with. */
@@ -357,12 +379,7 @@ export function readMessage(
       return undefined;
     }
     case "system": {
-      if (
-        message.subtype === "task_started" &&
-        message.task_type === "local_agent" &&
-        message.ambient !== true &&
-        message.tool_use_id !== undefined
-      ) {
+      if (startsSubagent(message)) {
         subagents.add(message.tool_use_id);
         onSubagent({
           kind: "start",

@@ -348,24 +348,25 @@ export function SessionRoom({
       {drawing}
       {onAgent === undefined ? null : (
         <div css={styles.hits}>
-          {(scene === "meeting" ? meetingHits(meeting) : officeHits(office))
-            .filter(({ agent }) => !agent.subagent)
-            .map(({ agent, box: hit }) => (
-              <button
-                key={agent.id}
-                type="button"
-                aria-label={openText.replace("{agent}", agent.label)}
-                css={[
-                  buttonReset.base,
-                  a11y.focusRing,
-                  styles.hit,
-                  overBox(hit, box),
-                ]}
-                onClick={({ currentTarget }) => {
-                  onAgent(agent.id, currentTarget);
-                }}
-              />
-            ))}
+          {(scene === "meeting"
+            ? meetingHits(meeting)
+            : officeHits(office)
+          ).map(({ agent, box: hit }) => (
+            <button
+              key={agent.id}
+              type="button"
+              aria-label={openText.replace("{agent}", agent.label)}
+              css={[
+                buttonReset.base,
+                a11y.focusRing,
+                styles.hit,
+                overBox(hit, box),
+              ]}
+              onClick={({ currentTarget }) => {
+                onAgent(agent.id, currentTarget);
+              }}
+            />
+          ))}
         </div>
       )}
       {over == null ? null : <div css={styles.over}>{over}</div>}

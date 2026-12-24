@@ -19,6 +19,7 @@ import { font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import type { RowComponentProps } from "react-window";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
+import { TeamText } from "#src/translation/team-text.tsx";
 import { useTeamTexts } from "#src/translation/use-team-texts.ts";
 import { isEmptyBody } from "../message-log/empty-body.ts";
 import type { PromptPart } from "../runner/transcript-entry.ts";
@@ -26,7 +27,13 @@ import type { AgentLook } from "./agent-looks.ts";
 import { AgentPortrait } from "./agent-sprite.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
 import { displayTime } from "./session-label.ts";
-import { inputSummary, type TranscriptRow } from "./transcript-rows.ts";
+import {
+  inputSummary,
+  subagentOf,
+  type StartedSubagent,
+  type TranscriptRow,
+} from "./transcript-rows.ts";
+import { useSubagentKind } from "./use-agent-label.ts";
 
 /** The most characters of a text that its row shows before it folds. */
 const WHOLE = 600;
@@ -102,6 +109,7 @@ const styles = stylex.create({
   },
   error: { color: color.destructiveText },
   detail: { paddingBlockStart: space._1 },
+  subagent: { alignSelf: "flex-start" },
 });
 
 export interface RowProps {
@@ -113,6 +121,7 @@ export interface RowProps {
   locale: ReturnType<typeof useLocale>;
   open: ReadonlySet<string>;
   toggle: (id: string) => void;
+  onSubagent: (subagent: StartedSubagent) => void;
 }
 
 export function rowKey(index: number, { rows }: RowProps) {
@@ -143,6 +152,7 @@ function RowBody({
   locale,
   open,
   toggle,
+  onSubagent,
 }: { row: TranscriptRow } & RowProps) {
   const isOpen = open.has(row.id);
   const flip = () => {
@@ -193,6 +203,7 @@ function RowBody({
           showWhole={() => {
             toggle(`${row.id}-whole`);
           }}
+          onSubagent={onSubagent}
         />
       );
     case "system":
@@ -414,6 +425,7 @@ function ToolRow({
   flip,
   isWhole,
   showWhole,
+  onSubagent,
 }: {
   use: Extract<TranscriptRow, { kind: "tool" }>["use"];
   result: Extract<TranscriptRow, { kind: "tool" }>["result"];
@@ -421,7 +433,10 @@ function ToolRow({
   flip: () => void;
   isWhole: boolean;
   showWhole: () => void;
+  onSubagent: (subagent: StartedSubagent) => void;
 }) {
+  const subagentKind = useSubagentKind();
+  const subagent = use === null ? null : subagentOf(use);
   const failed = result?.isError === true;
   const lines = result?.content.split("\n") ?? [];
   const cut = !isWhole && lines.length > RESULT_LINES;
@@ -429,10 +444,18 @@ function ToolRow({
     <div css={stack.tight}>
       <Toggle isOpen={isOpen} flip={flip}>
         <Text as="span" look="caption" weight="semibold" css={styles.name}>
-          {use?.name ?? t({ en: "Tool result", zh: "工具结果" })}
+          {subagent !== null
+            ? subagentKind(subagent.type)
+            : (use?.name ?? t({ en: "Tool result", zh: "工具结果" }))}
         </Text>
         <Text as="span" look="caption" tone="muted" lines={1} css={styles.grow}>
-          {use === null ? "" : inputSummary(use.input)}
+          {subagent !== null ? (
+            <TeamText>{subagent.about}</TeamText>
+          ) : use === null ? (
+            ""
+          ) : (
+            inputSummary(use.input)
+          )}
         </Text>
         {failed ? (
           <Badge intent="destructive" size="sm">
@@ -442,6 +465,18 @@ function ToolRow({
           <Spinner size="sm" label={t({ en: "Running", zh: "运行中" })} />
         ) : null}
       </Toggle>
+      {subagent === null ? null : (
+        <Button
+          size="sm"
+          look="outline"
+          css={styles.subagent}
+          onClick={() => {
+            onSubagent(subagent);
+          }}
+        >
+          {t({ en: "Open its transcript", zh: "看它的完整记录" })}
+        </Button>
+      )}
       {isOpen ? (
         <div css={[stack.tight, styles.detail]}>
           {use === null ? null : (

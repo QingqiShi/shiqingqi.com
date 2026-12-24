@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/ssr/ArrowDown";
+import { ArrowLeftIcon } from "@phosphor-icons/react/dist/ssr/ArrowLeft";
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
@@ -19,14 +20,19 @@ import {
   type UIEvent,
 } from "react";
 import { List, useDynamicRowHeight, useListCallbackRef } from "react-window";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
 import type { AgentLook } from "./agent-looks.ts";
+import { modelName } from "./model-name.ts";
 import { rowKey, TranscriptRowView } from "./transcript-row-view.tsx";
 import {
   countUntil,
+  lastModel,
   transcriptRows,
+  type StartedSubagent,
   type TranscriptRow,
 } from "./transcript-rows.ts";
+import { useSubagentKind } from "./use-agent-label.ts";
 import { useKindName } from "./use-kind-name.ts";
 import { useTranscript } from "./use-transcript.ts";
 
@@ -51,12 +57,18 @@ const styles = stylex.create({
     pointerEvents: "none",
   },
   newerButton: { pointerEvents: "auto" },
+  covered: { visibility: "hidden", blockSize: 0, overflow: "hidden" },
   state: { paddingBlock: space._6, display: "flex", justifyContent: "center" },
 });
 
-interface Opened {
+/** The agent, or the sub-agent, whose transcript the sheet shows. */
+export interface Opened {
   agent: string;
   name: string;
+  /** The few words that name a sub-agent's task. */
+  task?: string;
+  /** The transcript that it was opened from, which the sheet goes back to. */
+  from?: Opened;
 }
 
 /**
@@ -68,7 +80,10 @@ interface Opened {
  * row unless the reader scrolled up, and loads earlier rows when the reader
  * scrolls to the top. While the session runs it fetches new entries every
  * few seconds. In a replay it shows the rows up to the playhead (`until`).
- * Above the rows it says how full the agent's context window is.
+ * Above the rows it says which model the agent runs on and at which effort,
+ * and how full its context window is. A call that started a sub-agent opens
+ * that sub-agent's transcript in the same sheet. The transcript it was opened
+ * from stays mounted, so that the way back finds it as the reader left it.
  */
 export function TranscriptSheet({
   teamSessionId,
@@ -78,11 +93,13 @@ export function TranscriptSheet({
   until,
   context,
   liftFrom,
+  onOpen,
   onClose,
 }: {
   teamSessionId: string;
   /** The agent whose transcript is open; null when none is. */
   opened: Opened | null;
+  onOpen: (opened: Opened) => void;
   looks: ReadonlyMap<string, AgentLook>;
   nameOf: (agentId: string) => string;
   /** The instant of the playhead in a replay; null to show every row. */
@@ -92,18 +109,97 @@ export function TranscriptSheet({
   liftFrom: () => HTMLElement | null;
   onClose: () => void;
 }) {
-  const locale = useLocale();
-  const transcript = useTranscript(teamSessionId, opened?.agent ?? null, until);
-  const count = countUntil(transcript.entries, until);
-  const rows = transcriptRows(
-    transcript.entries.slice(0, count),
-    transcript.ids,
+  const from = opened?.from;
+  return (
+    <Sheet
+      isOpen={opened !== null}
+      onClose={onClose}
+      closeLabel={t({ en: "Close", zh: "关闭" })}
+      title={t({ en: "{name}'s transcript", zh: "{name}的完整记录" }).replace(
+        "{name}",
+        opened?.name ?? "",
+      )}
+      leading={
+        from === undefined ? undefined : (
+          <Button
+            size="sm"
+            look="ghost"
+            icon={<ArrowLeftIcon weight="bold" />}
+            aria-label={t({
+              en: "Back to {name}'s transcript",
+              zh: "回到{name}的完整记录",
+            }).replace("{name}", from.name)}
+            onClick={() => {
+              onOpen(from);
+            }}
+          />
+        )
+      }
+      liftFrom={liftFrom}
+    >
+      {pagesOf(opened).map((page) => (
+        <div key={page.agent} css={page !== opened && styles.covered}>
+          <TranscriptPage
+            teamSessionId={teamSessionId}
+            opened={page}
+            looks={looks}
+            nameOf={nameOf}
+            until={until}
+            context={page === opened ? context : undefined}
+            onOpen={onOpen}
+          />
+        </div>
+      ))}
+    </Sheet>
   );
-  const title = opened?.name ?? "";
+}
+
+/** The transcripts that the reader went through to reach `opened`, and `opened` last. */
+function pagesOf(opened: Opened | null): Opened[] {
+  return opened === null ? [] : [...pagesOf(opened.from ?? null), opened];
+}
+
+/** What the sheet shows of one transcript: the task, the model, the context and the rows. */
+function TranscriptPage({
+  teamSessionId,
+  opened,
+  looks,
+  nameOf,
+  until,
+  context,
+  onOpen,
+}: {
+  teamSessionId: string;
+  opened: Opened;
+  looks: ReadonlyMap<string, AgentLook>;
+  nameOf: (agentId: string) => string;
+  until: number | null;
+  context: AgentContext | undefined;
+  onOpen: (opened: Opened) => void;
+}) {
+  const locale = useLocale();
+  const subagentKind = useSubagentKind();
+  const transcript = useTranscript(teamSessionId, opened.agent, until);
+  const count = countUntil(transcript.entries, until);
+  const shown = transcript.entries.slice(0, count);
+  const rows = transcriptRows(shown, transcript.ids);
+  const ranOn = lastModel(shown);
   const tokens = new Intl.NumberFormat(locale, {
     notation: "compact",
     maximumFractionDigits: 1,
   });
+  const effort = ranOn?.effort ?? null;
+  const modelText =
+    ranOn === null
+      ? null
+      : effort === null
+        ? modelName(ranOn.model)
+        : t({
+            en: "{model}, {effort} effort",
+            zh: "{model}，思考强度 {effort}",
+          })
+            .replace("{model}", modelName(ranOn.model))
+            .replace("{effort}", effort);
   const contextText =
     context === undefined
       ? null
@@ -122,58 +218,71 @@ export function TranscriptSheet({
           .replace("{compactAt}", tokens.format(context.compactAt))
           .replace("{count}", String(context.compactions));
   return (
-    <Sheet
-      isOpen={opened !== null}
-      onClose={onClose}
-      closeLabel={t({ en: "Close", zh: "关闭" })}
-      title={t({ en: "{name}'s transcript", zh: "{name}的完整记录" }).replace(
-        "{name}",
-        title,
-      )}
-      liftFrom={liftFrom}
-    >
-      <div css={stack.item}>
-        {opened === null || contextText === null ? null : (
+    <div css={stack.item}>
+      <div css={stack.text}>
+        {opened.task === undefined || opened.task === "" ? null : (
+          <Text as="p" look="bodySmall">
+            <TeamText>{opened.task}</TeamText>
+          </Text>
+        )}
+        {modelText === null ? null : (
+          <Text as="p" look="caption" tone="muted">
+            {modelText}
+          </Text>
+        )}
+        {contextText === null ? null : (
           <Text as="p" look="caption" tone="muted" numeric>
             {contextText}
           </Text>
         )}
-        {opened === null ? null : transcript.status === "loading" ? (
-          <div css={styles.state}>
-            <Spinner label={t({ en: "Loading", zh: "加载中" })} />
-          </div>
-        ) : transcript.status === "unavailable" ? (
-          <Text as="p" look="bodySmall" tone="muted">
-            {t({
-              en: "This server keeps no transcripts.",
-              zh: "这个服务器不保存完整记录。",
-            })}
-          </Text>
-        ) : rows.length === 0 ? (
-          <Text as="p" look="bodySmall" tone="muted">
-            {transcript.entries.length > 0
+      </div>
+      {transcript.status === "loading" ? (
+        <div css={styles.state}>
+          <Spinner label={t({ en: "Loading", zh: "加载中" })} />
+        </div>
+      ) : transcript.status === "unavailable" ? (
+        <Text as="p" look="bodySmall" tone="muted">
+          {t({
+            en: "This server keeps no transcripts.",
+            zh: "这个服务器不保存完整记录。",
+          })}
+        </Text>
+      ) : rows.length === 0 ? (
+        <Text as="p" look="bodySmall" tone="muted">
+          {transcript.entries.length > 0
+            ? t({
+                en: "Nothing yet at this point of the replay.",
+                zh: "回放到这里还没有内容。",
+              })
+            : opened.task === undefined
               ? t({
-                  en: "Nothing yet at this point of the replay.",
-                  zh: "回放到这里还没有内容。",
-                })
-              : t({
                   en: "No transcript of this session yet.",
                   zh: "这次工作还没有完整记录。",
+                })
+              : t({
+                  en: "No transcript of this sub-agent yet. Earlier sessions did not keep them.",
+                  zh: "这个子代理还没有完整记录。较早的工作没有保存子代理的记录。",
                 })}
-          </Text>
-        ) : (
-          <TranscriptList
-            key={opened.agent}
-            rows={rows}
-            agent={opened.agent}
-            looks={looks}
-            nameOf={nameOf}
-            earlier={transcript.earlier}
-            onEarlier={transcript.loadEarlier}
-          />
-        )}
-      </div>
-    </Sheet>
+        </Text>
+      ) : (
+        <TranscriptList
+          rows={rows}
+          agent={opened.agent}
+          looks={looks}
+          nameOf={nameOf}
+          earlier={transcript.earlier}
+          onEarlier={transcript.loadEarlier}
+          onSubagent={({ id, type, about }) => {
+            onOpen({
+              agent: id,
+              name: subagentKind(type),
+              task: about,
+              from: opened,
+            });
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -184,6 +293,7 @@ function TranscriptList({
   nameOf,
   earlier,
   onEarlier,
+  onSubagent,
 }: {
   rows: readonly TranscriptRow[];
   agent: string;
@@ -192,6 +302,7 @@ function TranscriptList({
   /** True when earlier rows can be loaded with `onEarlier`. */
   earlier: boolean;
   onEarlier: () => void;
+  onSubagent: (subagent: StartedSubagent) => void;
 }) {
   const [list, setList] = useListCallbackRef(null);
   const rowHeight = useDynamicRowHeight({
@@ -201,7 +312,7 @@ function TranscriptList({
   const prevScrollTopRef = useRef(0);
   const scrolledCountRef = useRef(0);
   /** The id of the first row in view, and of the first row loaded, to keep the reader's place when earlier rows arrive. */
-  const topRowRef = useRef<string | undefined>(undefined);
+  const topRowRef = useRef<string>(undefined);
   const firstRowRef = useRef(rows.at(0)?.id);
   const [seenId, setSeenId] = useState(rows.at(-1)?.id);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -285,6 +396,7 @@ function TranscriptList({
           locale,
           open,
           toggle,
+          onSubagent,
         }}
         tabIndex={0}
         aria-label={t({ en: "Transcript", zh: "完整记录" })}

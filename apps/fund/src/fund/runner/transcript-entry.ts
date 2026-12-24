@@ -1,10 +1,15 @@
 import { z } from "zod";
 
 /** The version of the entry format below. Every chunk names it. */
-export const TRANSCRIPT_VERSION = 3;
+export const TRANSCRIPT_VERSION = 4;
+/** The version before it, whose entries also fit the format below: it had no `model` and no `effort`. */
+export const TRANSCRIPT_VERSION_WITHOUT_MODEL = 3;
 
 /** An agent session's id, which is the name Claude Code gives its transcript. It becomes part of a Blob pathname. */
 export const agentSessionId = z.string().regex(/^[0-9A-Za-z-]{1,64}$/);
+
+/** The id of the call of the Agent tool that started a sub-agent. It names the sub-agent wherever the site shows it, and becomes part of a Blob pathname. */
+export const subagentId = z.string().regex(/^toolu_[0-9A-Za-z_-]{1,64}$/);
 
 const agentId = z.string().min(1).max(200);
 
@@ -40,6 +45,14 @@ const base = {
   at: z.iso.datetime({ offset: true }),
 };
 
+const written = {
+  ...base,
+  /** The id of the model that wrote it. */
+  model: z.string().min(1).max(100).optional(),
+  /** The thinking effort that the model ran at. */
+  effort: z.string().min(1).max(20).optional(),
+};
+
 /**
  * One entry of an agent's transcript. `prompt` is what the runner sent the
  * agent; `midTurn` marks one that reached the agent when a tool call of its
@@ -56,10 +69,10 @@ export const transcriptEntry = z.discriminatedUnion("kind", [
     midTurn: z.literal(true).optional(),
     parts: z.array(promptPart).max(10_000),
   }),
-  z.strictObject({ ...base, kind: z.literal("text"), text: z.string() }),
-  z.strictObject({ ...base, kind: z.literal("thinking"), text: z.string() }),
+  z.strictObject({ ...written, kind: z.literal("text"), text: z.string() }),
+  z.strictObject({ ...written, kind: z.literal("thinking"), text: z.string() }),
   z.strictObject({
-    ...base,
+    ...written,
     kind: z.literal("tool_use"),
     id: z.string().min(1).max(200),
     name: z.string().min(1).max(200),

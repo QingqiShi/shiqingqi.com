@@ -3,7 +3,9 @@ import { segmentNameSchema } from "../streams/segment-name.ts";
 import { RUNNER_EVENTS_VERSION, runnerEventItem } from "./runner-event-item.ts";
 import {
   agentSessionId,
+  subagentId,
   TRANSCRIPT_VERSION,
+  TRANSCRIPT_VERSION_WITHOUT_MODEL,
   transcriptEntry,
 } from "./transcript-entry.ts";
 
@@ -217,9 +219,10 @@ export const RUNNER_TOOL_INPUTS = {
   },
   write_transcript_segment: {
     description:
-      "Writes a segment of the transcript stream of one of the calling agent's agent sessions in this team session. The segment holds the entries of the lines fromLine up to, but not including, toLine of the agent session's transcript file, and each entry carries its line. With no name and no etag it creates the segment; with the name and etag of an earlier answer it replaces the segment, only while it is unchanged. A first call with fromLine 0 and no entries asks for the stream's last segment. When the answer's written is false, its tail is the stored segment in the way, or null.",
+      "Writes a segment of the transcript stream of one of the calling agent's agent sessions in this team session. The segment holds the entries of the lines fromLine up to, but not including, toLine of the agent session's transcript file, and each entry carries its line. With no name and no etag it creates the segment; with the name and etag of an earlier answer it replaces the segment, only while it is unchanged. A first call with fromLine 0 and no entries asks for the stream's last segment. When the answer's written is false, its tail is the stored segment in the way, or null. With subagent, the stream is that of the sub-agent that the calling agent started with that call.",
     input: z.strictObject({
-      v: z.literal(TRANSCRIPT_VERSION),
+      v: z.literal([TRANSCRIPT_VERSION, TRANSCRIPT_VERSION_WITHOUT_MODEL]),
+      subagent: subagentId.optional(),
       agentSessionId,
       name: segmentNameSchema.nullable(),
       etag: z.string().min(1).max(200).nullable(),

@@ -19,15 +19,21 @@ export function useAgentLabel(): (agent: RoomAgent) => string {
 /** Past this length, a sub-agent's task is cut short under its desk. */
 const LONGEST_TASK = 24;
 
-/** The name under each of `subagents` in the room: the few words that name its task, or its kind when they are missing. */
-export function useSubagentLabel(
-  subagents: readonly Subagent[],
-): (subagent: Subagent) => string {
+/** What each kind of sub-agent is called. */
+export function useSubagentKind(): (type: string) => string {
   const kinds: Partial<Record<string, string>> = {
     researcher: t({ en: "Researcher", zh: "研究员" }),
     "bear-case": t({ en: "Bear case", zh: "唱反调" }),
   };
   const helper = t({ en: "Sub-agent", zh: "子代理" });
+  return (type) => kinds[type] ?? helper;
+}
+
+/** The name under each of `subagents` in the room: the few words that name its task, or its kind when they are missing. */
+export function useSubagentLabel(
+  subagents: readonly Subagent[],
+): (subagent: Subagent) => string {
+  const kindOf = useSubagentKind();
   const abouts = subagents
     .map(({ about }) => about)
     .filter((about) => about.trim() !== "");
@@ -37,7 +43,7 @@ export function useSubagentLabel(
   );
   return ({ about, type }) => {
     const task = (tasks.get(about) ?? about).trim();
-    if (task === "") return kinds[type] ?? helper;
+    if (task === "") return kindOf(type);
     return task.length > LONGEST_TASK
       ? `${task.slice(0, LONGEST_TASK - 1).trimEnd()}…`
       : task;

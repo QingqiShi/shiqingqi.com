@@ -1,12 +1,23 @@
-import type {
-  PromptPart,
-  TranscriptEntry,
+import { z } from "zod";
+import {
+  subagentId,
+  type PromptPart,
+  type TranscriptEntry,
 } from "../runner/transcript-entry.ts";
+import type { Subagent } from "../runner-events/step-subagents.ts";
 
 type Entry<K extends TranscriptEntry["kind"]> = Extract<
   TranscriptEntry,
   { kind: K }
 >;
+
+/** A sub-agent as the call that started it names it: its kind and its task. */
+export type StartedSubagent = Pick<Subagent, "id" | "type" | "about">;
+
+const agentInput = z.object({
+  subagent_type: z.string().optional(),
+  description: z.string().optional(),
+});
 
 /** One row of an agent's transcript as the sheet shows it. */
 export type TranscriptRow = { id: string; at: string } & (
@@ -85,6 +96,30 @@ export function transcriptRows(
         return [{ id, at, kind: entry.kind, text: entry.text }];
     }
   });
+}
+
+/** The model and the thinking effort of the last of `entries` that a model wrote; null when none says. */
+export function lastModel(
+  entries: readonly TranscriptEntry[],
+): { model: string; effort: string | null } | null {
+  for (const entry of entries.toReversed()) {
+    if ("model" in entry && entry.model?.startsWith("claude-") === true) {
+      return { model: entry.model, effort: entry.effort ?? null };
+    }
+  }
+  return null;
+}
+
+/** The sub-agent that a tool call started, from the call's input; null for any other call. */
+export function subagentOf({
+  id,
+  name,
+  input,
+}: Pick<Entry<"tool_use">, "id" | "name" | "input">): StartedSubagent | null {
+  if (name !== "Agent" || !subagentId.safeParse(id).success) return null;
+  const { subagent_type: type, description: about } =
+    agentInput.safeParse(input).data ?? {};
+  return { id, type: type ?? "", about: about ?? "" };
 }
 
 /** How many of `entries`, which are in time order, happened up to the instant `until`; all of them when it is null. */
