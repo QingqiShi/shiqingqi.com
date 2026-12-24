@@ -14,20 +14,25 @@ export function toolUseIdOf(extra: unknown): string | undefined {
   return metaSchema.safeParse(extra).data?._meta["claudecode/toolUseId"];
 }
 
-/** The `extra` of a tool call, marked as a subagent's. */
-export function bySubagent(extra: unknown): object {
+/** The `extra` of a tool call, marked as made by the subagent `subagentId`. */
+export function bySubagent(extra: unknown, subagentId: string): object {
   return {
     ...(typeof extra === "object" && extra !== null ? extra : {}),
-    [CALLER]: "subagent",
+    [CALLER]: subagentId,
   };
+}
+
+/** The id of the subagent that made a tool call, or undefined when the agent made it. */
+export function subagentOf(extra: unknown): string | undefined {
+  return typeof extra === "object" &&
+    extra !== null &&
+    CALLER in extra &&
+    typeof extra[CALLER] === "string"
+    ? extra[CALLER]
+    : undefined;
 }
 
 /** Who made a tool call: the agent, unless `bySubagent` marked it. */
 export function callerOf(extra: unknown): ToolCaller {
-  return typeof extra === "object" &&
-    extra !== null &&
-    CALLER in extra &&
-    extra[CALLER] === "subagent"
-    ? "subagent"
-    : "agent";
+  return subagentOf(extra) === undefined ? "agent" : "subagent";
 }

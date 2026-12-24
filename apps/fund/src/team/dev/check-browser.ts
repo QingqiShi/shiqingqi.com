@@ -8,7 +8,7 @@ import { AgentBrowsers } from "../agent-browsers.ts";
 import { browserServer } from "../browser-server.ts";
 import type { TeamFolders } from "../team-folders.ts";
 
-type Judge = (
+export type Judge = (
   name: string,
   expect: "work" | "fail" | "report",
   worked: boolean,

@@ -310,20 +310,20 @@ describe("the sub-agents", () => {
     }
   });
 
-  it("may call only the web tools and get_data, so that they read none of the portfolio manager's records and find their own evidence", () => {
+  it("may call only the web tools, get_data and bash, so that they read none of the portfolio manager's records and find their own evidence", () => {
     for (const subagent of Object.values(defined)) {
       expect((subagent.tools ?? []).toSorted()).toEqual(
         [
           "WebSearch",
           "WebFetch",
-          ...["WebSearch", "WebFetch", "get_data"].map(
+          ...["WebSearch", "WebFetch", "bash", "get_data"].map(
             (name) => `mcp__fund__${name}`,
           ),
         ].toSorted(),
       );
     }
     expect([...SUBAGENT_FUND_TOOLS].toSorted()).toEqual(
-      ["WebSearch", "WebFetch", "get_data"].toSorted(),
+      ["WebSearch", "WebFetch", "bash", "get_data"].toSorted(),
     );
   });
 

@@ -3,10 +3,10 @@ import { SERVER } from "./agent-tools.ts";
 import { BROWSER_NOTE, browserTools } from "./browser-server.ts";
 import type { ModelPreset } from "./model-presets.ts";
 
-/** The fund's tools that a sub-agent may call: get_data, and a scenario's stand-ins for the web tools. Every other tool of the fund refuses a sub-agent's call. The bear-case sub-agent must find its own evidence, so no sub-agent reads the portfolio manager's cases, views or orders. */
+/** The fund's tools that a sub-agent may call: get_data, bash to compute on the files that get_data saves, and a scenario's stand-ins for the web tools. Every other tool of the fund refuses a sub-agent's call. The bear-case sub-agent must find its own evidence, so no sub-agent reads the portfolio manager's cases, views or orders. */
 export const SUBAGENT_FUND_TOOLS: ReadonlySet<string> = new Set<
-  "get_data" | "WebSearch" | "WebFetch"
->(["WebSearch", "WebFetch", "get_data"]);
+  "bash" | "get_data" | "WebSearch" | "WebFetch"
+>(["WebSearch", "WebFetch", "bash", "get_data"]);
 
 /** What a sub-agent's call of any other tool of the fund answers. */
 export const SUBAGENT_DENIED =

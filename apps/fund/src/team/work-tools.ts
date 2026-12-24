@@ -8,7 +8,7 @@ import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { answer, LONG_ANSWER_META, MAX_RECORDS_BYTES } from "./answer.ts";
-import { callerOf } from "./caller-of.ts";
+import { subagentOf } from "./caller-of.ts";
 import { GET_DATA_DESCRIPTION, GET_DATA_INPUT, getData } from "./get-data.ts";
 import type { LogsFolder } from "./logs-folder.ts";
 import {
@@ -19,7 +19,11 @@ import {
   type SiteAccess,
 } from "./look-at-page.ts";
 import type { TeamAgent } from "./roster.ts";
-import { runInSandbox } from "./run-in-sandbox.ts";
+import {
+  runInSandbox,
+  type SandboxAgent,
+  type SandboxRun,
+} from "./run-in-sandbox.ts";
 import { MAX_VERSIONED_BYTES } from "./sandboxed-folder.ts";
 import { screenParagraphs } from "./screen-paragraphs.ts";
 import type { ServerAnswer, ServerClient } from "./server-client.ts";
@@ -93,7 +97,24 @@ function bashDescription(agent: TeamAgent, folders: TeamFolders): string {
 - ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes and scripts here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
 - ${folders.files}: the team folder. The fund saves every version of each file in it.
 - ${folders.logs} (read-only): sessions/ holds one file per session, with the session's own entries (when work began, was interrupted, resumed and ended), named by the session's date (a second session on a date adds -2, a third -3). metrics/ holds one file per session, with how long you worked, which tool calls failed, and token usage. orders.json holds every order, as get_orders gives it. trade-log.json is the trade log, with the corrections of closes.
-- ${folders.research} (read-only): where get_data saves the data it gives as files, where the fund saves each run of its screen (screen/), and where your browser saves downloads and pictures (browser/pm/).`;
+- ${folders.research} (read-only): where get_data saves the data it gives as files, where the fund saves each run of its screen (screen/), and where your browser saves downloads and pictures (browser/pm/).
+
+When a sub-agent calls this tool, its access differs from the list above. Its commands start in a folder that belongs only to that sub-agent, and they can write only there. Of the team's folders in the list, they can read only the research folder, and the others are closed to them.`;
+}
+
+function commandAnswer(run: SandboxRun, timeoutSeconds: number) {
+  const notes = [
+    run.timedOut
+      ? `The command was stopped after ${String(timeoutSeconds)} s. Give timeoutSeconds for a longer run.`
+      : "",
+    run.truncated
+      ? "The output was cut. Write long output to a file and read parts of it."
+      : "",
+  ].filter(Boolean);
+  return answer(
+    [`exit code: ${String(run.exitCode)}`, run.output, ...notes].join("\n"),
+    run.exitCode !== 0,
+  );
 }
 
 function bashTool(
@@ -108,27 +129,24 @@ function bashTool(
       stdin: z.string().optional(),
       timeoutSeconds: z.number().int().positive().optional(),
     },
-    async ({ command, stdin, timeoutSeconds }) => {
+    async (
+      { command, stdin, timeoutSeconds = DEFAULT_COMMAND_SECONDS },
+      extra,
+    ) => {
+      const run = async (by: SandboxAgent) =>
+        commandAnswer(
+          await runInSandbox(folders, by, command, {
+            stdin,
+            timeoutMs: timeoutSeconds * 1000,
+          }),
+          timeoutSeconds,
+        );
+      const subagentId = subagentOf(extra);
+      // A sub-agent writes none of the synced files, so its command is the author of none.
+      if (subagentId !== undefined) return run({ id: agent.id, subagentId });
       const window = files.beforeCommand(agent.id, command);
       try {
-        const run = await runInSandbox(folders, agent, command, {
-          stdin,
-          timeoutMs: (timeoutSeconds ?? DEFAULT_COMMAND_SECONDS) * 1000,
-        });
-        const notes = [
-          run.timedOut
-            ? `The command was stopped after ${String(timeoutSeconds ?? DEFAULT_COMMAND_SECONDS)} s. Give timeoutSeconds for a longer run.`
-            : "",
-          run.truncated
-            ? "The output was cut. Write long output to a file and read parts of it."
-            : "",
-        ].filter(Boolean);
-        return answer(
-          [`exit code: ${String(run.exitCode)}`, run.output, ...notes].join(
-            "\n",
-          ),
-          run.exitCode !== 0,
-        );
+        return await run(agent);
       } finally {
         await files.afterCommand(agent.id, window);
       }
@@ -152,7 +170,7 @@ function getDataTool(
     "get_data",
     GET_DATA_DESCRIPTION,
     GET_DATA_INPUT.shape,
-    async (input, extra) => {
+    async (input) => {
       try {
         return answer(
           await getData(input, {
@@ -161,7 +179,6 @@ function getDataTool(
             now: server.now(),
             server,
             agentId: agent.id,
-            opensFiles: callerOf(extra) === "agent",
           }),
         );
       } catch (error) {

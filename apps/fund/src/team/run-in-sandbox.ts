@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { isIP } from "node:net";
 import path from "node:path";
 import {
@@ -12,6 +12,7 @@ import {
   REPO_DIR,
   agentPrivateDir,
   agentWorkspaceDir,
+  subagentWorkspaceDir,
   type TeamFolders,
 } from "./team-folders.ts";
 
@@ -106,6 +107,18 @@ const AGENT_TMP = ".tmp";
 /** The agent whose commands run, with the fields that the sandbox needs. */
 export interface SandboxAgent {
   id: string;
+  /** The id of the sub-agent that runs the command, when the agent did not run it itself. */
+  subagentId?: string;
+}
+
+/** Where the commands of an agent, or of its sub-agent, start. It is also their HOME. */
+function commandHome(
+  folders: TeamFolders,
+  { id, subagentId }: SandboxAgent,
+): string {
+  return subagentId === undefined
+    ? agentWorkspaceDir(folders, id)
+    : subagentWorkspaceDir(folders, subagentId);
 }
 
 /**
@@ -113,13 +126,25 @@ export interface SandboxAgent {
  * the home folder, the repository, this machine's temporary folders (which
  * hold copies of the repository's files) and the other agents' folders.
  * They write the agent's own folder, its workspace and the team's files.
+ *
+ * The commands of a sub-agent read only the research folder and that
+ * sub-agent's workspace, and write only the workspace: a bear case must find
+ * its own evidence, so no sub-agent reads the portfolio manager's records.
  */
 export function agentFilesystem(
   folders: TeamFolders,
   agent: SandboxAgent,
 ): SandboxRuntimeConfig["filesystem"] {
+  const workspace = commandHome(folders, agent);
+  if (agent.subagentId !== undefined) {
+    return {
+      denyRead: [...deniedReads(folders), folders.files, folders.logs],
+      allowRead: [workspace],
+      allowWrite: [workspace],
+      denyWrite: DENIED_WRITES,
+    };
+  }
   const own = agentPrivateDir(folders, agent.id);
-  const workspace = agentWorkspaceDir(folders, agent.id);
   return {
     denyRead: deniedReads(folders),
     allowRead: [own, workspace],
@@ -318,7 +343,8 @@ export async function runInSandbox(
   }: { stdin?: string; timeoutMs?: number; maxOutput?: number } = {},
 ): Promise<SandboxRun> {
   await initialize(folders);
-  const home = agentWorkspaceDir(folders, agent.id);
+  const home = commandHome(folders, agent);
+  mkdirSync(home, { recursive: true });
   const tmp = path.join(home, AGENT_TMP);
   const wrapped = await wrap(
     [

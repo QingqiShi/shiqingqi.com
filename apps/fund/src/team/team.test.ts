@@ -117,7 +117,7 @@ describe("Team", () => {
         },
       },
       undefined,
-      bySubagent({}),
+      bySubagent({}, "a1"),
     );
     team.begin(pm.id, "[opening]");
     await team.settle();
