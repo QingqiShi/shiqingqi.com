@@ -2,15 +2,13 @@ import {
   createSdkMcpServer,
   query,
   type HookCallback,
+  type McpSdkServerConfigWithInstance,
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
+import { AgentBrowsers } from "./agent-browsers.ts";
 import { agentEnv } from "./agent-env.ts";
 import { hasBrowser } from "./agent-tools.ts";
-import {
-  BROWSER_SERVERS,
-  browserServer,
-  withheldBrowserTools,
-} from "./browser-server.ts";
+import { BROWSER } from "./browser-server.ts";
 import { bySubagent, toolUseIdOf } from "./caller-of.ts";
 import { contextTokens } from "./context-tokens.ts";
 import { readCutAnswers } from "./find-transcript.ts";
@@ -117,23 +115,30 @@ export class SdkAgentSessions implements AgentSessions {
     const { folders, preset, transcripts, claudeToken } = this.#options;
     const model = preset.pm;
     const bySubagents = new Set<string>();
+    const browsers = hasBrowser(builtInTools)
+      ? new AgentBrowsers(folders)
+      : undefined;
     const noteCaller: HookCallback = (input) => {
       if (
         input.hook_event_name === "PreToolUse" &&
-        input.agent_id !== undefined &&
-        input.tool_name.startsWith(`mcp__${SERVER}__`)
+        input.agent_id !== undefined
       ) {
-        bySubagents.add(input.tool_use_id);
+        if (input.tool_name.startsWith(`mcp__${SERVER}__`)) {
+          bySubagents.add(input.tool_use_id);
+        }
+        if (input.tool_name.startsWith(`mcp__${BROWSER}__`)) {
+          browsers?.calledBy(input.tool_use_id, input.agent_id);
+        }
       }
       return Promise.resolve({});
     };
+    const closeBrowser: HookCallback = async (input) => {
+      if (input.hook_event_name === "SubagentStop") {
+        await browsers?.close(input.agent_id);
+      }
+      return {};
+    };
     const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
-    const browsers = hasBrowser(builtInTools)
-      ? {
-          pm: await browserServer(folders, "pm"),
-          subagents: await browserServer(folders, "sub-agents"),
-        }
-      : undefined;
     const sessionId = this.#sessions.get(agent.id);
     let startedId: string | undefined;
     const failure = (reason: string) =>
@@ -146,6 +151,13 @@ export class SdkAgentSessions implements AgentSessions {
       transcripts?.composed(agent.id, prompt, [
         { kind: "program", text: prompt },
       ]);
+    }
+    let browserTools: McpSdkServerConfigWithInstance | undefined;
+    try {
+      browserTools = await browsers?.server();
+    } catch (error) {
+      await browsers?.closeAll();
+      throw failure(error instanceof Error ? error.message : String(error));
     }
     const feed = new TurnInput(prompt);
     let run: ReturnType<typeof query>;
@@ -180,14 +192,14 @@ export class SdkAgentSessions implements AgentSessions {
                 },
               })),
             }),
-            ...(browsers === undefined
-              ? {}
-              : { [BROWSER_SERVERS.pm]: browsers.pm }),
+            ...(browserTools === undefined ? {} : { [BROWSER]: browserTools }),
           },
-          disallowedTools: withheldBrowserTools(),
           // `disableAllHooks` turns off the hooks of settings files and plugins, not these.
-          hooks: { PreToolUse: [{ hooks: [noteCaller] }] },
-          agents: subagents(preset, browsers?.subagents),
+          hooks: {
+            PreToolUse: [{ hooks: [noteCaller] }],
+            SubagentStop: [{ hooks: [closeBrowser] }],
+          },
+          agents: subagents(preset, browsers !== undefined),
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),
@@ -197,6 +209,7 @@ export class SdkAgentSessions implements AgentSessions {
       });
     } catch (error) {
       feed.close();
+      await browsers?.closeAll();
       throw failure(error instanceof Error ? error.message : String(error));
     }
     let failed: string | undefined;
@@ -265,6 +278,7 @@ export class SdkAgentSessions implements AgentSessions {
       for (const id of begun) call.onSubagent({ kind: "end", id });
       this.#running.delete(run);
       run.close();
+      await browsers?.closeAll();
       if (startedId !== undefined) transcripts?.nudge(startedId);
     }
     if (this.#fatal) throw this.#fatal;

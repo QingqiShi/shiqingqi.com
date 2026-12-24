@@ -32,7 +32,7 @@ import {
   teamFolders,
   type TeamFolders,
 } from "../team-folders.ts";
-import { checkBrowser } from "./check-browser.ts";
+import { checkBrowser, checkBrowsersApart } from "./check-browser.ts";
 import { HOSTILE_SCRIPT } from "./hostile-script.ts";
 
 const AGENT: SandboxAgent = { id: "sandbox-check" };
@@ -529,6 +529,7 @@ async function main() {
       },
       verdicts.judge.bind(verdicts),
     );
+    await checkBrowsersApart(folders, verdicts.judge.bind(verdicts));
     const { failures } = verdicts;
     console.log(
       failures === 0

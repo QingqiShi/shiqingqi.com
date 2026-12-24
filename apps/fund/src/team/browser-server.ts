@@ -5,27 +5,29 @@ import type { McpStdioServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import { sandboxProxy } from "./run-in-sandbox.ts";
 import type { TeamFolders } from "./team-folders.ts";
 
-/** Each agent starts its own browser so that no two agents share a page. */
-export const BROWSER_SERVERS = {
-  pm: "browser",
-  researcher: "researcher-browser",
-  "bear-case": "bear-case-browser",
-} as const;
+/** The MCP server that the agents call for their browsers. Each agent has a browser of its own behind it (`AgentBrowsers`). */
+export const BROWSER = "browser";
 
 /** Only agents with a shell can read downloaded files directly. */
 export function browserNote({ shell }: { shell: boolean }): string {
   return [
-    "Read a web page in Chrome first, with the browser tools.",
+    "Read web pages in Chrome, with the browser tools. The browser is yours alone: no other agent sees or moves its tabs.",
+    "Its tools run one after another on the current tab. To read several pages, send browser_navigate and browser_evaluate for each of them in one message.",
     "After browser_navigate, browser_evaluate with `() => document.body.innerText` gives the page's text, which is several times shorter than a snapshot. Use browser_find or browser_snapshot to find what to click.",
     shell
       ? "A PDF gives no text in the browser, so download it: open it, then call browser_evaluate with `() => { const a = document.createElement('a'); a.href = location.href; a.download = ''; document.body.append(a); a.click(); }`. The answer names the saved file, which your code can read."
       : "A PDF shows only in pictures: open one page of it with browser_tabs in a new tab, with `#page=2&view=Fit&toolbar=0&navpanes=0` after its address, and take a screenshot.",
-    "When a site refuses this browser, read that page with WebFetch, which many of those sites still answer. WebFetch runs no scripts, and a smaller model answers your prompt from the page, so ask it for the exact figures and sentences that you need.",
+    "Use WebFetch only for a page that refused this browser; many of those sites still answer it. WebFetch runs no scripts, and a smaller model answers your prompt from the page, so ask it for the exact figures and sentences that you need.",
     "When a site refuses both, look for the same facts in another source.",
   ].join(" ");
 }
 
-/** The tools of Playwright MCP that an agent may call. */
+/**
+ * The tools of Playwright MCP that an agent may call. Of the others,
+ * `browser_run_code_unsafe` runs code in the server's own process, which is
+ * outside the sandbox; `browser_file_upload` and `browser_drop` send files of
+ * this machine to a page; the rest are for people who build web pages.
+ */
 const ALLOWED = [
   "browser_navigate",
   "browser_navigate_back",
@@ -48,32 +50,11 @@ const ALLOWED = [
   "browser_close",
 ];
 
-/**
- * Withhold server-side execution, local file transfers
- * and developer tools.
- */
-const WITHHELD = [
-  "browser_run_code_unsafe",
-  "browser_file_upload",
-  "browser_drop",
-  "browser_console_messages",
-  "browser_emulate_media",
-  "browser_resize",
-];
+/** The names of the tools that an agent may call. */
+export const BROWSER_TOOL_NAMES: ReadonlySet<string> = new Set(ALLOWED);
 
-function named(server: string, tools: readonly string[]): string[] {
-  return tools.map((name) => `mcp__${server}__${name}`);
-}
-
-export function browserTools(server: string): string[] {
-  return named(server, ALLOWED);
-}
-
-/** Apply exclusions across all servers, including sub-agent servers. */
-export function withheldBrowserTools(): string[] {
-  return Object.values(BROWSER_SERVERS).flatMap((server) =>
-    named(server, WITHHELD),
-  );
+export function browserTools(): string[] {
+  return ALLOWED.map((name) => `mcp__${BROWSER}__${name}`);
 }
 
 const PLAYWRIGHT = path.join(
@@ -84,7 +65,7 @@ const PLAYWRIGHT = path.join(
 );
 
 /** Keep the portfolio manager's downloads separate from sub-agent downloads. */
-type BrowserUser = "pm" | "sub-agents";
+export type BrowserUser = "pm" | "sub-agents";
 
 /** Agent shells have read-only access to prevent planting symlinks here. */
 function browserFilesDir(folders: TeamFolders, user: BrowserUser): string {
