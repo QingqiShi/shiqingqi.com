@@ -297,7 +297,7 @@ describe("what the portfolio manager sees", () => {
 });
 
 describe("the sub-agents", () => {
-  const defined = subagents("haiku");
+  const defined = subagents({ subagent: "haiku" });
 
   it("are the researcher and the bear case, on the preset's sub-agent model", () => {
     expect(Object.keys(defined).toSorted()).toEqual([

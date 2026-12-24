@@ -10,8 +10,9 @@ describe("the model preset of a runner process", () => {
     expect(development.effort).toBeUndefined();
     expect(modelPreset("live")).toEqual({
       pm: "fable",
-      subagent: "sonnet",
+      subagent: "opus",
       effort: "high",
+      subagentEffort: "high",
     });
     expect(() => modelPreset("fable")).toThrow();
   });
