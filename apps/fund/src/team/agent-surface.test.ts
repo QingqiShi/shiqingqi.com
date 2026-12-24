@@ -128,7 +128,6 @@ const facts: OpeningFacts = {
     spending: {
       thisMonthUsd: 12.5,
       last30DaysUsd: 20,
-      yearlyReturnToCoverPct: 1,
     },
     judgement: {
       cases: { right: 1, wrong: 0, overdue: 1 },

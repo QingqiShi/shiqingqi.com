@@ -72,8 +72,6 @@ export interface Scoreboard {
   spending: {
     thisMonthUsd: number;
     last30DaysUsd: number;
-    /** The yearly return that pays for the last 30 days' expenses at that rate, as a share of the net value; null before the start. */
-    yearlyReturnToCoverPct: number | null;
   };
   /** The versions of cases to own and the cash views, by outcome, and those overdue a score. */
   judgement: { cases: Tally; cashViews: Tally };
@@ -208,8 +206,16 @@ function passedStocks(
   };
 }
 
-/** How the fund and its judgements do: the part of the scoreboard that reads no case. */
-export type Standing = Pick<Scoreboard, "fund" | "spending" | "judgement">;
+/** How the fund and its judgements do, for the investor: the part of the scoreboard that reads no case. */
+export interface Standing extends Pick<Scoreboard, "fund" | "judgement"> {
+  spending: Scoreboard["spending"] & {
+    /**
+     * The yearly return that pays for the last 30 days' expenses at that rate, as a share of the net value; null before the start.
+     * Only the investor sees it, so that the cost of research does not weigh on the portfolio manager's choice to do it.
+     */
+    yearlyReturnToCoverPct: number | null;
+  };
+}
 
 export async function loadStanding(
   db: FundDb,
@@ -284,7 +290,12 @@ export async function loadScoreboard(
   ]);
   return {
     date: today,
-    ...standing,
+    fund: standing.fund,
+    judgement: standing.judgement,
+    spending: {
+      thisMonthUsd: standing.spending.thisMonthUsd,
+      last30DaysUsd: standing.spending.last30DaysUsd,
+    },
     passed: passedStocks(cases),
     purchaseLimit: limit,
   };
