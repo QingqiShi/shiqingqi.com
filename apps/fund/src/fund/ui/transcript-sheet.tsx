@@ -11,7 +11,6 @@ import { Spinner } from "@tuja/ui/components/spinner";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
-import { getScrollBehavior } from "@tuja/ui/utils/get-scroll-behavior";
 import {
   useEffect,
   useLayoutEffect,
@@ -33,6 +32,7 @@ import {
   type TranscriptRow,
 } from "./transcript-rows.ts";
 import { useSubagentKind } from "./use-agent-label.ts";
+import { useFollowEnd } from "./use-follow-end.ts";
 import { useKindName } from "./use-kind-name.ts";
 import { useTranscript } from "./use-transcript.ts";
 
@@ -308,13 +308,13 @@ function TranscriptList({
   const rowHeight = useDynamicRowHeight({
     defaultRowHeight: DEFAULT_ROW_HEIGHT,
   });
-  const isPinnedRef = useRef(true);
-  const prevScrollTopRef = useRef(0);
-  const scrolledCountRef = useRef(0);
+  const { followsRef, toEnd, stay, unseen } = useFollowEnd(
+    list,
+    rows.map(({ id }) => id),
+  );
   /** The id of the first row in view, and of the first row loaded, to keep the reader's place when earlier rows arrive. */
   const topRowRef = useRef<string>(undefined);
   const firstRowRef = useRef(rows.at(0)?.id);
-  const [seenId, setSeenId] = useState(rows.at(-1)?.id);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const locale = useLocale();
   const kindName = useKindName();
@@ -322,14 +322,7 @@ function TranscriptList({
   const newest = t({ en: "{n} new", zh: "{n} 条新内容" });
 
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
-    const { clientHeight, scrollHeight, scrollTop } = event.currentTarget;
-    if (scrollTop < prevScrollTopRef.current) isPinnedRef.current = false;
-    if (scrollHeight - scrollTop - clientHeight <= 1) {
-      isPinnedRef.current = true;
-    }
-    prevScrollTopRef.current = scrollTop;
-    if (isPinnedRef.current) setSeenId(rows.at(-1)?.id);
-    if (earlier && scrollTop < EARLIER_PX) onEarlier();
+    if (earlier && event.currentTarget.scrollTop < EARLIER_PX) onEarlier();
   };
 
   useLayoutEffect(() => {
@@ -337,22 +330,11 @@ function TranscriptList({
     if (first === firstRowRef.current) return;
     firstRowRef.current = first;
     const index = rows.findIndex((row) => row.id === topRowRef.current);
-    if (!isPinnedRef.current && index > 0) {
+    if (!followsRef.current && index > 0) {
       list?.scrollToRow({ align: "start", behavior: "instant", index });
     }
-  }, [list, rows]);
+  }, [list, rows, followsRef]);
 
-  useEffect(() => {
-    const added = count - scrolledCountRef.current;
-    scrolledCountRef.current = count;
-    if (isPinnedRef.current && count > 0) {
-      list?.scrollToRow({
-        align: "end",
-        behavior: added === 1 ? getScrollBehavior() : "instant",
-        index: count - 1,
-      });
-    }
-  }, [list, count]);
   useEffect(() => {
     const element = list?.element;
     if (earlier && element && element.scrollHeight <= element.clientHeight) {
@@ -360,19 +342,14 @@ function TranscriptList({
     }
   }, [list, rows, earlier, onEarlier]);
 
-  const seenIndex = rows.findIndex((row) => row.id === seenId);
-  useEffect(() => {
-    if (isPinnedRef.current || seenIndex === -1) setSeenId(rows.at(-1)?.id);
-  }, [rows, seenIndex]);
-
   const toggle = (id: string) => {
+    stay();
     setOpen((current) => {
       const next = new Set(current);
       if (!next.delete(id)) next.add(id);
       return next;
     });
   };
-  const unseen = seenIndex === -1 ? 0 : count - 1 - seenIndex;
 
   return (
     <div css={styles.frame}>
@@ -408,13 +385,7 @@ function TranscriptList({
             look="primary"
             icon={<ArrowDownIcon weight="bold" />}
             css={styles.newerButton}
-            onClick={() => {
-              list?.scrollToRow({
-                align: "end",
-                behavior: "instant",
-                index: count - 1,
-              });
-            }}
+            onClick={toEnd}
           >
             {newest.replace("{n}", String(unseen))}
           </Button>

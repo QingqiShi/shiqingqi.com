@@ -15,6 +15,7 @@ import {
   transcriptFolder,
   transcriptItems,
 } from "#src/fund/transcripts/transcript-folder.ts";
+import { feedEntries } from "#src/fund/ui/work-items.ts";
 
 const querySchema = z.object({
   agent: z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_-]{0,199}$/),
@@ -23,9 +24,11 @@ const querySchema = z.object({
   // The version is in the URL so that a browser never keeps a sealed segment of an older entry format.
   v: z.literal(String(TRANSCRIPT_VERSION)),
   after: z.coerce.number().int().min(0).max(2_147_483_647).default(0),
+  /** `feed` leaves out what the chat of the room does not show. */
+  only: z.literal("feed").optional(),
 });
 
-/** One segment of an agent's transcript, from the line `after` on (`segmentResponse`). */
+/** One segment of an agent's transcript, from the line `after` on (`segmentResponse`), whole or only what the chat of the room shows. */
 export async function GET(
   request: Request,
   ctx: RouteContext<"/api/team-sessions/[teamSessionId]/transcript/segment">,
@@ -41,7 +44,7 @@ export async function GET(
   }
   const blobs = fundBlobStore();
   if (blobs === null) return json({ error: "not_configured" }, 503);
-  const { agent, agentSession, name, after } = query.data;
+  const { agent, agentSession, name, after, only } = query.data;
   return segmentResponse<TranscriptEntry>(
     request,
     blobs,
@@ -49,6 +52,13 @@ export async function GET(
       transcriptFolder(teamSessionId.data, agent, agentSession),
       name,
     ),
-    { after, parse: transcriptItems, lineOf: (entry) => entry.line },
+    {
+      after,
+      parse: (body) => {
+        const entries = transcriptItems(body);
+        return only === "feed" ? feedEntries(entries) : entries;
+      },
+      lineOf: (entry) => entry.line,
+    },
   );
 }

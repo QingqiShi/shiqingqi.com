@@ -13,11 +13,13 @@ import type { Subagents } from "../runner-events/step-subagents.ts";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import { agentLooks } from "./agent-looks.ts";
-import { SessionChat, type ChatItem } from "./session-chat.tsx";
+import { SessionChat } from "./session-chat.tsx";
 import { SessionRoom } from "./session-room.tsx";
+import type { StartedSubagent } from "./transcript-rows.ts";
 import { TranscriptSheet, type Opened } from "./transcript-sheet.tsx";
 import { useAgentLabel, useSubagentKind } from "./use-agent-label.ts";
 import { useAgentName } from "./use-agent-name.ts";
+import type { ChatItem } from "./work-items.ts";
 
 const BESIDE = "@container (width >= 46rem)";
 /** A phone held upright, where the room spans the screen and its wall runs up to the top. */
@@ -167,6 +169,8 @@ export function SessionStage({
   entries,
   meetingState,
   now,
+  fresh,
+  awaitsWork = false,
   working,
   contexts,
   subagents,
@@ -189,6 +193,10 @@ export function SessionStage({
   meetingState: MeetingState;
   /** The entry being shown as happening now. */
   now: MessageLogLine | null;
+  /** The id of the entry that comes into the chat with an animation. */
+  fresh: string | null;
+  /** Whether the manager works and nothing that it did shows yet. */
+  awaitsWork?: boolean;
   /** The agents in a turn, each with the tool it called last; null when it is not known. */
   working: ReadonlyMap<string, string | null> | null;
   /** How full each agent's context window is, by agent. */
@@ -214,6 +222,13 @@ export function SessionStage({
   const subagentKind = useSubagentKind();
   const [opened, setOpened] = useState<Opened | null>(null);
   const tappedRef = useRef<HTMLElement | null>(null);
+  const openSubagent = (
+    { id, type, about }: StartedSubagent,
+    from: HTMLElement,
+  ) => {
+    tappedRef.current = from;
+    setOpened({ agent: id, name: subagentKind(type), task: about });
+  };
   return (
     <div css={styles.frame}>
       <div css={styles.stage}>
@@ -251,16 +266,12 @@ export function SessionStage({
               bleed
               fit
               onAgent={(agentId, from) => {
+                if (agentId in subagents) {
+                  openSubagent(subagents[agentId], from);
+                  return;
+                }
                 tappedRef.current = from;
-                setOpened(
-                  agentId in subagents
-                    ? {
-                        agent: agentId,
-                        name: subagentKind(subagents[agentId].type),
-                        task: subagents[agentId].about,
-                      }
-                    : { agent: agentId, name: nameOf(agentId) },
-                );
+                setOpened({ agent: agentId, name: nameOf(agentId) });
               }}
             />
           </div>
@@ -271,7 +282,10 @@ export function SessionStage({
             entries={entries}
             looks={looks}
             agents={agents}
-            fresh={now?.id ?? null}
+            fresh={fresh}
+            awaitsWork={awaitsWork}
+            teamSessionId={teamSessionId}
+            onSubagent={openSubagent}
             onOpenChange={onReading}
           />
         </div>
