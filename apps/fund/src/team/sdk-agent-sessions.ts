@@ -5,10 +5,17 @@ import {
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { agentEnv } from "./agent-env.ts";
+import { hasBrowser } from "./agent-tools.ts";
+import {
+  BROWSER_SERVERS,
+  browserServer,
+  withheldBrowserTools,
+} from "./browser-server.ts";
 import { bySubagent, toolUseIdOf } from "./caller-of.ts";
 import { contextTokens } from "./context-tokens.ts";
 import { readCutAnswers } from "./find-transcript.ts";
 import type { ModelPreset } from "./model-presets.ts";
+import { toolName } from "./normalize-line.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
 import { subagents } from "./subagents.ts";
 import { agentProcessDir, type TeamFolders } from "./team-folders.ts";
@@ -121,6 +128,12 @@ export class SdkAgentSessions implements AgentSessions {
       return Promise.resolve({});
     };
     const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
+    const browsers = hasBrowser(builtInTools)
+      ? {
+          pm: await browserServer(folders, "pm"),
+          subagents: await browserServer(folders, "sub-agents"),
+        }
+      : undefined;
     const sessionId = this.#sessions.get(agent.id);
     let startedId: string | undefined;
     const failure = (reason: string) =>
@@ -167,10 +180,14 @@ export class SdkAgentSessions implements AgentSessions {
                 },
               })),
             }),
+            ...(browsers === undefined
+              ? {}
+              : { [BROWSER_SERVERS.pm]: browsers.pm }),
           },
+          disallowedTools: withheldBrowserTools(),
           // `disableAllHooks` turns off the hooks of settings files and plugins, not these.
           hooks: { PreToolUse: [{ hooks: [noteCaller] }] },
-          agents: subagents(preset),
+          agents: subagents(preset, browsers?.subagents),
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),
@@ -352,7 +369,7 @@ export function readMessage(
       for (const block of message.message.content) {
         if (block.type === "tool_use" || block.type === "server_tool_use") {
           const ours = block.name.startsWith(`mcp__${SERVER}__`);
-          const tool = block.name.replace(`mcp__${SERVER}__`, "");
+          const tool = toolName(block.name);
           const name = bySubagent ? `subagent:${tool}` : tool;
           if (bySubagent)
             onSubagent({ kind: "tool", id: startedBy, name: tool });

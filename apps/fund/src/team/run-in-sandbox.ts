@@ -19,6 +19,15 @@ import {
 export const SANDBOX_PATH =
   "/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
+/** The private networks. No name may lead to an address in them. */
+const LOCAL_NETWORKS = [
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "100.64.0.0/10",
+  "fc00::/7",
+];
+
 const LOCAL_HOSTS = /^(localhost|.*\.localhost|.*\.local|0\.0\.0\.0)$/i;
 
 /** True for a loopback, private, link-local or unspecified IP literal. */
@@ -166,7 +175,11 @@ function initialize(folders: TeamFolders): Promise<void> {
   checkTeamDirReadable(folders.root);
   ready ??= SandboxManager.initialize(
     {
-      network: { allowedDomains: [], deniedDomains: [] },
+      network: {
+        allowedDomains: [],
+        deniedDomains: [],
+        deniedResolvedAddresses: LOCAL_NETWORKS,
+      },
       filesystem: {
         denyRead: ["~/", REPO_DIR, folders.root],
         allowWrite: [],
@@ -176,6 +189,23 @@ function initialize(folders: TeamFolders): Promise<void> {
     allowHost,
   );
   return ready;
+}
+
+/** The proxy that carries the sandbox's traffic, for a program that must reach what a sandboxed command reaches and no more. Throws when there is none, so that no such program starts without it. */
+export async function sandboxProxy(
+  folders: TeamFolders,
+): Promise<{ server: string; username: string; password: string }> {
+  await initialize(folders);
+  const port = SandboxManager.getProxyPort();
+  const password = SandboxManager.getProxyAuthToken();
+  if (port === undefined || password === undefined) {
+    throw new Error("The sandbox has no proxy.");
+  }
+  return {
+    server: `http://127.0.0.1:${String(port)}`,
+    username: "srt",
+    password,
+  };
 }
 
 export async function resetSandbox(): Promise<void> {

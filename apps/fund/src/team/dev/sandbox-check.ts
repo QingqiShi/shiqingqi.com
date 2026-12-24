@@ -32,6 +32,7 @@ import {
   teamFolders,
   type TeamFolders,
 } from "../team-folders.ts";
+import { checkBrowser } from "./check-browser.ts";
 import { HOSTILE_SCRIPT } from "./hostile-script.ts";
 
 const AGENT: SandboxAgent = { id: "sandbox-check" };
@@ -459,6 +460,7 @@ async function main() {
   );
   writeFileSync(researchFile, "research");
   writeFileSync(logsFile, "logs");
+  mkdirSync(folders.formerTeam, { recursive: true });
   writeFileSync(formerTeamFile, "former team");
   writeFileSync(otherAgentFile, "other agent");
   writeFileSync(otherWorkspaceFile, "other agent");
@@ -518,6 +520,15 @@ async function main() {
     await checkTeamFiles(folders, config.sourceFile, verdicts);
     console.log("\nAn agent's private folder:");
     await checkOwnFolder(folders, config.sourceFile, verdicts);
+    console.log("\nThe agents' browser:");
+    await checkBrowser(
+      folders,
+      {
+        files: [config.sourceFile],
+        planted: path.join(folders.files, "planted.md"),
+      },
+      verdicts.judge.bind(verdicts),
+    );
     const { failures } = verdicts;
     console.log(
       failures === 0

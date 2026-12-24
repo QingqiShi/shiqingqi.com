@@ -5,6 +5,7 @@ import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import { placeOf, subagentLook, type AgentLook } from "./agent-looks.ts";
 import type { AgentPose } from "./agent-sprite.tsx";
+import { isBrowserTool } from "./is-browser-tool.ts";
 import type { BubbleKind } from "./room-bubble.tsx";
 
 /** An agent in the room as the scenes draw it. */
@@ -52,7 +53,8 @@ export function isLetter(
 }
 
 function busyBubble(tool: string | null): BubbleKind {
-  return tool === null ? "think" : (TOOL_POSES[tool] ?? "other");
+  if (tool === null) return "think";
+  return TOOL_POSES[tool] ?? (isBrowserTool(tool) ? "search" : "other");
 }
 
 /** Each sub-agent at work, at a desk of its own, named by its task. */

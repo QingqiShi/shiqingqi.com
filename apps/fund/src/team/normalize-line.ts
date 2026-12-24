@@ -81,7 +81,7 @@ function unwrap(text: string): string {
 }
 
 /** A tool's name as the agent knows it: `mcp__fund__bash` is `bash`. */
-function toolName(name: string): string {
+export function toolName(name: string): string {
   return name.replace(/^mcp__[^_]+__/, "");
 }
 

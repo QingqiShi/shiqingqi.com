@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BROWSER_SERVERS, browserTools } from "./browser-server.ts";
 import type { TeamAgent } from "./roster.ts";
 import type { AgentTool, TeamOptions } from "./types.ts";
 import { workTools, type AfterCall } from "./work-tools.ts";
@@ -7,12 +8,16 @@ export const SERVER = "fund";
 
 export const BUILT_IN_TOOLS: readonly string[] = [
   "WebSearch",
-  "WebFetch",
   "Skill",
   "Agent",
 ];
 
-/** The tool names an agent session may call: the runner's tools and the built-in tools of the Claude Agent SDK. */
+/** Whether an agent session with these built-in tools gets a browser. It comes with the real web search, so a scenario with stand-ins has none. */
+export function hasBrowser(builtInTools: readonly string[]): boolean {
+  return builtInTools.includes("WebSearch");
+}
+
+/** The tool names an agent session may call: the runner's tools, the built-in tools of the Claude Agent SDK, and the browsers'. The sub-agents' browsers are here too, because a sub-agent may call only what its agent session may. */
 export function allowedNames(
   tools: readonly AgentTool[],
   builtInTools: readonly string[],
@@ -20,6 +25,9 @@ export function allowedNames(
   return [
     ...tools.map((given) => `mcp__${SERVER}__${given.name}`),
     ...builtInTools,
+    ...(hasBrowser(builtInTools)
+      ? Object.values(BROWSER_SERVERS).flatMap(browserTools)
+      : []),
   ];
 }
 
