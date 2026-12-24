@@ -114,7 +114,8 @@ export class SdkAgentSessions implements AgentSessions {
     const { agent, systemPrompt, tools, builtInTools, allowedTools } = call;
     const { folders, preset, transcripts, claudeToken } = this.#options;
     const model = preset.pm;
-    const bySubagents = new Set<string>();
+    /** The sub-agent that made each call that is on its way to a tool of the runner, by the call's id. */
+    const bySubagents = new Map<string, string>();
     const browsers = hasBrowser(builtInTools)
       ? new AgentBrowsers(folders)
       : undefined;
@@ -124,7 +125,7 @@ export class SdkAgentSessions implements AgentSessions {
         input.agent_id !== undefined
       ) {
         if (input.tool_name.startsWith(`mcp__${SERVER}__`)) {
-          bySubagents.add(input.tool_use_id);
+          bySubagents.set(input.tool_use_id, input.agent_id);
         }
         if (input.tool_name.startsWith(`mcp__${BROWSER}__`)) {
           browsers?.calledBy(input.tool_use_id, input.agent_id);
@@ -185,10 +186,13 @@ export class SdkAgentSessions implements AgentSessions {
                 ...given,
                 handler: (input, extra) => {
                   const id = toolUseIdOf(extra);
-                  if (id === undefined || !bySubagents.delete(id)) {
+                  const caller =
+                    id === undefined ? undefined : bySubagents.get(id);
+                  if (id === undefined || caller === undefined) {
                     return given.handler(input, extra);
                   }
-                  return given.handler(input, bySubagent(extra));
+                  bySubagents.delete(id);
+                  return given.handler(input, bySubagent(extra, caller));
                 },
               })),
             }),

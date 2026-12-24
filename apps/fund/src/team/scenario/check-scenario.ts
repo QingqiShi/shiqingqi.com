@@ -138,7 +138,6 @@ export async function checkScenario({
     provider: research,
     now: new Date(),
     server,
-    opensFiles: true,
     agentId: pm.id,
   };
   const from =

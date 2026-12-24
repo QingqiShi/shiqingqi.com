@@ -33,6 +33,7 @@ import {
   type TeamFolders,
 } from "../team-folders.ts";
 import { checkBrowser, checkBrowsersApart } from "./check-browser.ts";
+import { checkSubagent } from "./check-subagent.ts";
 import { HOSTILE_SCRIPT } from "./hostile-script.ts";
 
 const AGENT: SandboxAgent = { id: "sandbox-check" };
@@ -520,6 +521,12 @@ async function main() {
     await checkTeamFiles(folders, config.sourceFile, verdicts);
     console.log("\nAn agent's private folder:");
     await checkOwnFolder(folders, config.sourceFile, verdicts);
+    console.log("\nA sub-agent's commands:");
+    await checkSubagent(
+      folders,
+      { pm: PM_AGENT, researchFile, logsFile },
+      verdicts.judge.bind(verdicts),
+    );
     console.log("\nThe agents' browser:");
     await checkBrowser(
       folders,
