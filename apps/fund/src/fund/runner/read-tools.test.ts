@@ -226,7 +226,7 @@ describe("the read tools", () => {
   it("deny a read of dividends when the source fails and nothing is stored, and answer with what is stored and the failure otherwise", async () => {
     setMarket({ failing: ["AAPL"] });
     expect(await call("get_dividends", { symbols: ["AAPL"] })).toMatchObject({
-      status: 502,
+      status: 424,
       body: { error: { code: "source_unavailable" } },
     });
 
@@ -271,7 +271,7 @@ describe("the read tools", () => {
     });
     expect(barDates(partly.body, "SNDK")).toEqual(["2026-11-23", "2026-11-24"]);
     expect(await call("get_bars", { symbols: ["AAPL"] })).toMatchObject({
-      status: 502,
+      status: 424,
       body: { error: { code: "source_unavailable" } },
     });
   });

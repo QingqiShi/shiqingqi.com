@@ -21,7 +21,7 @@ export interface LatestClose {
 
 function sourceUnavailable(symbol: string, error: unknown): ServerError {
   return new ServerError(
-    502,
+    424,
     "source_unavailable",
     `The market data source did not answer for ${symbol} (${error instanceof Error ? error.message : String(error)}), and no data for ${symbol} is stored. Try again in a moment.`,
   );

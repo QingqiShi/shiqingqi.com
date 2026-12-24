@@ -155,7 +155,7 @@ function readDenial(
     );
   }
   return new ServerError(
-    502,
+    424,
     "source_unavailable",
     `The market data source did not answer for ${names} (${failures.map((failure) => failure.error).join("; ")}), ${then(names)}`,
   );

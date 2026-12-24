@@ -145,11 +145,17 @@ export function makeTeamFolders(
     renameSync(work, folders.private);
   }
   for (const id of agentIds) makeAgentFolders(folders, id);
-  // A sub-agent ends with its task, so nothing reads its workspace in a later runner process.
-  rmSync(path.join(folders.workspace, SUBAGENTS), {
-    recursive: true,
-    force: true,
-  });
+  // A sub-agent ends with its task, so nothing reads its workspace in a later
+  // runner process. What cannot be deleted, such as a file in a read-only
+  // folder, does no harm: every sub-agent has a new id.
+  try {
+    rmSync(path.join(folders.workspace, SUBAGENTS), {
+      recursive: true,
+      force: true,
+    });
+  } catch {
+    // The leftover stays.
+  }
   makeAgentHome(folders.agentHome);
 }
 

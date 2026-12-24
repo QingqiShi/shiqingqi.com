@@ -1,5 +1,9 @@
-/** 502: the market data source did not answer. 503: the server lacks a setting that the tool needs. */
-export type DeniedStatus = 400 | 403 | 404 | 409 | 502 | 503;
+/**
+ * 424: the market data source did not answer. It is not 502, because the
+ * runner takes a 502 as a server that it cannot reach, and sends the call
+ * again until one answers. 503: the server lacks a setting that the tool needs.
+ */
+export type DeniedStatus = 400 | 403 | 404 | 409 | 424 | 503;
 
 /**
  * Thrown when the server denies a request. `message` says what was wrong and what to

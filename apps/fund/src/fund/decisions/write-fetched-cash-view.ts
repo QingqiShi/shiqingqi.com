@@ -47,7 +47,7 @@ export async function fetchBenchmarkClose(
   const close = prices.latest(BENCHMARK_SYMBOL);
   if (close === null) {
     throw new ServerError(
-      502,
+      424,
       "source_unavailable",
       "The server has no close of the S&P 500 and the market data source did not give one, so the view cannot be measured. Try again in a moment.",
     );
