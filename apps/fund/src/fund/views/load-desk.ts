@@ -97,7 +97,7 @@ export interface TodoView {
   waiting: TeamSessionOrder[];
   /** Splits in the price data that the user has not confirmed, on shares the fund held, oldest first. */
   splits: (UnconfirmedSplit & { name: string })[];
-  /** Dividends that the data says the fund is owed and that the user has not recorded yet, oldest first. */
+  /** Dividends that the data says the fund is owed and that the user has not recorded yet, oldest first. One with a pay date is listed from that day on, and one without from its ex-date. */
   dividends: (WaitingDividend & { name: string })[];
   agentNames: AgentNames;
 }
@@ -292,10 +292,13 @@ export async function loadTodo(
       ...split,
       name: instrumentFor(split.symbol).name,
     })),
-    dividends: dividends.filter(isAsked).map((dividend) => ({
-      ...dividend,
-      name: instrumentFor(dividend.symbol).name,
-    })),
+    dividends: dividends
+      .filter(isAsked)
+      .filter(({ payDate }) => payDate === undefined || payDate <= today)
+      .map((dividend) => ({
+        ...dividend,
+        name: instrumentFor(dividend.symbol).name,
+      })),
     agentNames,
   };
 }

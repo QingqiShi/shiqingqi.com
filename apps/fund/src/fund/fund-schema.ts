@@ -75,7 +75,7 @@ export const dailyBars = pgTable(
   (t) => [primaryKey({ columns: [t.symbol, t.date] })],
 );
 
-/** Cash dividends per share, as the source gave them. Insert-only. */
+/** Cash dividends per share, as the source gave them. Insert-only, except that `payDate` is filled in when the source gives it (`storePayDates`). */
 export const dividends = pgTable(
   "dividends",
   {
@@ -83,6 +83,8 @@ export const dividends = pgTable(
       .notNull()
       .references(() => instruments.symbol, { onDelete: "cascade" }),
     exDate: day("ex_date").notNull(),
+    /** The day the company pays it. Null while the source has not given it. */
+    payDate: day("pay_date"),
     amount: doublePrecision("amount").notNull(),
     source: text("source").notNull(),
     fetchedAt: fetchedAt(),

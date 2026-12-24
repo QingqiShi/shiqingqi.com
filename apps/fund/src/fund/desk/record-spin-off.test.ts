@@ -89,6 +89,7 @@ function fakeProvider({
             }
           : null,
       ),
+    latestDividendDates: () => Promise.resolve(null),
     quotes: () => Promise.resolve([]),
     screen: fakeMarketProvider().screen,
   };

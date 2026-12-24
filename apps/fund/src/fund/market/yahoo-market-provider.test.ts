@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { UnusablePricesError } from "./unusable-prices-error.ts";
-import { noPricesOr } from "./yahoo-market-provider.ts";
+import { dividendDatesOf, noPricesOr } from "./yahoo-market-provider.ts";
 
 /** The error yahoo-finance2 throws when a chart fails its schema check. `result` holds Yahoo's response. */
 function failedValidation(result: unknown): Error {
@@ -26,5 +26,24 @@ describe("noPricesOr", () => {
       indicators: { quote: [{}] },
     });
     expect(noPricesOr("AAPL", withTradingDays)).toBe(withTradingDays);
+  });
+});
+
+describe("dividendDatesOf", () => {
+  const datesOf = (exDividendDate: string, dividendDate: string) =>
+    dividendDatesOf({
+      exDividendDate: new Date(exDividendDate),
+      dividendDate: new Date(dividendDate),
+    });
+
+  it("reads both days as Yahoo gives them, at midnight UTC", () => {
+    expect(datesOf("2026-06-10", "2026-06-30")).toEqual({
+      exDate: "2026-06-10",
+      payDate: "2026-06-30",
+    });
+  });
+
+  it("gives nothing when the pay date is still that of the dividend before", () => {
+    expect(datesOf("2026-06-10", "2026-03-31")).toBeNull();
   });
 });

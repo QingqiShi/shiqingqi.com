@@ -22,6 +22,7 @@ export function scenarioMarketProvider(
   return {
     source: real.source,
     profile: (symbol) => real.profile(symbol),
+    latestDividendDates: (symbol) => real.latestDividendDates(symbol),
     screen: () =>
       Promise.resolve({
         sessionDate: null,
