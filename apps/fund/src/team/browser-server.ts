@@ -5,14 +5,14 @@ import type { McpStdioServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import { sandboxProxy } from "./run-in-sandbox.ts";
 import type { TeamFolders } from "./team-folders.ts";
 
-/** The MCP server of each agent's browser, by who uses it. Each sub-agent at work starts its own, so that no two ever share a page. */
+/** Each agent starts its own browser so that no two agents share a page. */
 export const BROWSER_SERVERS = {
   pm: "browser",
   researcher: "researcher-browser",
   "bear-case": "bear-case-browser",
 } as const;
 
-/** What an agent with a browser is told about reading pages. Only an agent with a shell can open a file that it downloads. */
+/** Only agents with a shell can read downloaded files directly. */
 export function browserNote({ shell }: { shell: boolean }): string {
   return [
     "You read web pages in Chrome, with the browser tools.",
@@ -48,9 +48,8 @@ const ALLOWED = [
 ];
 
 /**
- * The other tools of Playwright MCP. `browser_run_code_unsafe` runs code in
- * the server's own process, which is outside the sandbox. Two send files of
- * this machine to a page. The rest are for people who build web pages.
+ * Withhold server-side execution, local file transfers
+ * and developer tools.
  */
 const WITHHELD = [
   "browser_run_code_unsafe",
@@ -69,7 +68,7 @@ export function browserTools(server: string): string[] {
   return named(server, ALLOWED);
 }
 
-/** The tools that no agent of an agent session is shown or may call, on any of its browsers. A sub-agent's own `tools` would not do: it is still shown every tool of its own MCP server. */
+/** Apply exclusions across all servers, including sub-agent servers. */
 export function withheldBrowserTools(): string[] {
   return Object.values(BROWSER_SERVERS).flatMap((server) =>
     named(server, WITHHELD),
@@ -83,59 +82,94 @@ const PLAYWRIGHT = path.join(
   "cli.js",
 );
 
-/** Whose browsers a server is for. The portfolio manager's saves apart from the sub-agents', so that no other browser writes over a file that it reads. */
+/** Keep the portfolio manager's downloads separate from sub-agent downloads. */
 type BrowserUser = "pm" | "sub-agents";
 
-/** Where a browser saves downloads and pictures. The agents' commands can read it and not write it, so they cannot plant a link for the browser to write through. */
+/** Agent shells have read-only access to prevent planting symlinks here. */
 function browserFilesDir(folders: TeamFolders, user: BrowserUser): string {
   return path.join(folders.research, "browser", user);
 }
 
 /**
- * How to start Playwright MCP with a Chrome of its own. Chrome cannot start
- * in the agents' sandbox, which lets no program register a Mach service. So
- * it runs outside, and reaches the network only through the sandbox's proxy,
- * which closes this machine and its local network.
+ * Chrome needs Mach services unavailable inside the agent sandbox.
+ * Keep Chrome's own sandbox and route network access through the proxy.
  */
 export async function browserServer(
   folders: TeamFolders,
   user: BrowserUser,
 ): Promise<McpStdioServerConfig> {
   const files = browserFilesDir(folders, user);
+
   mkdirSync(files, { recursive: true });
+
   const config = path.join(folders.agentHome, `browser-${user}.json`);
+
   writeFileSync(
     config,
-    JSON.stringify({
-      browser: {
-        browserName: "chromium",
-        isolated: true,
-        launchOptions: {
-          channel: "chrome",
-          headless: true,
-          chromiumSandbox: true,
-          proxy: await sandboxProxy(folders),
-          // WebRTC would otherwise go around the proxy.
-          args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+    JSON.stringify(
+      {
+        browser: {
+          browserName: "chromium",
+
+          // Keep concurrent agents independent.
+          isolated: true,
+
+          launchOptions: {
+            // Use the locally installed Google Chrome.
+            channel: "chrome",
+
+            // Launch a visible browser window.
+            headless: false,
+
+            ignoreDefaultArgs: ["--enable-automation"],
+
+            // Keep Chromium's native security sandbox.
+            chromiumSandbox: true,
+
+            // Preserve network isolation.
+            proxy: await sandboxProxy(folders),
+
+            args: [
+              // Prevent WebRTC from bypassing the proxy.
+              "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+            ],
+          },
+
+          contextOptions: {
+            // Use the actual browser window dimensions.
+            viewport: null,
+
+            locale: "en-US",
+            serviceWorkers: "block",
+          },
         },
-        contextOptions: { locale: "en-US", serviceWorkers: "block" },
+
+        ignoreRoots: true,
+        outputDir: files,
+        outputMaxSize: 200_000_000,
+        filePaths: "absolute",
+        codegen: "none",
       },
-      ignoreRoots: true,
-      outputDir: files,
-      outputMaxSize: 200_000_000,
-      filePaths: "absolute",
-      codegen: "none",
-    }),
+      null,
+      2,
+    ),
     { mode: 0o600 },
   );
+
   return {
     type: "stdio",
     command: "/usr/bin/env",
     args: [
-      // Chrome opens any page an agent names, so it must not hold the login.
-      ...["-u", "CLAUDE_CODE_OAUTH_TOKEN"],
-      ...["-C", files],
-      ...[process.execPath, PLAYWRIGHT, "mcp", "--config", config],
+      // Never pass the agent's login token to Chrome.
+      "-u",
+      "CLAUDE_CODE_OAUTH_TOKEN",
+      "-C",
+      files,
+      process.execPath,
+      PLAYWRIGHT,
+      "mcp",
+      "--config",
+      config,
     ],
     alwaysLoad: true,
   };
