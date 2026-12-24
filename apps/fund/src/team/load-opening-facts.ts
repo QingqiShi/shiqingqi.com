@@ -194,7 +194,7 @@ export function scoreboardLines(
       ? "Passed-on stocks: none yet."
       : `Passed-on stocks: ${String(passed.beatSp500)} of ${String(passed.stocks.length)} beat the S&P 500 since the team passed on them${beaters.length === 0 ? "." : `: ${listed(beaters, (stock) => `${stock.symbol} by ${(stock.beatSp500ByPct ?? 0).toFixed(1)} points`, "get_scoreboard")}.`}`,
     `Scores overdue: ${overdue.length === 0 ? "none" : overdue.join(" and ")}.`,
-    `Purchase limit for one stock: ${String(purchaseLimit.limitPct)}% of the net value, from a hit rate of ${purchaseLimit.hitRate.toFixed(2)} (${String(purchaseLimit.hits)} of ${String(purchaseLimit.judged)} confident cases to own a stock closed at or above the base price on the base date).`,
+    `Purchase limit for one stock: ${String(purchaseLimit.limitPct)}% of the net value, from a hit rate of ${purchaseLimit.hitRate.toFixed(2)} (${String(purchaseLimit.hits)} of ${String(purchaseLimit.judged)} confident cases to own a stock closed at or above the upside price on the upside date).`,
   ];
 }
 

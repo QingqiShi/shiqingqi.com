@@ -18,7 +18,7 @@ afterEach(async () => {
 async function writeCase(
   symbol: string,
   version: number,
-  base: { price: number; by: string },
+  upside: { price: number; by: string },
   {
     decision = "own",
     confidence = 0.7,
@@ -41,11 +41,11 @@ async function writeCase(
     proofBy: "2026-09-01",
     wrongIf: [{ condition: "Backlog falls.", checkBy: null }],
     downsidePrice: 1,
-    downsideBy: base.by,
-    basePrice: base.price,
-    baseBy: base.by,
-    upsidePrice: base.price * 2,
-    upsideBy: base.by,
+    downsideBy: "2026-06-30",
+    basePrice: 2,
+    baseBy: "2026-06-30",
+    upsidePrice: upside.price,
+    upsideBy: upside.by,
     confidence,
     mainRisk: "demand",
     priceAtWriting: 50,
@@ -57,7 +57,7 @@ async function writeCase(
 }
 
 describe("loadPurchaseLimit", () => {
-  it("decides each hit from the close on the base date in the units of the day the case was written, and ignores the portfolio manager's scores", async () => {
+  it("decides each hit from the close on the upside date in the units of the day the case was written, and ignores the portfolio manager's scores", async () => {
     await db.insert(instruments).values([
       { symbol: "ACME", kind: "stock", name: "Acme" },
       { symbol: "GLOBX", kind: "stock", name: "Globex" },
@@ -81,7 +81,7 @@ describe("loadPurchaseLimit", () => {
     await writeCase("ACME", 1, { price: 60, by: "2026-09-30" });
     // It replaced version 1, and 35 is 70 before the split: a miss.
     await writeCase("ACME", 2, { price: 80, by: "2026-10-30" });
-    // The close of the Friday before the Monday base date is 25: a miss that the PM scored right.
+    // The close of the Friday before the Monday upside date is 25: a miss that the PM scored right.
     await writeCase(
       "GLOBX",
       1,

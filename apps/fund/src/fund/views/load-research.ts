@@ -1,8 +1,8 @@
 import "server-only";
 import { asc, desc, inArray, sql } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { aheadPct } from "../decisions/annualised-return-pct.ts";
 import { caseReasonColumn } from "../decisions/case-reason-column.ts";
+import { aheadPct } from "../decisions/change-pct.ts";
 import {
   cashViews,
   investmentCases,

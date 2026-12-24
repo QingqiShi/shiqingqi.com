@@ -2,7 +2,7 @@ import { desc } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
-import { changePct, roundTenth } from "./annualised-return-pct.ts";
+import { changePct, roundTenth } from "./change-pct.ts";
 import { cashViews, type CashView } from "./decisions-schema.ts";
 import { readRecordPrices, type PriceOn } from "./read-record-prices.ts";
 

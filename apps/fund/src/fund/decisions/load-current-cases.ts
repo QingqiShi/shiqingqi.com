@@ -5,7 +5,7 @@ import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { splitRatio } from "../orders/order-units.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
-import { changePct } from "./annualised-return-pct.ts";
+import { changePct } from "./change-pct.ts";
 import { investmentCases, type InvestmentCase } from "./decisions-schema.ts";
 import { readRecordPrices, type RecordPrices } from "./read-record-prices.ts";
 
@@ -19,8 +19,6 @@ type TrackableCase = Pick<
 export interface TrackedCase<Row extends TrackableCase = InvestmentCase> {
   row: Row;
   latest: { close: number; date: string } | null;
-  /** `latest` in the share units of the day the case was written, so that it compares with the case's prices across a split. */
-  latestInUnitsWritten: number | null;
   returnSinceWrittenPct: number | null;
   sp500ReturnSinceWrittenPct: number | null;
 }
@@ -41,7 +39,6 @@ function tracked<Row extends TrackableCase>(
   return {
     row,
     latest,
-    latestInUnitsWritten,
     returnSinceWrittenPct: changePct(row.priceAtWriting, latestInUnitsWritten),
     sp500ReturnSinceWrittenPct: changePct(
       benchmarkThen?.close,

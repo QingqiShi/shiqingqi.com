@@ -141,14 +141,14 @@ export const investmentCases = pgTable(
     proof: text("proof"),
     proofBy: day("proof_by"),
     wrongIf: jsonb("wrong_if").$type<CaseCondition[]>(),
-    /** The three price scenarios: all given or none. A case to own has them; a watch case may. */
+    /** The three price scenarios: all given or none. A case to own has them; a watch case may. `downside`: the writer's judgement is wrong. `base`: things go as the market expects. `upside`: the judgement is right. */
     downsidePrice: doublePrecision("downside_price"),
     downsideBy: day("downside_by"),
     basePrice: doublePrecision("base_price"),
     baseBy: day("base_by"),
     upsidePrice: doublePrecision("upside_price"),
     upsideBy: day("upside_by"),
-    /** The writer's probability that the base scenario or better happens. Given with the scenarios. */
+    /** The writer's probability that the judgement is right and the stock reaches the upside price by its date. Given with the scenarios. */
     confidence: doublePrecision("confidence"),
     /** A key such as `china-demand`: trimmed, lowercase, with hyphens for spaces. */
     mainRisk: text("main_risk"),

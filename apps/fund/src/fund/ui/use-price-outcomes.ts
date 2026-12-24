@@ -33,7 +33,7 @@ export function usePriceOutcomes(
     passed: t({ en: "{date}, now past", zh: "{date}，已过" }),
   };
   if (written === null) return { outcomes: [], by: null };
-  const { upside, base, downside } = scenariosNow(written, now, today);
+  const { upside, base, downside } = scenariosNow(written, now.date);
   const outcomes = (
     [
       ["high", upside],

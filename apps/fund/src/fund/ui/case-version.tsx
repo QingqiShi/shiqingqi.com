@@ -9,6 +9,7 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamText } from "#src/translation/team-text.tsx";
 import type { CaseRecord } from "../decisions/case-record.ts";
+import type { ExpectedReturn } from "../decisions/expected-return.ts";
 import { marketToday } from "../views/market-today.ts";
 import { CaseAgainst, CaseReason, SignalGroups } from "./case-reason.tsx";
 import { caseSignals } from "./case-signals.ts";
@@ -30,13 +31,15 @@ function DecisionText({ decision }: { decision: CaseRecord["decision"] }) {
   }
 }
 
-/** One version of a stock's case, its figures first. Its scenarios are yearly returns from the price it was written at. */
+/** One version of a stock's case, its figures first. */
 export function CaseVersion({
   entry,
+  expected,
   viewTitles,
   isOpen,
 }: {
   entry: CaseRecord;
+  expected: ExpectedReturn | null;
   viewTitles: Readonly<Record<string, string>>;
   /** Whether it starts open. A press shows or hides everything but its number and its decision. */
   isOpen: boolean;
@@ -88,6 +91,7 @@ export function CaseVersion({
       <ScenarioStats
         scenarios={entry.scenarios}
         confidence={entry.confidence}
+        expected={expected}
       />
       <CaseReason entry={entry} />
       <SignalGroups groups={caseSignals(entry)} />

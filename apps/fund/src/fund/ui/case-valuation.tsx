@@ -1,29 +1,19 @@
-"use client";
-
 import { t } from "@tuja/i18n";
 import { Section } from "@tuja/ui/components/section";
-import {
-  scenariosNow,
-  type WrittenScenarios,
-} from "../decisions/scenarios-now.ts";
-import type { Close } from "../types.ts";
+import type { ScenariosRecord } from "../decisions/case-record.ts";
+import type { ExpectedReturn } from "../decisions/expected-return.ts";
 import { ScenarioStats } from "./scenario-stats.tsx";
-import { usePriceNow } from "./use-live-position.ts";
 
-/** The yearly returns that the manager's prices mean from the price now, the latest one that the page has, and by when it expects them. */
+/** The manager's three prices for a stock, what it expects to gain and how sure it is. */
 export function CaseValuation({
-  written,
-  latestClose,
+  scenarios,
   confidence,
-  today,
+  expected,
 }: {
-  written: WrittenScenarios;
-  latestClose: Close | null;
-  confidence: number | null;
-  /** The date that the yearly returns count from. */
-  today: string;
+  scenarios: ScenariosRecord;
+  confidence: number | null | undefined;
+  expected: ExpectedReturn | null;
 }) {
-  const price = usePriceNow(written.symbol, latestClose);
   return (
     <Section
       level={2}
@@ -34,12 +24,9 @@ export function CaseValuation({
       })}
     >
       <ScenarioStats
-        scenarios={
-          price === null
-            ? written.scenarios
-            : scenariosNow(written, price, today)
-        }
+        scenarios={scenarios}
         confidence={confidence}
+        expected={expected}
       />
     </Section>
   );

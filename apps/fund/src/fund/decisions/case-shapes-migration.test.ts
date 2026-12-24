@@ -44,7 +44,7 @@ describe("the migration that gives each kind of case its own fields", () => {
   it("keeps the watch and pass cases written before it readable, with what they said, and neither scored nor due as a case to own", async () => {
     const [watch] = await loadCaseHistory(db, "ACME", deps);
     const [pass] = await loadCaseHistory(db, "GLOBX", deps);
-    expect(trackedRecord(watch, FIRST_DAY)).toMatchObject({
+    expect(trackedRecord(watch)).toMatchObject({
       decision: "watch",
       whyWatch: null,
       waitingFor: null,
@@ -55,7 +55,7 @@ describe("the migration that gives each kind of case its own fields", () => {
       confidence: 0.5,
       mainRisk: "chip-demand",
     });
-    const passRecord = trackedRecord(pass, FIRST_DAY);
+    const passRecord = trackedRecord(pass);
     expect(passRecord).toMatchObject({
       decision: "pass",
       passReason: "[made-up] Too dear.",

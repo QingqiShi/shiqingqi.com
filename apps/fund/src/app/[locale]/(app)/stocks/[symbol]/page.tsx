@@ -11,7 +11,9 @@ import { notFound } from "next/navigation";
 import { openPage } from "#src/auth/open-page.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { caseReasonText } from "#src/fund/decisions/case-reason-text.ts";
+import { expectedReturn } from "#src/fund/decisions/expected-return.ts";
 import { nextCheck } from "#src/fund/decisions/next-check.ts";
+import { averageCostToday } from "#src/fund/ledger/average-cost.ts";
 import {
   devLocalDbDir,
   marketProviderFor,
@@ -99,6 +101,20 @@ export default async function Page({ params }: Props) {
     current?.name ?? position?.name ?? (await loadStockName(db, symbol));
   const entry = current?.entry ?? null;
   const isHeld = position !== null;
+  const expected =
+    entry === null
+      ? null
+      : expectedReturn(entry, {
+          averageCost: averageCostToday(
+            {
+              positions: state.portfolio.positions,
+              unconfirmedSplits: state.unconfirmedSplits,
+            },
+            symbol,
+          ),
+          splits: current?.splits ?? [],
+          today,
+        });
   const passed = current?.passed ?? null;
   const holding = state.portfolio.positions.find(
     (held) => held.symbol === symbol,
@@ -164,6 +180,7 @@ export default async function Page({ params }: Props) {
           line={line}
           marks={marks}
           written={current?.written ?? null}
+          expected={expected}
           today={today}
         />
       </div>

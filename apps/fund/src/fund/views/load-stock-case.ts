@@ -2,24 +2,28 @@ import { count, desc, eq } from "drizzle-orm";
 import "server-only";
 import type { FundDb } from "#src/db/types.ts";
 import {
-  scenariosFrom,
+  caseRecord,
   trackedRecord,
-  writtenCase,
   type CaseRecord,
+  type ScenariosRecord,
   type TrackedCaseRecord,
 } from "../decisions/case-record.ts";
 import { investmentCases } from "../decisions/decisions-schema.ts";
 import { trackCases } from "../decisions/load-current-cases.ts";
 import { loadViewTitles } from "../decisions/load-current-views.ts";
-import { readRecordPrices } from "../decisions/read-record-prices.ts";
-import type { WrittenScenarios } from "../decisions/scenarios-now.ts";
+import {
+  scenariosNow,
+  type WrittenScenarios,
+} from "../decisions/scenarios-now.ts";
+import {
+  withExpectedReturns,
+  type ValuedCaseRecord,
+} from "../decisions/with-expected-returns.ts";
 import { orderNotes, orders, tradeLogEntries } from "../fund-schema.ts";
 import { loadPriceSplits } from "../ledger/load-price-splits.ts";
 import type { LedgerSplit } from "../ledger/replay-ledger.ts";
 import { getInstruments } from "../market/get-instruments.ts";
 import type { MarketProvider } from "../market/types.ts";
-import type { Close } from "../types.ts";
-import { loadFundNow, type FundNow } from "./load-fund-state.ts";
 import { marketToday } from "./market-today.ts";
 
 /** The symbol of a stock's address, as the records write it. */
@@ -80,7 +84,7 @@ export async function loadStockCase(
     loadViewTitles(db, row.views),
     loadPriceSplits(db, [symbol]),
   ]);
-  const entry = trackedRecord(tracked, today);
+  const entry = trackedRecord(tracked);
   return {
     name,
     viewTitles,
@@ -111,50 +115,27 @@ export async function loadWrittenCase(
   symbol: string,
 ): Promise<CaseRecord | null> {
   const row = (await versionsOf(db, symbol).limit(1)).at(0);
-  return row === undefined ? null : writtenCase(row);
+  return row === undefined ? null : caseRecord(row);
 }
 
-/** A case as it was written, for the page of its full reason. */
-interface StockReason {
-  entry: CaseRecord;
-  /** The manager's prices, with the close and the fund that say what they mean now; null when the case has no such prices. */
-  valued: {
-    written: WrittenScenarios;
-    latestClose: Close | null;
-    fund: FundNow;
-  } | null;
-}
-
-/** The current version of a stock's case for the page of its full reason, which shows prices only for a case that has scenarios; null when the stock has no case. */
+/** The current version of a stock's case for the page of its full reason, with its scenarios in the share units of today; null when the stock has no case. */
 export async function loadStockReason(
   db: FundDb,
   symbol: string,
-  { provider, now }: { provider: MarketProvider; now: Date },
-): Promise<StockReason | null> {
+  { today }: { today: string },
+): Promise<{
+  entry: ValuedCaseRecord;
+  scenarios: ScenariosRecord | null;
+} | null> {
   const row = (await versionsOf(db, symbol).limit(1)).at(0);
   if (row === undefined) return null;
-  const entry = writtenCase(row);
-  const today = marketToday(now);
-  const scenarios = scenariosFrom(row, null, today);
-  if (scenarios === null) return { entry, valued: null };
-  const [prices, splits, fund] = await Promise.all([
-    readRecordPrices(db, {
-      symbols: [symbol],
-      since: null,
-      provider,
-      now,
-      today,
-    }),
-    loadPriceSplits(db, [symbol]),
-    loadFundNow(db, { today }),
-  ]);
+  const [entry] = await withExpectedReturns(db, [caseRecord(row)], { today });
+  const { scenarios, priceDate } = entry;
+  if (!scenarios) return { entry, scenarios: null };
+  const splits = await loadPriceSplits(db, [symbol]);
   return {
     entry,
-    valued: {
-      written: { symbol, scenarios, priceDate: row.priceDate, splits },
-      latestClose: prices.latest(symbol),
-      fund,
-    },
+    scenarios: scenariosNow({ symbol, scenarios, priceDate, splits }, today),
   };
 }
 
@@ -162,15 +143,20 @@ export async function loadStockReason(
 export async function loadStockVersions(
   db: FundDb,
   symbol: string,
-): Promise<{ versions: CaseRecord[]; viewTitles: Record<string, string> }> {
+  { today }: { today: string },
+): Promise<{
+  versions: ValuedCaseRecord[];
+  viewTitles: Record<string, string>;
+}> {
   const rows = await versionsOf(db, symbol);
-  return {
-    versions: rows.map(writtenCase),
-    viewTitles: await loadViewTitles(
+  const [versions, viewTitles] = await Promise.all([
+    withExpectedReturns(db, rows.map(caseRecord), { today }),
+    loadViewTitles(
       db,
       rows.flatMap((row) => row.views),
     ),
-  };
+  ]);
+  return { versions, viewTitles };
 }
 
 /** How many versions a stock's case has, and how many lines the trade log and the user's notes have on the stock. */

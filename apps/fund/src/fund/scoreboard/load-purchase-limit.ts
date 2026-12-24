@@ -15,10 +15,11 @@ import {
  * The purchase limit for one stock, from how the confident cases to own a
  * stock turned out at the market. Every version counts, also one that a
  * later version replaced, once the stock has a final close on or after its
- * base date. It is a hit when the last close on or before the base date, in
- * the share units of the day the case was written, is at or above the base
- * price. The portfolio manager's own scores do not count. It reads only the
- * database, one query at a time, so a transaction can call it.
+ * upside date. It is a hit when the last close on or before the upside
+ * date, in the share units of the day the case was written, is at or above
+ * the upside price. The portfolio manager's own scores do not count. It
+ * reads only the database, one query at a time, so a transaction can call
+ * it.
  */
 export async function loadPurchaseLimit(
   db: FundDb,
@@ -28,8 +29,8 @@ export async function loadPurchaseLimit(
     .select({
       symbol: investmentCases.symbol,
       priceDate: investmentCases.priceDate,
-      basePrice: investmentCases.basePrice,
-      baseBy: investmentCases.baseBy,
+      upsidePrice: investmentCases.upsidePrice,
+      upsideBy: investmentCases.upsideBy,
     })
     .from(investmentCases)
     .where(
@@ -38,10 +39,11 @@ export async function loadPurchaseLimit(
         gte(investmentCases.confidence, CONFIDENT),
       ),
     );
-  const versions = rows.flatMap(({ symbol, priceDate, basePrice, baseBy }) =>
-    basePrice === null || baseBy === null
-      ? []
-      : [{ symbol, priceDate, basePrice, baseBy }],
+  const versions = rows.flatMap(
+    ({ symbol, priceDate, upsidePrice, upsideBy }) =>
+      upsidePrice === null || upsideBy === null
+        ? []
+        : [{ symbol, priceDate, upsidePrice, upsideBy }],
   );
   if (versions.length === 0) return purchaseLimit({ judged: 0, hits: 0 });
   const symbols = [...new Set(versions.map((version) => version.symbol))];
@@ -51,17 +53,17 @@ export async function loadPurchaseLimit(
   });
   const due = versions.filter((version) => {
     const close = latest.get(version.symbol)?.at(-1);
-    return close !== undefined && version.baseBy <= close.date;
+    return close !== undefined && version.upsideBy <= close.date;
   });
   const splits = await loadPriceSplits(db, symbols);
   let judged = 0;
   let hits = 0;
-  for (const baseBy of new Set(due.map((version) => version.baseBy))) {
-    const onDate = due.filter((version) => version.baseBy === baseBy);
+  for (const upsideBy of new Set(due.map((version) => version.upsideBy))) {
+    const onDate = due.filter((version) => version.upsideBy === upsideBy);
     const closes = await getCloses(
       db,
       [...new Set(onDate.map((version) => version.symbol))],
-      { before: addDays(baseBy, 1), tradingDays: 1 },
+      { before: addDays(upsideBy, 1), tradingDays: 1 },
     );
     for (const version of onDate) {
       const close = closes.get(version.symbol)?.at(-1);
@@ -70,7 +72,7 @@ export async function loadPurchaseLimit(
       const inUnitsWritten =
         close.close *
         splitRatio(splits, version.symbol, version.priceDate, close.date);
-      if (inUnitsWritten >= version.basePrice) hits += 1;
+      if (inUnitsWritten >= version.upsidePrice) hits += 1;
     }
   }
   return purchaseLimit({ judged, hits });

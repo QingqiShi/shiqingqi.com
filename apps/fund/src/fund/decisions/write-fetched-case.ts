@@ -155,7 +155,7 @@ function readScenarios(
     throw new ServerError(
       400,
       "invalid_confidence",
-      "confidence is the probability that the base scenario or better happens: a number from 0 to 1.",
+      "confidence is the probability that the judgement is right and the stock reaches the upside price by its date: a number from 0 to 1.",
     );
   }
   return {

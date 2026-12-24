@@ -1,10 +1,6 @@
 import { and, count, eq, isNotNull, isNull, lt, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import {
-  aheadPct,
-  changePct,
-  roundTenth,
-} from "../decisions/annualised-return-pct.ts";
+import { aheadPct, changePct, roundTenth } from "../decisions/change-pct.ts";
 import { cashViews, investmentCases } from "../decisions/decisions-schema.ts";
 import { loadCurrentCases } from "../decisions/load-current-cases.ts";
 import { addDays } from "../ledger/add-days.ts";

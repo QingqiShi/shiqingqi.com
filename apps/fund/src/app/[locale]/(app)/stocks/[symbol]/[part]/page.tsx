@@ -11,10 +11,6 @@ import { openPage } from "#src/auth/open-page.ts";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { navClose } from "#src/fund/ledger/nav-close.ts";
-import {
-  devLocalDbDir,
-  marketProviderFor,
-} from "#src/fund/market/market-provider-for.ts";
 import { caseReasonTexts } from "#src/fund/ui/case-reason-texts.ts";
 import {
   CaseAgainst,
@@ -99,17 +95,16 @@ function signalTexts(groups: readonly CaseSignalGroup[]) {
   return groups.map(({ items }) => items);
 }
 
-/** Why the fund decided as it did, with what the manager's prices mean from the price now. */
+/** Why the fund decided as it did, with the manager's prices. */
 async function reasonPart(
   symbol: string,
   now: Date,
 ): Promise<LoadedPart | null> {
   const current = await loadStockReason(getFundDb(), symbol, {
-    provider: marketProviderFor(devLocalDbDir()),
-    now,
+    today: marketToday(now),
   });
   if (current === null) return null;
-  const { entry, valued } = current;
+  const { entry, scenarios } = current;
   return {
     description: (
       <MetaLine
@@ -128,18 +123,16 @@ async function reasonPart(
     content: (
       <>
         <CaseReason entry={entry} />
-        {valued === null ? null : (
+        {scenarios === null ? null : (
           <CaseValuation
-            written={valued.written}
-            latestClose={valued.latestClose}
-            confidence={entry.confidence ?? null}
-            today={valued.fund.today}
+            scenarios={scenarios}
+            confidence={entry.confidence}
+            expected={entry.expectedReturn}
           />
         )}
       </>
     ),
     texts: caseReasonTexts(entry),
-    fund: valued?.fund,
   };
 }
 
@@ -207,8 +200,15 @@ async function tradesPart(
       };
 }
 
-async function versionsPart(symbol: string): Promise<LoadedPart | null> {
-  const { versions, viewTitles } = await loadStockVersions(getFundDb(), symbol);
+async function versionsPart(
+  symbol: string,
+  now: Date,
+): Promise<LoadedPart | null> {
+  const { versions, viewTitles } = await loadStockVersions(
+    getFundDb(),
+    symbol,
+    { today: marketToday(now) },
+  );
   return versions.length === 0
     ? null
     : {
@@ -218,6 +218,7 @@ async function versionsPart(symbol: string): Promise<LoadedPart | null> {
               <CaseVersion
                 key={entry.id}
                 entry={entry}
+                expected={entry.expectedReturn}
                 viewTitles={viewTitles}
                 isOpen={index === 0}
               />
@@ -246,7 +247,7 @@ async function loadPart(
   lines: number,
 ): Promise<LoadedPart | null> {
   if (part === "trades") return tradesPart(symbol, now, lines);
-  if (part === "versions") return versionsPart(symbol);
+  if (part === "versions") return versionsPart(symbol, now);
   if (part === "reason") return reasonPart(symbol, now);
   return casePart(part, symbol);
 }

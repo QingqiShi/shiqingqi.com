@@ -1,4 +1,4 @@
-import { aheadPct, roundTenth } from "../decisions/annualised-return-pct.ts";
+import { aheadPct, roundTenth } from "../decisions/change-pct.ts";
 
 /** How far the fund is ahead of the S&P 500, in percentage points: the difference between the two returns as a page shows them, so that the three figures agree. Null when either is missing. */
 export function shownGap(

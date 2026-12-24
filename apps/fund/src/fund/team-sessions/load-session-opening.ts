@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { deskNotesSince, previousSessionBegan } from "../book/get-status.ts";
-import { changePct } from "../decisions/annualised-return-pct.ts";
+import { changePct } from "../decisions/change-pct.ts";
 import {
   cashViews,
   investmentCases,

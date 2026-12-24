@@ -4,14 +4,15 @@ import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
+import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type {
   OwnCaseRecord,
   ScenariosRecord,
 } from "../decisions/case-record.ts";
+import type { ExpectedReturn } from "../decisions/expected-return.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent, formatReturn } from "./format-percent.ts";
-import { toneOf } from "./tone-of.ts";
 
 /** What kind of edge a case claims, in a few words. */
 export function EdgeKindText({
@@ -54,55 +55,86 @@ function ScenarioStat({
   scenario: ScenariosRecord["base"];
 }) {
   const locale = useLocale();
-  const pct = scenario.annualisedReturnPct;
-  const tone = pct === null ? "default" : toneOf(pct, 1);
   return (
     <Stat
       label={label}
-      value={formatReturn(pct)}
-      intent={tone}
-      detail={t({ en: "{price} by {date}", zh: "{date}前 {price}" })
-        .replace("{price}", formatMoney(scenario.price))
-        .replace("{date}", displayDate(scenario.by, locale, "dayYear"))}
+      value={formatMoney(scenario.price)}
+      detail={t({ en: "By {date}", zh: "{date}前" }).replace(
+        "{date}",
+        displayDate(scenario.by, locale, "dayYear"),
+      )}
     />
   );
 }
 
-/** The three scenarios as yearly returns, each with its price and date, and the chance of the base case or better; each only where the case has it. */
+function ExpectedReturnStat({ expected }: { expected: ExpectedReturn }) {
+  const locale = useLocale();
+  const texts = {
+    averageCost: {
+      label: t({ en: "Expected return", zh: "预期回报，按买入均价" }),
+      detail: t({ en: "On cost, by {date}", zh: "{date}前" }),
+    },
+    priceAtWriting: {
+      label: t({ en: "Expected return", zh: "预期回报，按写时价格" }),
+      detail: t({ en: "At writing, by {date}", zh: "{date}前" }),
+    },
+  };
+  const { label, detail } = texts[expected.from];
+  return (
+    <Stat
+      label={label}
+      value={formatReturn(expected.pct)}
+      detail={detail.replace(
+        "{date}",
+        displayDate(expected.by, locale, "dayYear"),
+      )}
+    />
+  );
+}
+
+/** What the stock gains when the manager's judgement is right and how likely that is, then the manager's three prices, each with what it means; each only where the case has it. */
 export function ScenarioStats({
   scenarios,
   confidence,
+  expected,
 }: {
   scenarios: ScenariosRecord | null | undefined;
   confidence: number | null | undefined;
+  expected: ExpectedReturn | null;
 }) {
   const hasConfidence = confidence !== null && confidence !== undefined;
   if (!scenarios && !hasConfidence) return null;
   return (
-    <StatGroup look="plain">
+    <div css={stack.item}>
+      <StatGroup look="plain">
+        {expected === null ? null : <ExpectedReturnStat expected={expected} />}
+        {hasConfidence ? (
+          <Stat
+            label={t({ en: "Odds of being right", zh: "判断对的把握" })}
+            value={formatPercent(confidence * 100, { digits: 0 })}
+          />
+        ) : null}
+      </StatGroup>
       {scenarios ? (
-        <>
+        <StatGroup look="plain">
           <ScenarioStat
-            label={t({ en: "Low, yearly", zh: "差，年化" })}
-            scenario={scenarios.downside}
+            label={t({ en: "High: manager right", zh: "好：判断对了" })}
+            scenario={scenarios.upside}
           />
           <ScenarioStat
-            label={t({ en: "Base, yearly", zh: "基准，年化" })}
+            label={t({
+              en: "Base: market's view",
+              zh: "基准：市场现在的预期",
+            })}
             scenario={scenarios.base}
           />
           <ScenarioStat
-            label={t({ en: "High, yearly", zh: "好，年化" })}
-            scenario={scenarios.upside}
+            label={t({ en: "Low: manager wrong", zh: "差：判断错了" })}
+            scenario={scenarios.downside}
           />
-        </>
+        </StatGroup>
       ) : null}
-      {hasConfidence ? (
-        <Stat
-          label={t({ en: "Base-or-better odds", zh: "达到基准的把握" })}
-          value={formatPercent(confidence * 100, { digits: 0 })}
-        />
-      ) : null}
-    </StatGroup>
+    </div>
   );
 }
 
