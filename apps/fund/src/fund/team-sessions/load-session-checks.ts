@@ -1,6 +1,6 @@
 import { desc, gte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
-import { roundTenth } from "../decisions/annualised-return-pct.ts";
+import { roundTenth } from "../decisions/change-pct.ts";
 import { cashViews, screenCriteria } from "../decisions/decisions-schema.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import { CASH_VIEW_ABOVE_PCT } from "../runner/runner-tool-inputs.ts";

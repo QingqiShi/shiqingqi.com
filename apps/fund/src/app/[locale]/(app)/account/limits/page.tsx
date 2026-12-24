@@ -59,8 +59,8 @@ function HowItWorks({ limit }: { limit: PurchaseLimit }) {
           </Text>
           <Text as="p" look="bodySmall" tone="muted">
             {t({
-              en: "The limit for one stock is half the Kelly bet on a stock that gains 100% when its case is right and loses 50% when it is wrong. The hit rate is (hits + 12) / (judged + 20). It judges each version of a case to own a stock written at 60% confidence or more, once its base date has passed: it is a hit when the last close on or before that date, adjusted for splits, is at or above the base price. The portfolio manager's own scores do not count. {hits} of {judged} are hits, so the rate is {rate}. The limit stays between 20% and 60%.",
-              zh: "单只股票的上限，是对一只判断对了涨 100%、错了跌 50% 的股票所下凯利仓位的一半。命中率 =（命中个数 + 12）/（判定个数 + 20）。把握在 60% 以上的买入理由，每个版本在基准日期过后都要判定：基准日期当天或之前最后一个收盘价（按拆股调整）不低于基准价，就算命中。基金经理自己的评判不算。{judged} 个里命中 {hits} 个，所以命中率是 {rate}。上限保持在 20% 到 60% 之间。",
+              en: "The limit for one stock is half the Kelly bet on a stock that gains 100% when its case is right and loses 50% when it is wrong. The hit rate is (hits + 12) / (judged + 20). It judges each version of a case to own a stock written at 60% confidence or more, once its high price's date has passed: it is a hit when the last close on or before that date, adjusted for splits, is at or above the high price. The portfolio manager's own scores do not count. {hits} of {judged} are hits, so the rate is {rate}. The limit stays between 20% and 60%.",
+              zh: "单只股票的上限，是对一只判断对了涨 100%、错了跌 50% 的股票所下凯利仓位的一半。命中率 =（命中个数 + 12）/（判定个数 + 20）。把握在 60% 以上的买入理由，每个版本在“好”价的日期过后都要判定：那天或之前最后一个收盘价（按拆股调整）不低于“好”价，就算命中。基金经理自己的评判不算。{judged} 个里命中 {hits} 个，所以命中率是 {rate}。上限保持在 20% 到 60% 之间。",
             })
               .replace(
                 "{rate}",

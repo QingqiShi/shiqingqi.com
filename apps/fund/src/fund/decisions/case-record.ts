@@ -1,17 +1,18 @@
-import { annualisedReturnPct } from "./annualised-return-pct.ts";
 import type { CaseCondition, InvestmentCase } from "./decisions-schema.ts";
 import type { TrackedCase } from "./load-current-cases.ts";
 
-/** A price scenario, with the yearly return that it means from the price it is read against; null when there is no such price. */
+/** A price scenario, in the share units of the day the case was written. */
 interface ScenarioRecord {
   price: number;
   by: string;
-  annualisedReturnPct: number | null;
 }
 
 export interface ScenariosRecord {
+  /** The manager's judgement is wrong. */
   downside: ScenarioRecord;
+  /** Things go as the market expects when the case is written. */
   base: ScenarioRecord;
+  /** The manager's judgement is right. */
   upside: ScenarioRecord;
 }
 
@@ -103,12 +104,8 @@ interface CaseTracking {
 
 export type TrackedCaseRecord = CaseRecord & CaseTracking;
 
-/** The scenarios of a case, each with the yearly return it means from `price`; every return is null when there is no price. Null when the case has no scenarios. */
-export function scenariosFrom(
-  row: InvestmentCase,
-  price: number | null,
-  today: string,
-): ScenariosRecord | null {
+/** The scenarios of a case, or null when it has none. */
+function scenariosFrom(row: InvestmentCase): ScenariosRecord | null {
   const {
     downsidePrice,
     downsideBy,
@@ -127,16 +124,10 @@ export function scenariosFrom(
   ) {
     return null;
   }
-  const view = (target: number, by: string): ScenarioRecord => ({
-    price: target,
-    by,
-    annualisedReturnPct:
-      price === null ? null : annualisedReturnPct(price, target, today, by),
-  });
   return {
-    downside: view(downsidePrice, downsideBy),
-    base: view(basePrice, baseBy),
-    upside: view(upsidePrice, upsideBy),
+    downside: { price: downsidePrice, by: downsideBy },
+    base: { price: basePrice, by: baseBy },
+    upside: { price: upsidePrice, by: upsideBy },
   };
 }
 
@@ -192,13 +183,9 @@ function earlierFields(row: InvestmentCase): EarlierCaseFields {
   };
 }
 
-/** A case version as the agents read it, in the shape of its decision, with its scenarios as yearly returns from `price`. */
-export function caseRecord(
-  row: InvestmentCase,
-  price: number | null,
-  today: string,
-): CaseRecord {
-  const scenarios = scenariosFrom(row, price, today);
+/** A case version as the agents read it, in the shape of its decision. */
+export function caseRecord(row: InvestmentCase): CaseRecord {
+  const scenarios = scenariosFrom(row);
   if (row.decision === "own") {
     return {
       ...baseOf(row),
@@ -242,18 +229,10 @@ export function caseRecord(
   };
 }
 
-/** A case version as the tools that write or score it answer it: its scenarios are yearly returns from the price it was written at, from that price's date. */
-export function writtenCase(row: InvestmentCase): CaseRecord {
-  return caseRecord(row, row.priceAtWriting, row.priceDate);
-}
-
 /** A tracked case as the agents read it: no weight or quantity of the fund. */
-export function trackedRecord(
-  entry: TrackedCase,
-  today: string,
-): TrackedCaseRecord {
+export function trackedRecord(entry: TrackedCase): TrackedCaseRecord {
   return {
-    ...caseRecord(entry.row, entry.latestInUnitsWritten, today),
+    ...caseRecord(entry.row),
     latestClose: entry.latest,
     returnSinceWrittenPct: entry.returnSinceWrittenPct,
     sp500ReturnSinceWrittenPct: entry.sp500ReturnSinceWrittenPct,

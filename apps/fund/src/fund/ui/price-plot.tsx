@@ -19,7 +19,6 @@ import {
 } from "../views/price-points.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
-import { formatPercent } from "./format-percent.ts";
 import { lineBleed } from "./line-bleed.stylex.ts";
 import { linePlot } from "./line-plot.stylex.ts";
 import { pathOf } from "./path-of.ts";
@@ -209,8 +208,8 @@ export function PricePlot({
     ),
     now: t({ en: "Now", zh: "现在" }),
     outcome: t({
-      en: "{name}: {price}, {pct} from now, by {date}",
-      zh: "{name}：{price}，比现在 {pct}，{date}前",
+      en: "{name}: {price} by {date}",
+      zh: "{name}：{price}，{date}前",
     }),
   };
   const locale = useLocale();
@@ -407,8 +406,7 @@ export function PricePlot({
                   {priceText(outcome.price)}
                 </Text>
                 <Text as="span" look="caption" tone="muted" numeric>
-                  {outcome.name}{" "}
-                  {formatPercent(outcome.pct, { signed: true, digits: 0 })}
+                  {outcome.name}
                 </Text>
               </span>
             ))}
@@ -454,10 +452,6 @@ export function PricePlot({
             {texts.outcome
               .replace("{name}", outcome.name)
               .replace("{price}", formatMoney(outcome.price))
-              .replace(
-                "{pct}",
-                formatPercent(outcome.pct, { signed: true, digits: 0 }),
-              )
               .replace("{date}", dateOf(outcome.by))}
           </li>
         ))}

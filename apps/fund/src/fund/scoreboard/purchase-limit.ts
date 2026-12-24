@@ -13,9 +13,9 @@ export interface PurchaseLimit {
   limitPct: number;
   /** The hit rate that the limit uses, to three decimals: the record of confident cases, pulled toward 60%. */
   hitRate: number;
-  /** Versions of cases to own a stock, written with a confidence of 0.6 or more, whose base date has passed. */
+  /** Versions of cases to own a stock, written with a confidence of 0.6 or more, whose upside date has passed. */
   judged: number;
-  /** How many of `judged` closed at or above the base price on the base date. */
+  /** How many of `judged` closed at or above the upside price on the upside date. */
   hits: number;
 }
 

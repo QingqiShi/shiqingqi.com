@@ -3,12 +3,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { MetaLine } from "@tuja/ui/components/meta-line";
+import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { Suspense, useState, type ReactNode } from "react";
-import {
-  scenariosNow,
-  type WrittenScenarios,
-} from "../decisions/scenarios-now.ts";
+import type { ExpectedReturn } from "../decisions/expected-return.ts";
+import type { WrittenScenarios } from "../decisions/scenarios-now.ts";
 import type { Close } from "../types.ts";
 import type { SincePass } from "../views/load-stock-case.ts";
 import type { PositionView } from "../views/position-views.ts";
@@ -21,6 +20,7 @@ import { useCloseLabel } from "./live-prices.tsx";
 import { PricePlot, PricePlotRoom } from "./price-plot.tsx";
 import { useDisplayDate } from "./today.tsx";
 import { toneOf } from "./tone-of.ts";
+import { useExpectedReturnText } from "./use-expected-return-text.ts";
 import { useLivePosition, usePriceNow } from "./use-live-position.ts";
 import {
   usePriceReadingText,
@@ -134,51 +134,16 @@ function PassedFigure({
 
 function PriceFigure({
   now,
-  written,
-  today,
   read,
 }: {
   now: PricePoint | null;
-  written: WrittenScenarios | null;
-  today: string;
   read: string | null;
 }) {
   const closeLabel = useCloseLabel();
-  const texts = {
-    none: t({ en: "No price is known yet", zh: "还没有价格" }),
-    higher: t({
-      en: "The manager's base price of {price} is {pct} higher",
-      zh: "经理的基准价 {price}，比现价高 {pct}",
-    }),
-    lower: t({
-      en: "The manager's base price of {price} is {pct} lower",
-      zh: "经理的基准价 {price}，比现价低 {pct}",
-    }),
-    level: t({
-      en: "At the manager's base price of {price}",
-      zh: "正好在经理的基准价 {price}",
-    }),
-  };
-  if (now === null) {
-    return (
-      <Figure value="—" read={read}>
-        {texts.none}
-      </Figure>
-    );
-  }
-  const base =
-    written === null ? null : scenariosNow(written, now, today).base.price;
-  const pct = base === null ? 0 : Math.round((base / now.price - 1) * 100);
+  const none = t({ en: "No price is known yet", zh: "还没有价格" });
   return (
-    <Figure value={formatMoney(now.price)} read={read}>
-      {base === null
-        ? closeLabel(now.date)
-        : (pct === 0 ? texts.level : pct > 0 ? texts.higher : texts.lower)
-            .replace(
-              "{price}",
-              formatMoney(base, { whole: Number.isInteger(base) }),
-            )
-            .replace("{pct}", formatPercent(Math.abs(pct), { digits: 0 }))}
+    <Figure value={now === null ? "—" : formatMoney(now.price)} read={read}>
+      {now === null ? none : closeLabel(now.date)}
     </Figure>
   );
 }
@@ -206,6 +171,7 @@ export function StockHero({
   line,
   marks,
   written,
+  expected,
   today,
 }: {
   symbol: string;
@@ -218,8 +184,11 @@ export function StockHero({
   line: Promise<PriceLine>;
   marks: readonly PriceMark[];
   written: WrittenScenarios | null;
+  /** Null when the current case has no prices. */
+  expected: ExpectedReturn | null;
   today: string;
 }) {
+  const expectedText = useExpectedReturnText();
   const [reading, setReading] = useState<PriceReading | null>(null);
   const readingText = usePriceReadingText();
   const read = reading === null ? null : readingText(reading);
@@ -231,7 +200,12 @@ export function StockHero({
       ) : passed !== null ? (
         <PassedFigure passed={passed} read={read} />
       ) : (
-        <PriceFigure now={now} written={written} today={today} read={read} />
+        <PriceFigure now={now} read={read} />
+      )}
+      {expected === null ? null : (
+        <Text as="p" look="bodySmall">
+          {expectedText(expected)}
+        </Text>
       )}
       {now === null ? null : (
         <Suspense fallback={<PricePlotRoom hasOutcomes={written !== null} />}>

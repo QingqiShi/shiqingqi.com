@@ -199,7 +199,8 @@ describe("cases", () => {
     );
     expect(full.body).toMatchObject({
       version: 2,
-      scenarios: { base: { price: 60, annualisedReturnPct: 20 } },
+      scenarios: { base: { price: 60 } },
+      expectedReturn: { pct: 50, by: "2027-06-10", from: "priceAtWriting" },
     });
   });
 

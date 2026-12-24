@@ -1,13 +1,9 @@
 import { expect, it } from "vitest";
 import { scenariosNow } from "./scenarios-now.ts";
 
-const at = (price: number) => ({
-  price,
-  by: "2027-06-01",
-  annualisedReturnPct: null,
-});
+const at = (price: number) => ({ price, by: "2027-06-01" });
 
-it("puts the targets in the share units of the price and measures the returns from that price", () => {
+it("puts the targets in the share units of the day", () => {
   const now = scenariosNow(
     {
       symbol: "AAPL",
@@ -19,12 +15,7 @@ it("puts the targets in the share units of the price and measures the returns fr
         { symbol: "AAPL", date: "2026-06-02", numerator: 5, denominator: 1 },
       ],
     },
-    { price: 80, date: "2026-06-01" },
     "2026-06-01",
   );
-  expect(now).toMatchObject({
-    downside: { price: 70, annualisedReturnPct: -12.5 },
-    base: { price: 100, annualisedReturnPct: 25 },
-    upside: { price: 150, annualisedReturnPct: 87.5 },
-  });
+  expect(now).toEqual({ downside: at(70), base: at(100), upside: at(150) });
 });

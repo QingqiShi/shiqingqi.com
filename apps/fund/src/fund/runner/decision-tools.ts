@@ -3,8 +3,8 @@ import { requirePm } from "../agents/require-pm.ts";
 import { addConclusion } from "../decisions/add-conclusion.ts";
 import {
   byDecision,
+  caseRecord,
   trackedRecord,
-  writtenCase,
 } from "../decisions/case-record.ts";
 import { cashViewRecord, loadCashViews } from "../decisions/load-cash-views.ts";
 import {
@@ -19,6 +19,7 @@ import {
 import { scoreCase } from "../decisions/score-case.ts";
 import { scoreCashView } from "../decisions/score-cash-view.ts";
 import { scoreView } from "../decisions/score-view.ts";
+import { withExpectedReturns } from "../decisions/with-expected-returns.ts";
 import {
   fetchCasePrice,
   writeFetchedCase,
@@ -86,7 +87,10 @@ function caseWriter<S extends z.ZodType>(
         },
         price,
       );
-      return { reworded, ...writtenCase(row) };
+      const [record] = await withExpectedReturns(ctx.db, [caseRecord(row)], {
+        today: ctx.today,
+      });
+      return { reworded, ...record };
     },
   );
 }
@@ -109,7 +113,7 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   write_conclusion: tool(
     RUNNER_TOOL_INPUTS.write_conclusion.input,
     async (ctx, input) =>
-      writtenCase(
+      caseRecord(
         await addConclusion(ctx.db, { writer: agentOf(ctx), ...input }),
       ),
   ),
@@ -130,11 +134,17 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
         return {
           date: ctx.today,
           symbol: versions[0].row.symbol,
-          versions: versions.map((entry) => trackedRecord(entry, ctx.today)),
+          versions: await withExpectedReturns(
+            ctx.db,
+            versions.map(trackedRecord),
+            { today: ctx.today },
+          ),
         };
       }
-      const cases = (await loadCurrentCases(ctx.db, deps)).map((entry) =>
-        trackedRecord(entry, ctx.today),
+      const cases = await withExpectedReturns(
+        ctx.db,
+        (await loadCurrentCases(ctx.db, deps)).map(trackedRecord),
+        { today: ctx.today },
       );
       return { date: ctx.today, ...byDecision(cases) };
     },
@@ -142,7 +152,7 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   ),
 
   score_case: tool(RUNNER_TOOL_INPUTS.score_case.input, async (ctx, input) =>
-    writtenCase(
+    caseRecord(
       await scoreCase(ctx.db, {
         scorer: agentOf(ctx),
         ...input,

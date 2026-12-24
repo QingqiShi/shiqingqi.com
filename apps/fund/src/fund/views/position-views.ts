@@ -1,3 +1,4 @@
+import { averageCost } from "../ledger/average-cost.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
 import type { Split } from "../types.ts";
@@ -61,12 +62,7 @@ export function positionViews(state: FundNow): PositionView[] {
         name: instrument.name,
         quantity: position.quantity,
         sellable: sellableByDate(position.lots, state.today),
-        averageCostText: formatUsd(
-          position.lots.reduce(
-            (sum, lot) => sum + lot.quantity * lot.costPerShare,
-            0,
-          ) / position.quantity,
-        ),
+        averageCostText: formatUsd(averageCost(position)),
         lastText: position.price === null ? "—" : formatPrice(position.price),
         value: position.marketValue,
         weightPct: position.weightPct,
