@@ -170,7 +170,7 @@ export class SdkAgentSessions implements AgentSessions {
           },
           // `disableAllHooks` turns off the hooks of settings files and plugins, not these.
           hooks: { PreToolUse: [{ hooks: [noteCaller] }] },
-          agents: subagents(preset.subagent),
+          agents: subagents(preset),
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),

@@ -11,6 +11,8 @@ export interface ModelPreset {
   /** Every sub-agent runs on `subagent`, also when a call names another model. */
   forceSubagent?: true;
   effort?: EffortLevel;
+  /** The thinking effort of the researcher and bear-case sub-agents. They do not take the portfolio manager's: without this, the Agent SDK picks one. */
+  subagentEffort?: EffortLevel;
 }
 
 /**
@@ -27,8 +29,9 @@ export const MODEL_PRESETS: Record<"development" | "live", ModelPreset> = {
   },
   live: {
     pm: "fable",
-    subagent: "sonnet",
+    subagent: "opus",
     effort: "high",
+    subagentEffort: "high",
   },
 };
 

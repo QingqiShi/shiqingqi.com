@@ -33,8 +33,9 @@ const PASSED_ON = [
  * only the host variables that the process needs to find the subscription
  * login. It also sets variables that give each subagent the preset's model,
  * keep the account's connectors out, bound what a long agent session costs,
- * and fix the versions of `sonnet` and `opus`: the first start of a new Agent
- * SDK release once ran `sonnet` on the version before. Unless the preset
+ * and fix the version of each model, so that the model behind the fund's
+ * record never changes with an update of the Agent SDK: the first start of a
+ * new release once ran `sonnet` on the version before. Unless the preset
  * forces its subagent model, the agent's call or the subagent's type can name
  * another one.
  *
@@ -61,6 +62,7 @@ export function agentEnv(
   if (claudeToken !== undefined) env.CLAUDE_CODE_OAUTH_TOKEN = claudeToken;
   env.CLAUDE_CODE_SUBAGENT_MODEL = preset.subagent;
   if (preset.forceSubagent) env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1";
+  env.ANTHROPIC_DEFAULT_FABLE_MODEL = "claude-fable-5-2";
   env.ANTHROPIC_DEFAULT_SONNET_MODEL = "claude-sonnet-5-6";
   env.ANTHROPIC_DEFAULT_OPUS_MODEL = "claude-opus-5-6";
   env.ENABLE_CLAUDEAI_MCP_SERVERS = "false";
