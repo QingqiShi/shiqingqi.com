@@ -70,7 +70,7 @@
     "posthog-js": "^1.467.2",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-window": "^2.5.6",
+    "react-window": "^2.5.7",
     "serwist": "catalog:",
     "sharp": "^0.35.6",
     "zod": "catalog:"
