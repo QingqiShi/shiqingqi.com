@@ -61,6 +61,16 @@ export function containsChinese(text: string): boolean {
   return HAN.test(text);
 }
 
+const CODE = /```[\s\S]*?```|`[^`]*`/g;
+
+/** Eight words in a row, which is longer than a name or a term that a translation keeps in English. */
+const ENGLISH_SENTENCE = /(?:[A-Za-z][A-Za-z'’-]*[,;:]? ){7}[A-Za-z]/;
+
+/** Whether a translation into Chinese still has an English sentence outside its code. */
+export function hasEnglishSentence(text: string): boolean {
+  return ENGLISH_SENTENCE.test(text.replace(CODE, ""));
+}
+
 /** A word of English prose: two letters or more, not all capitals, so that tickers such as `AAPL` and terms such as `FY26` do not count. */
 const PROSE_WORD = /\b(?![A-Z0-9]+\b)[A-Za-z][a-z]+\b/g;
 

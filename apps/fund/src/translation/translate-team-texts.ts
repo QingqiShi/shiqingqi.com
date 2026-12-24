@@ -8,6 +8,7 @@ import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "#src/fund/blobs/types.ts";
 import {
   containsChinese,
+  hasEnglishSentence,
   needsNoTranslation,
   splitForTranslation,
 } from "./split-for-translation.ts";
@@ -15,8 +16,8 @@ import { teamTextTranslations } from "./translations-schema.ts";
 
 export const TRANSLATION_MODEL_ID = "claude-haiku-5-5";
 
-/** Raise it when the instructions change, so that every text is translated again with them. */
-const PROMPT_VERSION = 2;
+/** Raise it when the instructions or the checks on an answer change, so that every text is translated again with them. */
+const PROMPT_VERSION = 3;
 
 /** A translation longer than this goes to the blob store instead of the database. */
 const LONGEST_IN_DATABASE = 4000;
@@ -46,7 +47,7 @@ function blobPathname(key: string): string {
   return `translations/${key}.gz`;
 }
 
-async function translatePart(
+async function askForTranslation(
   model: LanguageModel,
   part: string,
 ): Promise<string | null> {
@@ -61,6 +62,20 @@ async function translatePart(
   if (translated === "" || result.finishReason !== "stop") return null;
   if (!needsNoTranslation(part) && !containsChinese(translated)) return null;
   return translated;
+}
+
+/**
+ * Haiku sometimes repeats the English text before or instead of its
+ * translation, so such an answer is asked for once more. The second answer
+ * counts even with an English sentence in it, because the text may quote one.
+ */
+async function translatePart(
+  model: LanguageModel,
+  part: string,
+): Promise<string | null> {
+  const first = await askForTranslation(model, part);
+  if (first !== null && !hasEnglishSentence(first)) return first;
+  return (await askForTranslation(model, part)) ?? first;
 }
 
 async function translate(
