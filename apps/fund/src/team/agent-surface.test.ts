@@ -311,11 +311,12 @@ describe("the sub-agents", () => {
     }
   });
 
-  it("may call only the web search, a scenario's stand-ins and get_data, so that they read none of the portfolio manager's records and find their own evidence", () => {
+  it("may call only the web tools and get_data, so that they read none of the portfolio manager's records and find their own evidence", () => {
     for (const subagent of Object.values(defined)) {
       expect((subagent.tools ?? []).toSorted()).toEqual(
         [
           "WebSearch",
+          "WebFetch",
           ...["WebSearch", "WebFetch", "get_data"].map(
             (name) => `mcp__fund__${name}`,
           ),

@@ -22,6 +22,7 @@ export const SUBAGENT_DENIED =
 
 const TOOLS = [
   "WebSearch",
+  "WebFetch",
   ...[...SUBAGENT_FUND_TOOLS].map((name) => `mcp__${SERVER}__${name}`),
 ];
 

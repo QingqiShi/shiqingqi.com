@@ -8,6 +8,7 @@ export const SERVER = "fund";
 
 export const BUILT_IN_TOOLS: readonly string[] = [
   "WebSearch",
+  "WebFetch",
   "Skill",
   "Agent",
 ];

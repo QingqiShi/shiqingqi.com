@@ -15,12 +15,13 @@ export const BROWSER_SERVERS = {
 /** Only agents with a shell can read downloaded files directly. */
 export function browserNote({ shell }: { shell: boolean }): string {
   return [
-    "You read web pages in Chrome, with the browser tools.",
+    "Read a web page in Chrome first, with the browser tools.",
     "After browser_navigate, browser_evaluate with `() => document.body.innerText` gives the page's text, which is several times shorter than a snapshot. Use browser_find or browser_snapshot to find what to click.",
     shell
       ? "A PDF gives no text in the browser, so download it: open it, then call browser_evaluate with `() => { const a = document.createElement('a'); a.href = location.href; a.download = ''; document.body.append(a); a.click(); }`. The answer names the saved file, which your code can read."
       : "A PDF shows only in pictures: open one page of it with browser_tabs in a new tab, with `#page=2&view=Fit&toolbar=0&navpanes=0` after its address, and take a screenshot.",
-    "Some sites refuse this browser. Then look for the same facts in another source.",
+    "When a site refuses this browser, read that page with WebFetch, which many of those sites still answer. WebFetch runs no scripts, and a smaller model answers your prompt from the page, so ask it for the exact figures and sentences that you need.",
+    "When a site refuses both, look for the same facts in another source.",
   ].join(" ");
 }
 
