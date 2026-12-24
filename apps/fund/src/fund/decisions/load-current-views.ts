@@ -48,6 +48,41 @@ export function viewRecord(row: InvestmentView) {
 
 export type ViewRecord = ReturnType<typeof viewRecord>;
 
+/**
+ * A view in the list of all views. What the view says is left out on purpose,
+ * as in the list of cases.
+ */
+export function listedView(row: InvestmentView) {
+  const { name, title, version } = row;
+  const listed = {
+    name,
+    title,
+    version,
+    writtenAt: row.writtenAt.toISOString(),
+  };
+  return row.status === "dropped"
+    ? listed
+    : {
+        ...listed,
+        confidence: row.confidence,
+        checkOn: row.checkOn,
+        nextSignalBy: nextSignalBy(row),
+      };
+}
+
+/** One line for a version that is not the current one: enough to choose it by, and to score it. */
+export function viewVersionLine(row: InvestmentView) {
+  return {
+    version: row.version,
+    id: row.id,
+    status: row.status,
+    writtenAt: row.writtenAt.toISOString(),
+    confidence: row.confidence,
+    checkOn: row.checkOn,
+    outcome: row.outcome,
+  };
+}
+
 /** The current version of every view, by name. */
 export async function loadCurrentViews(db: FundDb): Promise<InvestmentView[]> {
   return db
