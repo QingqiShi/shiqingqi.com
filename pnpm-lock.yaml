@@ -275,8 +275,8 @@ importers:
         specifier: ^2.2.1
         version: 2.2.1
       imapflow:
-        specifier: ^2.15.0
-        version: 2.15.0
+        specifier: ^2.15.1
+        version: 2.15.1
       next:
         specifier: 'catalog:'
         version: 16.5.3(@babel/core@8.1.9)(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5418,8 +5418,8 @@ packages:
   '@xtuc/long@4.2.2':
     resolution: {integrity: sha512-NuHqBY1PB/D8xU6s/thBgOAiAP7HOYDQ32+BFZILJ8ivkUkAHQnWfn6WhL79Owj1qmUnoN/YPhktdIoucipkAQ==}
 
-  '@zone-eu/mailsplit@5.4.31':
-    resolution: {integrity: sha512-P031SeyobwXE/aZf1f/hN9RZm/t8ZSibCUYA7Us6Fory4b1p5HxNEA08YcfTynkPnvJ3nFjMFguwSp30TXc4Tw==}
+  '@zone-eu/mailsplit@5.4.32':
+    resolution: {integrity: sha512-rgc7rw0RKULHxjPA5Y6wObazknb9vWAPmx2+wkF5WiDcQ8NIQHLcLyJ0lNYL4NeSiAc8LRngrJougu4T5BneFg==}
     engines: {node: '>=20.0.0'}
 
   accepts@2.0.0:
@@ -6799,8 +6799,8 @@ packages:
     resolution: {integrity: sha512-brTTsvFRt5C1gGHtPst/281UjPD5t9fBqbgoMPlVWy11ZLTPfu7HxK4ZYqO9H7o/yC9rSTCI85EaQ4OoY12qYw==}
     engines: {node: '>= 4'}
 
-  imapflow@2.15.0:
-    resolution: {integrity: sha512-2JTBKRhPK77sMKPPnze+NYRX9LdxrfMdfSJll+1/0LY/dyTGkHCYxxasPmP4icYz51ABRkEZwvJE2J1gY56cZw==}
+  imapflow@2.15.1:
+    resolution: {integrity: sha512-MBhov2rNDErNdi6WuJyrBdEXD8ki8VeuTjGlQrX3Ly8qnY5urTZmaVbiahXKpSzT782tRnNKhTwTxRV/+yeBVA==}
     engines: {node: '>=20.0.0'}
 
   import-meta-resolve@4.2.0:
@@ -12789,7 +12789,7 @@ snapshots:
 
   '@xtuc/long@4.2.2': {}
 
-  '@zone-eu/mailsplit@5.4.31':
+  '@zone-eu/mailsplit@5.4.32':
     dependencies:
       libbase64: 1.4.1
       libmime: 5.6.5
@@ -14469,9 +14469,9 @@ snapshots:
 
   ignore@7.0.9: {}
 
-  imapflow@2.15.0:
+  imapflow@2.15.1:
     dependencies:
-      '@zone-eu/mailsplit': 5.4.31
+      '@zone-eu/mailsplit': 5.4.32
       encoding-japanese: 2.5.0
       iconv-lite: 0.7.3
       libbase64: 1.4.1
