@@ -836,8 +836,8 @@ importers:
         specifier: 0.3.354
         version: 0.3.354(@anthropic-ai/sdk@1.14.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
       '@anthropic-ai/sandbox-runtime':
-        specifier: 0.0.83
-        version: 0.0.83
+        specifier: 0.0.84
+        version: 0.0.84
       '@phosphor-icons/react':
         specifier: 'catalog:'
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2114,8 +2114,8 @@ packages:
       '@modelcontextprotocol/sdk': ^1.29.0
       zod: ^4.0.0
 
-  '@anthropic-ai/sandbox-runtime@0.0.83':
-    resolution: {integrity: sha512-yEusORnVJrNseF/9fvjVYyk6tr79/aFbIB3T/X8p2puLZdaaiGNeYN50v0CE+1DT70v7XuzKOAnTivh1f5cksA==}
+  '@anthropic-ai/sandbox-runtime@0.0.84':
+    resolution: {integrity: sha512-uwaZWMpoaZ8mqIsbCRwtsTMFi1eXcuKSZryjijvej63jb8y934KE3B9VMIAUZkpQOV2YECVjeJWNJccd5yz0Og==}
     engines: {node: '>=22.12.0'}
     hasBin: true
     peerDependencies:
@@ -7588,8 +7588,8 @@ packages:
     resolution: {integrity: sha512-kXs9Go0cah0qHVV2v389IXQLdLCeE1xfFtjOAF+iobu0OIoG1pje8At2vMHyaPMiPMnG/LWP50twML21eMcAag==}
     engines: {node: '>= 0.4'}
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.4.5:
+    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
     engines: {node: '>= 6.13.0'}
 
   node-html-better-parser@1.5.9:
@@ -9456,11 +9456,11 @@ snapshots:
       '@anthropic-ai/claude-agent-sdk-win32-arm64': 0.3.354
       '@anthropic-ai/claude-agent-sdk-win32-x64': 0.3.354
 
-  '@anthropic-ai/sandbox-runtime@0.0.83':
+  '@anthropic-ai/sandbox-runtime@0.0.84':
     dependencies:
       '@pondwader/socks5-server': 1.0.10
       commander: 12.1.0
-      node-forge: 1.4.4
+      node-forge: 1.4.5
       zod: 3.25.76
 
   '@anthropic-ai/sdk@1.14.0(zod@4.6.7)':
@@ -15454,7 +15454,7 @@ snapshots:
       semver: 6.3.1
     optional: true
 
-  node-forge@1.4.4: {}
+  node-forge@1.4.5: {}
 
   node-html-better-parser@1.5.9:
     dependencies:
