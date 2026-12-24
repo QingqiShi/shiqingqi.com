@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { addDays } from "#src/fund/ledger/add-days.ts";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { ResearchError } from "#src/research/research-error.ts";
+import { absolutePath } from "#src/research/research-file.ts";
 import { researchToolNamed } from "#src/research/research-tools.ts";
 import type { ResearchContext } from "#src/research/types.ts";
 import type { ServerAnswer } from "./server-client.ts";
@@ -18,6 +20,8 @@ export interface ServerCaller {
 export interface DataContext extends ResearchContext {
   server: ServerCaller;
   agentId: string;
+  /** Whether the caller can open the files that a dataset saves. A sub-agent has no shell, so it cannot. */
+  opensFiles: boolean;
 }
 
 const text = z.string();
@@ -37,6 +41,7 @@ export const DATA_FIELDS = {
   concepts: texts.optional(),
   search: text.optional(),
   period: text.optional(),
+  part: z.number().int().positive().optional(),
 };
 
 export type DataField = keyof typeof DATA_FIELDS;
@@ -70,6 +75,10 @@ export interface DataSet {
    * whatever its size. Every other answer is given whole.
    */
   saved?: SavedAnswer;
+  /** The data itself, for a dataset whose `run` answers with the path of a file. */
+  whole?: (answer: Answer, context: DataContext) => Answer;
+  /** The dataset is only files, too large to give in an answer. */
+  onlyFiles?: true;
 }
 
 type Answer = Record<string, unknown>;
@@ -286,6 +295,22 @@ function serverBody(answer: ServerAnswer): unknown {
   return answer.body;
 }
 
+const filingDocument = z.looseObject({
+  company: z.unknown(),
+  accession: z.string(),
+  document: z.string(),
+  url: z.string(),
+  fetchedAt: z.string(),
+  textFile: z.string(),
+});
+
+function wholeFilingDocument(answer: Answer, { dir }: DataContext): Answer {
+  const { company, accession, document, url, fetchedAt, textFile } =
+    filingDocument.parse(answer);
+  const text = readFileSync(absolutePath(dir, textFile), "utf8");
+  return { company, accession, document, url, fetchedAt, text };
+}
+
 const objectBody = z.record(z.string(), z.unknown());
 
 const prices: DataSet = {
@@ -382,17 +407,20 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
       );
     },
   },
-  filing_document: research(
-    "get_filing_document",
-    "one document from an SEC filing, saved in full as a text file in the research folder; the result gives its path, size and first 1,500 characters.",
-    "symbols (one company), accession, and document (the file name as shown in the filing's file list).",
-    ["symbols", "accession", "document"],
-    (input) => ({
-      symbol: oneSymbol(input.symbols),
-      accession: input.accession,
-      document: input.document,
-    }),
-  ),
+  filing_document: {
+    ...research(
+      "get_filing_document",
+      "one document from an SEC filing, saved in full as a text file in the research folder; the result gives its path, size and first 1,500 characters.",
+      "symbols (one company), accession, and document (the file name as shown in the filing's file list).",
+      ["symbols", "accession", "document"],
+      (input) => ({
+        symbol: oneSymbol(input.symbols),
+        accession: input.accession,
+        document: input.document,
+      }),
+    ),
+    whole: wholeFilingDocument,
+  },
   financial_facts: research(
     "get_financial_facts",
     "a company's XBRL financial data from the SEC: the concepts it reports, or the values of up to 20 concepts. The values are saved as a file, and the result gives each concept's units with the number of their points.",
@@ -422,10 +450,13 @@ export const DATA_SETS: Record<DataSetName, DataSet> = {
     }),
     { when: always, summary: insiderTradesSummary },
   ),
-  institutional_holdings: research(
-    "get_institutional_holdings",
-    "the SEC's Form 13F data set for one quarter end, as tab-separated files in the research folder, with a guide to reading them.",
-    "period (the last day of a quarter; default the latest published) and symbols (up to 20, to get each one's CUSIP) are optional.",
-    ["period", "symbols"],
-  ),
+  institutional_holdings: {
+    ...research(
+      "get_institutional_holdings",
+      "the SEC's Form 13F data set for one quarter end, as tab-separated files in the research folder, with a guide to reading them.",
+      "period (the last day of a quarter; default the latest published) and symbols (up to 20, to get each one's CUSIP) are optional.",
+      ["period", "symbols"],
+    ),
+    onlyFiles: true,
+  },
 };

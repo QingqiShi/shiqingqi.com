@@ -7,6 +7,7 @@ import {
   fakeSourceProvider,
   type FakeSources,
 } from "#src/research/testing/fake-source-provider.ts";
+import { MAX_ANSWER_BYTES } from "./answer.ts";
 import type { DataContext, ServerCaller } from "./data-sets.ts";
 import { getData } from "./get-data.ts";
 import type { ServerAnswer } from "./server-client.ts";
@@ -80,6 +81,7 @@ async function denial(input: unknown) {
 function contextWith(
   sources: FakeSources,
   server: ServerCaller = fakeServer(1),
+  opensFiles = true,
 ): DataContext {
   return {
     dir,
@@ -87,6 +89,7 @@ function contextWith(
     now: TUESDAY,
     server,
     agentId: "analyst-tech",
+    opensFiles,
   };
 }
 
@@ -198,5 +201,62 @@ describe("get_data", () => {
       .object({ bars: z.record(z.string(), z.array(z.unknown())) })
       .parse(JSON.parse(readFileSync(join(dir, saved.file), "utf8")));
     expect(body.bars.MSFT).toHaveLength(3);
+  });
+
+  it("gives a caller that cannot open files the whole filing document in parts that lose nothing", async () => {
+    const paragraphs = Array.from(
+      { length: 3_000 },
+      (_, index) => `Paragraph ${String(index)} of the filing says so.`,
+    );
+    const context = contextWith(
+      {
+        urls: {
+          [TICKERS]: fixture("sec-company-tickers.json"),
+          [DOCUMENT]: `<html><body>${paragraphs.map((text) => `<p>${text}</p>`).join("")}</body></html>`,
+        },
+      },
+      fakeServer(1),
+      false,
+    );
+    const ask = async (part?: number) =>
+      z.string().parse(
+        await getData(
+          {
+            dataset: "filing_document",
+            symbols: ["NVDA"],
+            accession: "0001045810-26-000090",
+            document: "nvda-20261122.htm",
+            ...(part === undefined ? {} : { part }),
+          },
+          context,
+        ),
+      );
+    const parts = [await ask()];
+    for (let part = 2; ; part += 1) {
+      try {
+        parts.push(await ask(part));
+      } catch (error) {
+        expect(error).toMatchObject({ code: "no_such_part" });
+        break;
+      }
+    }
+    expect(parts.length).toBeGreaterThan(1);
+    for (const part of parts) {
+      expect(Buffer.byteLength(part)).toBeLessThanOrEqual(MAX_ANSWER_BYTES);
+    }
+    const read = parts.join("\n");
+    expect(paragraphs.filter((paragraph) => !read.includes(paragraph))).toEqual(
+      [],
+    );
+  });
+
+  it("gives a caller that cannot open files the price bars themselves", async () => {
+    const answer = await getData(
+      { dataset: "prices", symbols: ["AAPL"] },
+      contextWith({}, fakeServer(3), false),
+    );
+    for (const day of [0, 1, 2]) {
+      expect(answer).toContain(`trading day ${String(day)}`);
+    }
   });
 });

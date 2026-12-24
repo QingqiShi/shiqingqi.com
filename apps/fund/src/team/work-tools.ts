@@ -7,7 +7,8 @@ import {
 import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import type { SourceProvider } from "#src/research/types.ts";
-import { answer } from "./answer.ts";
+import { answer, LONG_ANSWER_META, MAX_RECORDS_BYTES } from "./answer.ts";
+import { callerOf } from "./caller-of.ts";
 import { GET_DATA_DESCRIPTION, GET_DATA_INPUT, getData } from "./get-data.ts";
 import type { LogsFolder } from "./logs-folder.ts";
 import {
@@ -151,7 +152,7 @@ function getDataTool(
     "get_data",
     GET_DATA_DESCRIPTION,
     GET_DATA_INPUT.shape,
-    async (input) => {
+    async (input, extra) => {
       try {
         return answer(
           await getData(input, {
@@ -160,6 +161,7 @@ function getDataTool(
             now: server.now(),
             server,
             agentId: agent.id,
+            opensFiles: callerOf(extra) === "agent",
           }),
         );
       } catch (error) {
@@ -242,32 +244,38 @@ function serverTool(
     name === "get_status"
       ? `${spec.description}${STATUS_NOTE}`
       : spec.description;
-  return tool(name, description, shapeOf(spec.input), async (input) => {
-    const result = await server.call(name, input, agent.id);
-    if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
-    const checked = forAgent(name, result);
-    if (!checked.ok) return answer(checked.body, true);
-    afterCall?.(name, input, checked.body);
-    const pages = shownOn(name, checked.body);
-    if (pages !== null) {
-      return {
-        content: [
-          ...answer(checked.body).content,
-          ...(await savedTextShown(pages, site)),
-        ],
-      };
-    }
-    return name === "get_screen"
-      ? answer(
-          (
-            await screenParagraphs(checked.body, {
-              dir: folders.research,
-              ranAt: server.now(),
-            })
-          ).join("\n\n"),
-        )
-      : answer(checked.body);
-  });
+  const given: AgentTool = tool(
+    name,
+    description,
+    shapeOf(spec.input),
+    async (input) => {
+      const result = await server.call(name, input, agent.id);
+      if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
+      const checked = forAgent(name, result);
+      if (!checked.ok) return answer(checked.body, true);
+      afterCall?.(name, input, checked.body);
+      const pages = shownOn(name, checked.body);
+      if (pages !== null) {
+        return {
+          content: [
+            ...answer(checked.body).content,
+            ...(await savedTextShown(pages, site)),
+          ],
+        };
+      }
+      return name === "get_screen"
+        ? answer(
+            (
+              await screenParagraphs(checked.body, {
+                dir: folders.research,
+                ranAt: server.now(),
+              })
+            ).join("\n\n"),
+          )
+        : answer(checked.body, false, MAX_RECORDS_BYTES);
+    },
+  );
+  return { ...given, _meta: { ...given._meta, ...LONG_ANSWER_META } };
 }
 
 /**
