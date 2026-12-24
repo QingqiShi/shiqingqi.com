@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   PART_LENGTH,
+  hasEnglishSentence,
   needsNoTranslation,
   splitForTranslation,
 } from "./split-for-translation.ts";
@@ -51,6 +52,24 @@ describe("needsNoTranslation", () => {
     expect(needsNoTranslation("Done.")).toBe(false);
     expect(
       needsNoTranslation("**下单理由**\n\nMargins recover next year."),
+    ).toBe(false);
+  });
+});
+
+describe("hasEnglishSentence", () => {
+  it("finds an English text that was repeated beside its translation", () => {
+    expect(
+      hasEnglishSentence(
+        "以下是译文：\n\nNo widgets were sold today because the shop was closed for repairs.",
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves names, terms and code in a Chinese text alone", () => {
+    expect(
+      hasEnglishSentence(
+        "Widget Holdings Group 的 free cash flow yield 是 4%，见 `the note about how we count the widgets sold`。",
+      ),
     ).toBe(false);
   });
 });
