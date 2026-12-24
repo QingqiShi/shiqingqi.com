@@ -50,12 +50,16 @@ export async function getDividends(
     lt(dividends.exDate, before),
   ];
   if (from !== undefined) conditions.push(gte(dividends.exDate, from));
-  const rows = withUnstored(
-    await db
-      .select()
-      .from(dividends)
-      .where(and(...conditions))
-      .orderBy(asc(dividends.exDate), asc(dividends.symbol)),
+  const stored = await db
+    .select()
+    .from(dividends)
+    .where(and(...conditions))
+    .orderBy(asc(dividends.exDate), asc(dividends.symbol));
+  const rows = withUnstored<MarketDividend>(
+    stored.map(({ payDate, ...row }) => ({
+      ...row,
+      ...(payDate !== null && { payDate }),
+    })),
     unstoredRows(unstored, symbols, (fetched) => fetched.dividends).filter(
       (row) =>
         row.exDate < before && (from === undefined || row.exDate >= from),
@@ -64,14 +68,11 @@ export async function getDividends(
   );
   const rawSplits = await getRawSplits(db, symbols, {}, unstored);
   const result: MarketDividend[] = rows.map((row) => ({
-    symbol: row.symbol,
-    exDate: row.exDate,
+    ...row,
     amount: dividendAsTraded(
       row,
       rawSplits.filter((split) => split.symbol === row.symbol),
     ),
-    source: row.source,
-    fetchedAt: row.fetchedAt,
   }));
   return result.sort(
     (a, b) =>

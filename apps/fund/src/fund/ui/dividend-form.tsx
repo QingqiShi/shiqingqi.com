@@ -68,8 +68,8 @@ function DataNote({
             zh: "市场数据里没有 {symbol} 在这个除息日的股息。",
           }).replace("{symbol}", symbol)
         : t({
-            en: "The market data shows no dividend of {symbol} with this ex-date. It shows one with the ex-date {dates}, waiting to be recorded in the to-do.",
-            zh: "市场数据里没有 {symbol} 在这个除息日的股息。它显示的是除息日为 {dates} 的股息，在待办里等待录入。",
+            en: "The market data shows no dividend of {symbol} with this ex-date. It shows one with the ex-date {dates}, not recorded yet.",
+            zh: "市场数据里没有 {symbol} 在这个除息日的股息。它显示的是除息日为 {dates} 的股息，还没有录入。",
           })
             .replace("{symbol}", symbol)
             .replace("{dates}", others);
@@ -381,10 +381,18 @@ export function WaitingDividend({
             .replace("{perShare}", formatPrice(dividend.perShare))}
         </Text>
         <Text as="p" look="bodySmall" tone="muted" measure="none">
-          {t({
-            en: "Record it when your broker shows the payment, usually some weeks after the ex-date. It enters the book only then.",
-            zh: "券商显示到账后再录入，通常在除息日之后几周；录入后才记入账本。",
-          })}
+          {dividend.payDate === undefined
+            ? t({
+                en: "Record it when your broker shows the payment, usually some weeks after the ex-date. It enters the book only then.",
+                zh: "券商显示到账后再录入，通常在除息日之后几周；录入后才记入账本。",
+              })
+            : t({
+                en: "The company pays it on {date}. Record it when your broker shows the payment. It enters the book only then.",
+                zh: "公司在{date}支付。券商显示到账后再录入，录入后才记入账本。",
+              }).replace(
+                "{date}",
+                displayDate(dividend.payDate, locale, "weekday"),
+              )}
         </Text>
       </div>
       <DividendForm dividend={dividend} today={today} onClose={onClose} />

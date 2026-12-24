@@ -1,0 +1,1 @@
+ALTER TABLE "dividends" ADD COLUMN "pay_date" date;

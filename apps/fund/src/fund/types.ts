@@ -56,6 +56,8 @@ export interface Dividend {
   symbol: string;
   exDate: string;
   amount: number;
+  /** The day the company pays it. Absent while the source has not given it. */
+  payDate?: string;
 }
 
 /** Shares that the fund still owns, from one buy fill or from a spin-off on such shares. */

@@ -1,7 +1,9 @@
 import YahooFinance from "yahoo-finance2";
 import { z } from "zod";
+import { exchangeDate } from "./exchange-date.ts";
 import { gicsSector } from "./gics-sector.ts";
 import type {
+  DividendDates,
   InstrumentProfile,
   LiveQuote,
   MarketProvider,
@@ -81,6 +83,28 @@ function quotePrice(
     : { price: value, time: time.toISOString() };
 }
 
+const dividendDatesSchema = z.object({
+  exDividendDate: z.date().nullish(),
+  dividendDate: z.date().nullish(),
+});
+
+/**
+ * The dates in Yahoo's `calendarEvents`, which gives each day as midnight
+ * UTC. Yahoo can name the next ex-date while it still has the pay date of the
+ * dividend before, so a pay date before the ex-date counts as not given.
+ */
+export function dividendDatesOf(calendarEvents: unknown): DividendDates | null {
+  const { exDividendDate, dividendDate } =
+    dividendDatesSchema.parse(calendarEvents);
+  if (!exDividendDate || !dividendDate || dividendDate < exDividendDate) {
+    return null;
+  }
+  return {
+    exDate: exchangeDate(exDividendDate, "UTC"),
+    payDate: exchangeDate(dividendDate, "UTC"),
+  };
+}
+
 /** A `MarketProvider` over Yahoo Finance. */
 export function yahooMarketProvider(
   yf = new YahooFinance({ suppressNotices: ["yahooSurvey"] }),
@@ -147,6 +171,15 @@ export function yahooMarketProvider(
         sector: sector === undefined ? null : gicsSector(sector),
         industry: assetProfile?.industry ?? null,
       };
+    },
+
+    async latestDividendDates(symbol) {
+      const { calendarEvents } = await withRetries(() =>
+        yf.quoteSummary(symbol, { modules: ["calendarEvents"] }),
+      );
+      return calendarEvents === undefined
+        ? null
+        : dividendDatesOf(calendarEvents);
     },
 
     async quotes(symbols): Promise<LiveQuote[]> {

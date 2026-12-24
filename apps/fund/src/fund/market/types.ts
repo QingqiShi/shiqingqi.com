@@ -14,10 +14,17 @@ export interface MarketProvider {
   ) => Promise<PriceHistory>;
   /** The provider's name, sector and industry for `symbol`; null when it knows no such symbol. */
   profile: (symbol: string) => Promise<InstrumentProfile | null>;
+  /** The dates of the latest dividend that `symbol` has declared; null when the provider does not give both. */
+  latestDividendDates: (symbol: string) => Promise<DividendDates | null>;
   /** The latest prices of each of `symbols` that the provider knows. */
   quotes: (symbols: readonly string[]) => Promise<LiveQuote[]>;
   /** The stocks listed on the NYSE or Nasdaq that pass `criteria.conditions` now, the largest first, and those that moved by `criteria.moverMovePct` or more in the latest trading session. */
   screen: (criteria: ScreenCriteria) => Promise<MarketScreen>;
+}
+
+export interface DividendDates {
+  exDate: string;
+  payDate: string;
 }
 
 /** What a stock must show on one measure: above `above`, below `below`, or between the two. At least one is set. */

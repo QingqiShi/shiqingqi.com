@@ -180,11 +180,20 @@ function DividendRow({
     <ListRow
       ref={ref}
       wrap
-      detail={t({
-        en: "{name} · ex-date {date}",
-        zh: "{name} · 除息日 {date}",
-      })
-        .replace("{date}", displayDate(dividend.exDate, locale, "weekday"))
+      detail={(dividend.payDate === undefined
+        ? t({
+            en: "{name} · ex-date {date}",
+            zh: "{name} · 除息日 {date}",
+          })
+        : t({
+            en: "{name} · pay date {date}",
+            zh: "{name} · 支付日 {date}",
+          })
+      )
+        .replace(
+          "{date}",
+          displayDate(dividend.payDate ?? dividend.exDate, locale, "weekday"),
+        )
         .replace("{name}", () => dividend.name)}
       extra={
         <Text as="span" look="caption" tone="muted">

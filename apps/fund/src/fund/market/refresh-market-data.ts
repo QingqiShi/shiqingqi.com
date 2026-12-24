@@ -3,6 +3,7 @@ import { storedPriceStarts } from "./book-symbols.ts";
 import type { DataFailure } from "./data-failure.ts";
 import { ensurePrices } from "./ensure-prices.ts";
 import type { ReplacesToday } from "./fetch-prices.ts";
+import { storePayDates } from "./store-pay-dates.ts";
 import type { MarketProvider } from "./types.ts";
 import { upsertInstruments } from "./upsert-instruments.ts";
 
@@ -19,7 +20,9 @@ export interface RefreshSummary {
  * for those of `symbols` that the book reads. Each close it stores is final
  * and replaces a provisional one (`storePrices`). Nothing is stored for
  * other symbols, so there is nothing to refresh: a read fetches them from
- * the source each time. When one symbol fails, the others still run.
+ * the source each time. It then fetches the pay dates of the dividends that
+ * the fund waits for (`storePayDates`). When one symbol fails, the others
+ * still run.
  */
 export async function refreshMarketData(
   db: FundDb,
@@ -45,10 +48,11 @@ export async function refreshMarketData(
       .filter(([symbol]) => symbols === undefined || symbols.includes(symbol))
       .map(([symbol, from]) => ({ symbol, from })),
   });
+  const payDateFailures = await storePayDates(db, { now, provider, symbols });
   return {
     barsAdded: added.bars,
     dividendsAdded: added.dividends,
     splitsAdded: added.splits,
-    failures,
+    failures: [...failures, ...payDateFailures],
   };
 }

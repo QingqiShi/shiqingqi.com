@@ -17,6 +17,8 @@ export type NewCashEntry = Pick<
 export interface WaitingDividend {
   symbol: string;
   exDate: string;
+  /** The day the company pays it. Absent while the market data does not say. */
+  payDate?: string;
   /** Shares held at the open of the ex-date. */
   shares: number;
   perShare: number;
@@ -129,6 +131,7 @@ export function waitingDividends({
     waiting.push({
       symbol: dividend.symbol,
       exDate: dividend.exDate,
+      ...(dividend.payDate !== undefined && { payDate: dividend.payDate }),
       shares,
       perShare: dividend.amount,
       gross,

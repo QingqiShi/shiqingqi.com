@@ -17,7 +17,10 @@ export interface FakeMarket {
   closes?: Record<string, readonly (readonly [string, number])[]>;
   splits?: Record<string, readonly Omit<Split, "symbol">[]>;
   /** Cash per share as paid on the ex-date. */
-  dividends?: Record<string, readonly { exDate: string; amount: number }[]>;
+  dividends?: Record<
+    string,
+    readonly { exDate: string; amount: number; payDate?: string }[]
+  >;
   /** Symbols for which every call fails, as when the source does not answer. */
   failing?: readonly string[];
   /** Symbols that the source lists but has no prices for, such as a company that now trades under a new symbol. */
@@ -133,6 +136,15 @@ export function fakeMarketProvider(
           ? null
           : { name: `${symbol} Inc.`, sector: null, industry: null },
       ),
+    latestDividendDates: (symbol) => {
+      fail(symbol);
+      const latest = market.dividends?.[symbol]?.at(-1);
+      return Promise.resolve(
+        latest?.payDate === undefined
+          ? null
+          : { exDate: latest.exDate, payDate: latest.payDate },
+      );
+    },
     quotes: (symbols) => {
       for (const symbol of symbols) fail(symbol);
       return Promise.resolve(
