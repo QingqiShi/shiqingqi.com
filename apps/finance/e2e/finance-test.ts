@@ -177,6 +177,20 @@ export function uniqueEmail(name: string): string {
   return `${name}-${randomUUID()}@example.com`;
 }
 
+/** Saves a passkey on the sign-up page, and waits until the page has left it. */
+async function savePasskey(page: Page) {
+  const isSignUp = (url: URL) => url.pathname.includes("/sign-up/");
+  await page.waitForURL(isSignUp);
+  await expect(async () => {
+    if (isSignUp(new URL(page.url()))) {
+      await page
+        .getByRole("button", { name: "Save a passkey" })
+        .click({ timeout: 2000 });
+    }
+    await page.waitForURL((url) => !isSignUp(url), { timeout: 5000 });
+  }).toPass({ timeout: SYNC_TIMEOUT });
+}
+
 /** On the sign-in page: asks for a sign-up code for `email`, types it, and saves a passkey. */
 async function signUpOnSignInPage(page: Page, email: string) {
   await page.getByRole("textbox", { name: /^Email/ }).fill(email);
@@ -192,7 +206,7 @@ async function signUpOnSignInPage(page: Page, email: string) {
   await expect(
     page.getByRole("heading", { name: "Sign up", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save a passkey" }).click();
+  await savePasskey(page);
 }
 
 export async function signUpWithEmail(
