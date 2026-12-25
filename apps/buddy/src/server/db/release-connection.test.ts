@@ -1,34 +1,28 @@
-import { PGlite } from "@electric-sql/pglite";
 import { poolOn, watchPool } from "@tuja/server-db/testing/watch-pool";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { drizzle as drizzleOnPglite } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { resolveSession } from "../auth/resolve-session.ts";
 import { asArchive } from "./as-archive.ts";
 import { asViewer } from "./as-viewer.ts";
-import { BUDDY_MIGRATIONS_FOLDER } from "./buddy-migrations-folder.ts";
 import { accounts } from "./schema.ts";
+import { testDatabases } from "./testing/create-test-db.ts";
 import type { BuddyDb } from "./types.ts";
 
-let pglite: PGlite;
+let database: Awaited<ReturnType<typeof testDatabases.open>>;
 let served: Awaited<ReturnType<typeof poolOn>>;
 let watched: ReturnType<typeof watchPool>;
 let db: BuddyDb;
 
 beforeAll(async () => {
-  pglite = await PGlite.create();
-  await migrate(drizzleOnPglite({ client: pglite }), {
-    migrationsFolder: BUDDY_MIGRATIONS_FOLDER,
-  });
-  served = await poolOn(pglite);
+  database = await testDatabases.open();
+  served = await poolOn(database.client);
   watched = watchPool(served.pool);
   db = drizzle({ client: served.pool });
 });
 
 afterAll(async () => {
   await served.close();
-  await pglite.close();
+  await database.close();
 });
 
 // A regression test: drizzle's transaction kept the connection when BEGIN

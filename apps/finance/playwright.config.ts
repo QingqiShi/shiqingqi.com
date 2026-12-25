@@ -77,7 +77,13 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      use: { ...devices["Desktop Safari"] },
+      use: {
+        ...devices["Desktop Safari"],
+        // CI runs WebKit in a container, and the tests connect to it.
+        connectOptions: process.env.WEBKIT_WS_ENDPOINT
+          ? { wsEndpoint: process.env.WEBKIT_WS_ENDPOINT }
+          : undefined,
+      },
       testMatch: webkitSpecs,
     },
     /* Test against mobile viewports. */
@@ -102,9 +108,8 @@ export default defineConfig({
   ],
 
   webServer: {
-    // On CI the app is built once in a dedicated job and its output is
-    // downloaded into each shard, so the script only starts it. Locally it
-    // builds when the build is stale. It also serves the in-memory e2e
+    // On CI a step before this one builds the app, so the script only starts
+    // it. Locally it builds when the build is stale. It also serves the in-memory e2e
     // database, which starts empty, and each spec seeds the household it
     // uses. A reused server must have the e2e Finance settings, so
     // `pnpm test:e2e:serve` works and `pnpm dev` does not.

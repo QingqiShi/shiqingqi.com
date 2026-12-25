@@ -69,6 +69,11 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
+          // A new worker for each file spends more time on loading the
+          // packages than on the tests. Vitest still loads our own modules
+          // again for each file, and the setup file gives back the globals.
+          isolate: false,
+          setupFiles: [require.resolve("@tuja/test-support/shared-worker")],
           include: ["src/**/*.test.ts"],
           exclude: domTests,
         },

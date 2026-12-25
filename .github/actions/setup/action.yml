@@ -1,0 +1,23 @@
+name: Set up the workspace
+description: Installs pnpm, Node.js and the dependencies. Check out the repository first.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6.1.1
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "24"
+        cache: "pnpm"
+    # pnpm checks each package of the lockfile against the supply-chain
+    # policies, which takes about 7 seconds, and records here the lockfiles
+    # that passed. The key makes a changed lockfile or policy pass again.
+    - id: pnpm-cache
+      shell: bash
+      run: echo "folder=${XDG_CACHE_HOME:-$HOME/.cache}/pnpm" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ${{ steps.pnpm-cache.outputs.folder }}/lockfile-verified.jsonl
+        key: pnpm-lockfile-verified-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

@@ -10,14 +10,14 @@ const env = {
   // without sending anything: the host never resolves, so nothing leaves
   // the machine, but a crash in init still fails the suite. NEXT_PUBLIC_*
   // is inlined at build time, so these only take effect via the local
-  // build below — on CI the prebuilt artifact already carries the same
+  // build below — on CI the build already carries the same
   // placeholders from playwright.yml's build step.
   NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_e2e_placeholder",
   NEXT_PUBLIC_POSTHOG_HOST: "https://posthog.invalid",
   // Turns on the development checks of `@tuja/ui` in this production build,
   // so that a check that warns fails the test.
   NEXT_PUBLIC_UI_DEV_CHECKS: "1",
-  // Read at runtime, so the prebuilt CI artifact picks them up too.
+  // Read at runtime, so the build of CI picks them up too.
   ...financeE2eEnv,
 };
 

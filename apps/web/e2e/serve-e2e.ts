@@ -7,7 +7,7 @@ const env = {
   // without sending anything: the host never resolves, so nothing leaves
   // the machine, but a crash in init still fails the suite. NEXT_PUBLIC_*
   // is inlined at build time, so these only take effect via the local
-  // build below — on CI the prebuilt artifact already carries the same
+  // build below — on CI the build already carries the same
   // placeholders from playwright.yml's build step.
   NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_e2e_placeholder",
   NEXT_PUBLIC_POSTHOG_HOST: "https://posthog.invalid",

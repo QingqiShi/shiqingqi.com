@@ -9,78 +9,49 @@ concurrency:
   group: playwright-${{ github.ref }}
   cancel-in-progress: true
 
+# Branch protection requires each test job by its name, so change it there too
+# when you change a number of shards. One job that sums them up would add about
+# 10 seconds. A change that does not reach an app still gives its checks: the
+# job starts, finds that out, and skips its steps.
 jobs:
-  changes:
+  # Each job builds the app that it tests. A build job that shares its output
+  # is slower: the test jobs then wait for the build, its upload and its
+  # download, and it takes one more of the jobs that can run at the same time.
+  test:
     permissions:
       contents: read
+    timeout-minutes: 30
     runs-on: ubuntu-latest
-    outputs:
-      web: ${{ steps.affected.outputs.web }}
-      finance: ${{ steps.affected.outputs.finance }}
-      trip-planner: ${{ steps.affected.outputs.trip-planner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shardIndex: [1, 2]
+        shardTotal: [2]
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-      - name: Find affected apps
+      - uses: ./.github/actions/affected
         id: affected
-        # On a pull request, HEAD is the merge commit, so HEAD^1 is the base
-        # branch. turbo marks an app as affected when the app or a package it
-        # uses changes. turbo does not mark the apps for most files outside
-        # apps and packages, such as this workflow or the scripts that the
-        # Playwright configs use. Thus a change to such a file tests all apps.
-        # pnpm-lock.yaml is an exception: turbo compares the lockfile for each
-        # package, and marks only the packages whose dependencies changed. A
-        # change to the dependencies of the root package marks all packages.
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" != pull_request ]; then
-            echo "web=true" >> "$GITHUB_OUTPUT"
-            echo "finance=true" >> "$GITHUB_OUTPUT"
-            echo "trip-planner=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          turbo=$(node -p 'require("./package.json").devDependencies.turbo')
-          affected=$(TURBO_SCM_BASE=HEAD^1 TURBO_SCM_HEAD=HEAD pnpm dlx "turbo@$turbo" ls --affected --output=json \
-            | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(d.packages.items.map((p)=>p.name).join(" "))')
-          echo "turbo affected: $affected"
-          outside=$(git diff --name-only HEAD^1 HEAD -- . ':!apps' ':!packages' ':!pnpm-lock.yaml')
-          echo "Changed outside apps, packages and the lockfile: ${outside:-none}"
-          for app in web finance trip-planner; do
-            if [ -n "$outside" ] || [[ " $affected " == *" $app "* ]]; then
-              echo "$app=true" | tee -a "$GITHUB_OUTPUT"
-            else
-              echo "$app=false" | tee -a "$GITHUB_OUTPUT"
-            fi
-          done
-
-  # Build the web app once and share the output with every test shard, instead
-  # of rebuilding it inside each shard's Playwright webServer.
-  build:
-    needs: [changes]
-    if: ${{ needs.changes.outputs.web != 'false' }}
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
         with:
-          node-version: "24"
-          cache: "pnpm"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build web app
+          app: web
+      - uses: ./.github/actions/setup
+        if: steps.affected.outputs.affected == 'true'
+      # Not `--with-deps`: its apt step can hang for hours on the runner's dpkg
+      # lock, a known problem of GitHub's runner images. This image has the
+      # system libraries of Chromium.
+      - name: Build web app and install Chromium
+        if: steps.affected.outputs.affected == 'true'
         working-directory: apps/web
-        run: pnpm build
+        run: |
+          pnpm exec playwright install --only-shell chromium &
+          pnpm build
+          wait $!
         env:
           TMDB_API_TOKEN: ${{ secrets.TMDB_API_TOKEN }}
+          # `pnpm build` uses 2 for the 8 GB of a Vercel build machine. This
+          # runner has 16 GB.
+          TURBO_TASKS_AVAILABLE_PARALLELISM: "4"
           # NEXT_PUBLIC_* values are inlined into the client bundle at build
           # time, so playwright.config.ts's webServer env alone can't exercise
           # posthog.init() on CI — the build step needs the same placeholders.
@@ -88,237 +59,79 @@ jobs:
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_e2e_placeholder"
           NEXT_PUBLIC_POSTHOG_HOST: "https://posthog.invalid"
           NEXT_PUBLIC_UI_DEV_CHECKS: "1"
-      # `.next/node_modules` holds relative symlinks to externalised packages
-      # such as sharp. upload-artifact copies a symlink as a bare directory, so
-      # sharp would lose its own dependencies; a tar file keeps the links.
-      - name: Pack build output
-        # `next start` serves from `.next`; `public` carries the generated
-        # service worker and hashed PWA icons. `.next/cache` is build-only, so
-        # excluding it keeps the artifact small and the shard download fast.
-        run: tar --exclude=apps/web/.next/cache -cf web-build.tar apps/web/.next apps/web/public
-      - name: Upload build output
-        uses: actions/upload-artifact@v7
-        with:
-          name: web-build
-          path: web-build.tar
-          include-hidden-files: true
-          retention-days: 1
-
-  test:
-    # Deliberately NO `needs: [build]`. Shards start at the same time as the
-    # build job and run their own setup (container pull, checkout, install)
-    # *while* the app builds, then wait for the build artifact below. Overlapping
-    # shard setup with the build removes the serial "build gate" without going
-    # back to rebuilding the app inside every shard.
-    needs: [changes]
-    if: ${{ needs.changes.outputs.web != 'false' }}
-    permissions:
-      contents: read
-      # Needed to poll the run's artifacts/jobs API while waiting for the build.
-      actions: read
-    timeout-minutes: 60
-    runs-on: ubuntu-latest
-    # Keep the Playwright container: its browser and system libraries are
-    # pre-baked, so shards never run `playwright install --with-deps` — whose
-    # apt step intermittently hangs for hours on the runner's dpkg lock
-    # (actions/runner-images#11347). The image pull overlaps with the build job
-    # (see above), so it stays off the critical path.
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.1-noble
-    strategy:
-      fail-fast: false
-      matrix:
-        shardIndex: [1, 2, 3, 4, 5, 6, 7]
-        shardTotal: [7]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: "pnpm"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      # Poll for the web-build artifact here rather than gating the whole job on
-      # `needs: [build]`. A broken build fails the shard fast.
-      - name: Wait for prebuilt web app
-        uses: ./.github/actions/wait-for-build
-        with:
-          artifact: web-build
-          job: build
-      - name: Download prebuilt web app
-        uses: actions/download-artifact@v8
-        with:
-          name: web-build
-          github-token: ${{ github.token }}
-      - name: Unpack prebuilt web app
-        run: tar -xf web-build.tar
       - name: Run Playwright tests
+        if: steps.affected.outputs.affected == 'true'
         working-directory: apps/web
-        # webServer runs `pnpm start` on CI (see playwright.config.ts); the app is
-        # already built by the `build` job above.
         run: pnpm exec playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
         env:
           TMDB_API_TOKEN: ${{ secrets.TMDB_API_TOKEN }}
-      - name: Upload blob report to GitHub Actions Artifacts
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: blob-report-${{ matrix.shardIndex }}
-          path: apps/web/blob-report
-          retention-days: 1
-
-  # Branch protection requires each shard check by its name. A matrix job that
-  # its `if` skips gives one check without the matrix values, so this job gives
-  # the shard checks when the change does not reach the app. Keep its matrix
-  # the same as the matrix of `test`.
-  test-skipped:
-    name: test
-    needs: [changes]
-    if: ${{ needs.changes.outputs.web == 'false' }}
-    permissions: {}
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        shardIndex: [1, 2, 3, 4, 5, 6, 7]
-        shardTotal: [7]
-    steps:
-      - run: echo "This change does not reach the web app."
-
-  merge-reports:
-    permissions:
-      contents: read
-    # Only build the HTML report when a shard actually failed. With
-    # `trace: on-first-retry`, a fully green run's report carries no
-    # traces/screenshots/video — just a list of passing test names — so generating
-    # it spends ~30s of pnpm/node/install bootstrap on the critical path to produce
-    # an artifact nobody opens. On failure the report is built as before (that's
-    # when traces exist). Per-shard blob reports are still uploaded with 1-day
-    # retention, so a report can be reconstructed by re-running this job if needed.
-    # This job is not a required status check, so skipping it on green blocks
-    # nothing.
-    if: ${{ !cancelled() && needs.test.result == 'failure' }}
-    needs: [test]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: "pnpm"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Download blob reports from GitHub Actions Artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: all-blob-reports
-          pattern: blob-report-*
-          merge-multiple: true
-      - name: Merge into HTML Report
-        working-directory: apps/web
-        run: pnpm exec playwright merge-reports --reporter html ../../all-blob-reports
       - name: Upload HTML report
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shardIndex }}
           path: apps/web/playwright-report
           retention-days: 30
 
-  finance-build:
-    needs: [changes]
-    if: ${{ needs.changes.outputs.finance != 'false' }}
+  finance-test:
     permissions:
       contents: read
-    runs-on: ubuntu-latest
     timeout-minutes: 30
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shardIndex: [1, 2, 3, 4]
+        shardTotal: [4]
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
         with:
-          node-version: "24"
-          cache: "pnpm"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build finance app
+          fetch-depth: 2
+      - uses: ./.github/actions/affected
+        id: affected
+        with:
+          app: finance
+      - uses: ./.github/actions/setup
+        if: steps.affected.outputs.affected == 'true'
+      # The runner image does not have the system libraries of WebKit, so WebKit
+      # runs in the Playwright container. The image downloads during the build.
+      # The WebKit project comes last in the Playwright config, so its test is
+      # in the last shard.
+      - name: Start WebKit in the background
+        if: ${{ matrix.shardIndex == matrix.shardTotal && steps.affected.outputs.affected == 'true' }}
+        run: |
+          nohup docker run --network host --ipc host --volume "$PWD:$PWD:ro" --workdir "$PWD/apps/finance" \
+            mcr.microsoft.com/playwright:v1.66.1-noble node_modules/.bin/playwright run-server --host 127.0.0.1 --port 3333 \
+            > "$RUNNER_TEMP/webkit.log" 2>&1 &
+      - name: Build finance app and install Chromium
+        if: steps.affected.outputs.affected == 'true'
         working-directory: apps/finance
-        run: pnpm build
+        run: |
+          pnpm exec playwright install --only-shell chromium &
+          pnpm build
+          wait $!
         env:
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: "phc_e2e_placeholder"
           NEXT_PUBLIC_POSTHOG_HOST: "https://posthog.invalid"
           NEXT_PUBLIC_UI_DEV_CHECKS: "1"
-      - name: Pack build output
-        run: tar --exclude=apps/finance/.next/cache -cf finance-build.tar apps/finance/.next apps/finance/public
-      - name: Upload build output
-        uses: actions/upload-artifact@v7
-        with:
-          name: finance-build
-          path: finance-build.tar
-          include-hidden-files: true
-          retention-days: 1
-
-  finance-test:
-    needs: [changes]
-    if: ${{ needs.changes.outputs.finance != 'false' }}
-    permissions:
-      contents: read
-      actions: read
-    timeout-minutes: 60
-    runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.1-noble
-    strategy:
-      fail-fast: false
-      matrix:
-        shardIndex: [1, 2, 3]
-        shardTotal: [3]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: "pnpm"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Wait for prebuilt finance app
-        uses: ./.github/actions/wait-for-build
-        with:
-          artifact: finance-build
-          job: finance-build
-      - name: Download prebuilt finance app
-        uses: actions/download-artifact@v8
-        with:
-          name: finance-build
-          github-token: ${{ github.token }}
-      - name: Unpack prebuilt finance app
-        run: tar -xf finance-build.tar
+      - name: Wait for WebKit
+        if: ${{ matrix.shardIndex == matrix.shardTotal && steps.affected.outputs.affected == 'true' }}
+        run: |
+          timeout 120 sh -c 'until curl --silent --output /dev/null http://127.0.0.1:3333; do sleep 1; done' ||
+            { cat "$RUNNER_TEMP/webkit.log"; exit 1; }
       - name: Run Playwright tests
+        if: steps.affected.outputs.affected == 'true'
         working-directory: apps/finance
         run: pnpm exec playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+        env:
+          WEBKIT_WS_ENDPOINT: ws://127.0.0.1:3333/
       - name: Upload blob report to GitHub Actions Artifacts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.affected.outputs.affected == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: finance-blob-report-${{ matrix.shardIndex }}
           path: apps/finance/blob-report
           retention-days: 1
-
-  # Gives the required shard checks when the change does not reach Finance. See
-  # `test-skipped`.
-  finance-test-skipped:
-    name: finance-test
-    needs: [changes]
-    if: ${{ needs.changes.outputs.finance == 'false' }}
-    permissions: {}
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        shardIndex: [1, 2, 3]
-        shardTotal: [3]
-    steps:
-      - run: echo "This change does not reach Finance."
 
   finance-merge-reports:
     permissions:
@@ -328,13 +141,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: "pnpm"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Download blob reports from GitHub Actions Artifacts
         uses: actions/download-artifact@v8
         with:
@@ -354,27 +161,29 @@ jobs:
   # Two specs on the made-up sample trip, so one job builds and tests. The
   # service worker exists only in a production build.
   trip-planner-test:
-    needs: [changes]
-    if: ${{ needs.changes.outputs.trip-planner != false }}
     permissions:
       contents: read
     timeout-minutes: 30
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.66.1-noble
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
         with:
-          node-version: "24"
-          cache: "pnpm"
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build trip planner
+          fetch-depth: 2
+      - uses: ./.github/actions/affected
+        id: affected
+        with:
+          app: trip-planner
+      - uses: ./.github/actions/setup
+        if: steps.affected.outputs.affected == 'true'
+      - name: Build trip planner and install Chromium
+        if: steps.affected.outputs.affected == 'true'
         working-directory: apps/trip-planner
-        run: pnpm build
+        run: |
+          pnpm exec playwright install --only-shell chromium &
+          pnpm build
+          wait $!
       - name: Run Playwright tests
+        if: steps.affected.outputs.affected == 'true'
         working-directory: apps/trip-planner
         run: pnpm exec playwright test
       - name: Upload traces

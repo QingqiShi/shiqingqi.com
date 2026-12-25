@@ -1,12 +1,9 @@
-import { PGlite } from "@electric-sql/pglite";
-import { servePglite } from "@tuja/dev-tools/serve-pglite";
+import { makeTestDatabases } from "@tuja/server-db/testing/make-test-databases";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll } from "vitest";
-import { z } from "zod";
+import type { Pool } from "pg";
+import { ASSISTANT_MIGRATIONS_FOLDER } from "../assistant-migrations-folder.ts";
 import { schema } from "../schema.ts";
 import type { AssistantDb } from "../types.ts";
-import { loadMigratedDataDir } from "./load-migrated-data-dir.ts";
 
 export type TestDb = AssistantDb & {
   /** The connection pool, for a test that counts connections. */
@@ -14,162 +11,17 @@ export type TestDb = AssistantDb & {
   close: () => Promise<void>;
 };
 
-/** How to restore a database that a test changed to the migrated state. */
-interface ResetPlan {
-  /** Counts the rows of each system catalog and finds the newest row of each. */
-  catalogStateSql: string;
-  clearSql: string;
-  /** The tables that the migrations fill, with their rows in COPY format. */
-  seededTables: { name: string; rows: Blob }[];
-  restoreSequencesSql: string;
-}
-
-interface PooledClient {
-  client: PGlite;
-  catalogState: string;
-}
-
-const nameRowsSchema = z.object({
-  rows: z.array(z.object({ name: z.string() })),
+export const testDatabases = makeTestDatabases({
+  migrationsFolder: ASSISTANT_MIGRATIONS_FOLDER,
 });
-const sqlRowsSchema = z.object({
-  rows: z.array(z.object({ sql: z.string().nullable() })),
-});
-
-let migratedDataDir: Promise<Blob> | null = null;
-let resetPlan: Promise<ResetPlan> | null = null;
-const closedClients: PooledClient[] = [];
-
-// Importing this module adds this hook to the test file. Without it, the
-// databases that tests closed stay open after the last test.
-afterAll(async () => {
-  await Promise.all(
-    closedClients.splice(0).map(({ client }) => client.close()),
-  );
-});
-
-async function generatedSql(client: PGlite, query: string) {
-  const [row] = sqlRowsSchema.parse(await client.query(query)).rows;
-  return row.sql ?? "";
-}
-
-async function makeResetPlan(client: PGlite): Promise<ResetPlan> {
-  const catalogStateSql = await generatedSql(
-    client,
-    `select string_agg(format('select %L as catalog, count(*)::text as count, max(xmin::text::bigint)::text as newest from pg_catalog.%I', relname, relname), ' union all ' order by relname) as sql
-     from pg_class where relnamespace = 'pg_catalog'::regnamespace and relkind = 'r'`,
-  );
-  const tables = nameRowsSchema
-    .parse(
-      await client.query(
-        `select format('%I.%I', n.nspname, c.relname) as name
-         from pg_class c join pg_namespace n on n.oid = c.relnamespace
-         where c.relkind = 'r'
-           and n.nspname not in ('pg_catalog', 'information_schema')
-           and n.nspname not like 'pg\\_toast%'
-           and n.nspname not like 'pg\\_temp%'
-         order by 1`,
-      ),
-    )
-    .rows.map(({ name }) => name);
-  const seededTables: ResetPlan["seededTables"] = [];
-  for (const name of tables) {
-    const { blob } = await client.query(`copy ${name} to '/dev/blob'`);
-    if (blob && blob.size > 0) seededTables.push({ name, rows: blob });
-  }
-  const restoreSequencesSql = await generatedSql(
-    client,
-    `select string_agg(format('select setval(%L, %s, %L);', format('%I.%I', schemaname, sequencename), coalesce(last_value, start_value), last_value is not null), ' ') as sql
-     from pg_sequences`,
-  );
-  return {
-    catalogStateSql,
-    // A `delete` leaves the freed space for the next rows to fill. Then rows
-    // that an `order by` does not separate can come back in a different order
-    // than in a new database. `truncate` leaves the tables empty.
-    clearSql: `truncate ${tables.join(", ")};`,
-    seededTables,
-    restoreSequencesSql,
-  };
-}
-
-async function catalogState(client: PGlite, plan: ResetPlan) {
-  return JSON.stringify((await client.query(plan.catalogStateSql)).rows);
-}
-
-/**
- * Restores the data, sequences and session of the database to the migrated
- * state. Returns false when the test changed the schema, roles or another
- * catalog, which a reset does not undo.
- */
-async function reset(pooled: PooledClient, plan: ResetPlan) {
-  const { client } = pooled;
-  await client.exec("discard all");
-  if ((await catalogState(client, plan)) !== pooled.catalogState) return false;
-  // The replica role turns off triggers, which include the foreign keys, so
-  // the order of the copies does not matter.
-  await client.exec(
-    `begin; set local session_replication_role = replica; ${plan.clearSql}`,
-  );
-  for (const { name, rows } of plan.seededTables) {
-    await client.query(`copy ${name} from '/dev/blob'`, [], { blob: rows });
-  }
-  await client.exec(`${plan.restoreSequencesSql} commit;`);
-  // `truncate` changes the rows of `pg_class` that it empties.
-  pooled.catalogState = await catalogState(client, plan);
-  return true;
-}
-
-async function openClient(): Promise<PooledClient> {
-  migratedDataDir ??= loadMigratedDataDir();
-  // In PGlite 0.5.10, `close` waits for the running queries. A database that
-  // the caller never queries does not become ready, so `close` would wait
-  // forever. `create` waits until the database is ready.
-  const client = await PGlite.create({ loadDataDir: await migratedDataDir });
-  resetPlan ??= makeResetPlan(client);
-  return { client, catalogState: await catalogState(client, await resetPlan) };
-}
-
-async function takeClient(): Promise<PooledClient> {
-  const closed = closedClients.pop();
-  const plan = await resetPlan;
-  if (closed && plan) {
-    const isReset = await reset(closed, plan).catch(() => false);
-    if (isReset) return closed;
-    await closed.client.close();
-  }
-  return openClient();
-}
 
 /**
  * An empty, migrated, in-memory Postgres behind a `pg` Pool, the driver that
- * production uses. The first call in a test file opens the cached migrated
- * database. A later call resets a database that a test closed, which is much
- * faster than a new one. A query after `close` fails, because the pool has
- * ended.
+ * production uses.
  */
 export async function createTestDb({
   maxConnections = 5,
 }: { maxConnections?: number } = {}): Promise<TestDb> {
-  const pooled = await takeClient();
-  const server = await servePglite(pooled.client, {
-    host: "127.0.0.1",
-    port: 0,
-  });
-  const pool = new Pool({
-    connectionString: `postgres://postgres@127.0.0.1:${String(server.port)}/postgres`,
-    max: maxConnections,
-    connectionTimeoutMillis: 5000,
-  });
-  let isClosed = false;
-  return Object.assign(drizzle({ client: pool, schema }), {
-    pool,
-    close: async () => {
-      if (isClosed) return;
-      isClosed = true;
-      await pool.end();
-      await server.close();
-      closedClients.push(pooled);
-    },
-  });
+  const { pool, close } = await testDatabases.openPool({ maxConnections });
+  return Object.assign(drizzle({ client: pool, schema }), { pool, close });
 }

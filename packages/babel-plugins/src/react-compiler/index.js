@@ -51,7 +51,12 @@ function reactCompilerVitePlugins({ include, sourcePlugins = [], babel }) {
   if (!babel) return [compilerPass];
   /** @type {typeof import("@rolldown/plugin-babel")} */
   const rolldownBabel = require("@rolldown/plugin-babel");
-  return [compilerPass, rolldownBabel.default({ ...babel, include })];
+  return [
+    compilerPass,
+    // Vitest and Vite transform every file on one thread, and the test workers
+    // wait for it. So Babel runs on threads of its own.
+    rolldownBabel.default({ ...babel, include, parallel: true }),
+  ];
 }
 
 /**

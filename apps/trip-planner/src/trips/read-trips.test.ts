@@ -1,18 +1,13 @@
-import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { users } from "#src/db/auth-schema.ts";
-import { schema, tripMembers, tripRevisions, trips } from "#src/db/schema.ts";
-import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
-import type { TripsDb } from "#src/db/types.ts";
+import { tripMembers, tripRevisions, trips } from "#src/db/schema.ts";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { importTrip } from "./import-trip.ts";
 import { readTrips } from "./read-trips.ts";
 import sample from "./sample-trip.json";
 
-let client: PGlite;
-let db: TripsDb;
+let db: TestDb;
 let mara: string;
 let noor: string;
 const lisbon = crypto.randomUUID();
@@ -31,11 +26,7 @@ async function addMember(tripId: string, userId: string) {
 }
 
 beforeAll(async () => {
-  client = await PGlite.create();
-  db = drizzle({ client, schema });
-  await migrate(drizzle({ client }), {
-    migrationsFolder: TRIPS_MIGRATIONS_FOLDER,
-  });
+  db = await createTestDb();
   mara = await addUser("mara@example.com");
   noor = await addUser("noor@example.com");
   await importTrip(db, lisbon, sample);
@@ -44,7 +35,7 @@ beforeAll(async () => {
   await addMember(porto, noor);
 });
 
-afterAll(() => client.close());
+afterAll(() => db.close());
 
 function idsOf(userId: string | null) {
   return readTrips(db, userId).then((viewed) => viewed.map(({ id }) => id));

@@ -1,28 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { PGlite } from "@electric-sql/pglite";
 import { poolOn, watchPool } from "@tuja/server-db/testing/watch-pool";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { accounts, schema, users } from "./schema.ts";
-import { loadMigratedDataDir } from "./testing/load-migrated-data-dir.ts";
+import { testDatabases } from "./testing/create-test-db.ts";
 import type { FinanceDb } from "./types.ts";
 import { asFinanceApp, withHousehold } from "./with-household.ts";
 
-let pglite: PGlite;
+let database: Awaited<ReturnType<typeof testDatabases.open>>;
 let served: Awaited<ReturnType<typeof poolOn>>;
 let watched: ReturnType<typeof watchPool>;
 let db: FinanceDb;
 
 beforeAll(async () => {
-  pglite = await PGlite.create({ loadDataDir: await loadMigratedDataDir() });
-  served = await poolOn(pglite);
+  database = await testDatabases.open();
+  served = await poolOn(database.client);
   watched = watchPool(served.pool);
   db = drizzle({ client: served.pool, schema });
 });
 
 afterAll(async () => {
   await served.close();
-  await pglite.close();
+  await database.close();
 });
 
 // A regression test: drizzle's transaction kept the connection when BEGIN

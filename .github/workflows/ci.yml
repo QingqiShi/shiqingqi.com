@@ -14,37 +14,74 @@ concurrency:
   cancel-in-progress: true
 
 # Turborepo remote cache. Unchanged codegen/tsc/lint/test tasks become cache
-# hits shared across matrix jobs and across runs. Inert until the repo sets a
-# TURBO_TOKEN secret and TURBO_TEAM variable (see below), so it's safe to land.
+# hits shared across matrix jobs and across runs.
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 
+# The tests, types and lint run on several runners, so that a change to a
+# package that every app uses, which misses the whole cache, also ends in two
+# minutes. The last group of each takes every package that no other group names,
+# so a new package is never left out. The account runs 20 jobs at a time, and one
+# push starts 20 with those of `playwright.yml` and CodeQL. So with one more job
+# here, another job waits in the queue for about a minute.
 jobs:
-  ci:
+  test-group:
+    name: test ${{ matrix.group }}
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        task: [test, format, lint, tsc]
+        include:
+          - group: finance
+            filter: --filter=finance
+          - group: fund, trip-planner
+            filter: --filter=fund --filter=trip-planner
+          - group: assistant, buddy
+            filter: --filter=assistant --filter=buddy
+          - group: everything else
+            filter: --filter=!finance --filter=!fund --filter=!trip-planner --filter=!assistant --filter=!buddy
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test:ci
-        if: matrix.task == 'test'
+      - uses: ./.github/actions/setup
+      - run: pnpm test:ci ${{ matrix.filter }}
+
+  # Branch protection requires this check by its name.
+  test:
+    name: ci (test)
+    needs: [test-group]
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test-group.result }}" = success
+
+  types-and-lint:
+    name: types and lint ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: finance
+            filter: --filter=finance
+          - group: web
+            filter: --filter=web
+          - group: fund, ui
+            filter: --filter=fund --filter=@tuja/ui
+          - group: trip-planner, buddy
+            filter: --filter=trip-planner --filter=buddy
+          - group: everything else
+            filter: --filter=!finance --filter=!web --filter=!fund --filter=!@tuja/ui --filter=!trip-planner --filter=!buddy
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec turbo run build:tsc lint --continue ${{ matrix.filter }}
+
+  format:
+    name: ci (format)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - run: pnpm format:check
-        if: matrix.task == 'format'
-      - run: pnpm codegen
-        if: matrix.task == 'lint'
-      - run: pnpm --filter web --filter finance --filter assistant --filter buddy --filter trip-planner --filter fund exec next typegen
-        if: matrix.task == 'lint'
-      - run: pnpm lint
-        if: matrix.task == 'lint'
-      - run: pnpm codegen
-        if: matrix.task == 'tsc'
-      - run: pnpm build:tsc
-        if: matrix.task == 'tsc'

@@ -75,7 +75,8 @@
     "FUND_BLOB_READ_WRITE_TOKEN",
     "NEXT_RUNTIME",
     "CRON_SECRET",
-    "LICENSED_FONTS_READ_WRITE_TOKEN"
+    "LICENSED_FONTS_READ_WRITE_TOKEN",
+    "WEBKIT_WS_ENDPOINT"
   ],
   "tasks": {
     "transit": {
@@ -102,13 +103,24 @@
         "public/fonts/haffer-*/**"
       ]
     },
+    "typegen": {
+      "dependsOn": ["codegen"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/types/**", "next-env.d.ts"]
+    },
     "build:tsc": {
-      "dependsOn": ["^build", "codegen"],
+      "dependsOn": ["^build", "typegen", "codegen", "^codegen"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": []
     },
     "lint": {
-      "dependsOn": ["transit", "@tuja/eslint-plugin#transit"],
+      "dependsOn": [
+        "transit",
+        "@tuja/eslint-plugin#transit",
+        "typegen",
+        "codegen",
+        "^codegen"
+      ],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/eslint.config.mjs"],
       "outputs": []
     },

@@ -1,9 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { PGlite } from "@electric-sql/pglite";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -24,9 +21,7 @@ import type { StreamLine } from "#src/assistant/types.ts";
 import { tripsAuthStore } from "#src/auth/trips-auth-store.ts";
 import { tripsSessionCookie } from "#src/auth/trips-session-cookie.ts";
 import { users } from "#src/db/auth-schema.ts";
-import { schema } from "#src/db/schema.ts";
-import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
-import type { TripsDb } from "#src/db/types.ts";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
 import { conversationSummary } from "./conversation-summary.ts";
@@ -47,8 +42,7 @@ const usage = {
   outputTokens: { total: 5, text: 5, reasoning: 0 },
 };
 
-let client: PGlite;
-let db: TripsDb;
+let db: TestDb;
 let userId: string;
 let token: string;
 let tripId: string;
@@ -230,14 +224,10 @@ async function storedRows() {
 beforeAll(async () => {
   // The memory tool is made from the provider, which asks for a key. The stub model calls no API.
   vi.stubEnv("ANTHROPIC_API_KEY", "test-key-never-sent");
-  client = await PGlite.create();
-  db = drizzle({ client, schema });
-  await migrate(drizzle({ client }), {
-    migrationsFolder: TRIPS_MIGRATIONS_FOLDER,
-  });
+  db = await createTestDb();
 });
 
-afterAll(() => client.close());
+afterAll(() => db.close());
 
 beforeEach(async () => {
   prompts.length = 0;
