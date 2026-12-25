@@ -4,14 +4,8 @@ import { teamSessions } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 
-/** What a writer stored: a new row, or new words in the row that it wrote before. */
-export interface Written<Row> {
-  row: Row;
-  reworded: boolean;
-}
-
 /**
- * Whether a call may put new words in `row` in place of writing a new one:
+ * Whether the words of `row` can still change:
  * the open team session wrote it, on the same New York day, and nothing has
  * judged it. Later than that, its words are what it is judged by. The day
  * counts because a team session can resume days after it began. The lock keeps

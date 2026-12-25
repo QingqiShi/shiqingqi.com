@@ -110,8 +110,7 @@ function outcomeCheck(
  * field of a case to own instead, and the checks accept a version in
  * either form and in no mix of the two. The newest version
  * of a symbol is its current case. The session that wrote a version can
- * still change its words (`canReword`), and nothing else in it. A current version written before cases
- * had a conclusion gets one later, once (`addConclusion`). The server stores the prices of every
+ * still change its words (`editText`), and nothing else in it. The server stores the prices of every
  * stock with a case from `priceDate` on (`bookSymbols`), so that a stock
  * is tracked after the fund passed on it. The outcome is set later, on a
  * version to own, once `proofBy` has come (`scoreCase`).
@@ -238,7 +237,7 @@ export const investmentCases = pgTable(
  * likely to be wrong, the earliest signals that would show it wrong, what
  * today's prices imply, and the strongest case against it with the answer.
  * The newest version of a name is the current view, and the session that
- * wrote it can still change its words (`canReword`).
+ * wrote it can still change its words (`editText`).
  * The outcome is set later, on the version it judges, once `checkOn` has
  * come (`scoreView`).
  */
@@ -311,7 +310,7 @@ export const investmentViews = pgTable(
 /**
  * A judgement that keeps the fund in cash: what the writer expects the
  * market to do and why, and the date to check it on. The
- * session that wrote it can still change its words (`canReword`).
+ * session that wrote it can still change its words (`editText`).
  * The server records the cash share and the benchmark's close when the view
  * was written, so that the view can be judged against what the market did.
  */
@@ -378,8 +377,8 @@ export const screenCriteria = pgTable(
  * message of each session lists the questions that are open, and a question
  * stays open until the portfolio manager closes it. It holds back no case and
  * no order. `findings` is all that is known so far: an update replaces it. The
- * session that opened a question can still change its words, and the session
- * that closed it the result and the answer (`canReword`).
+ * session that opened a question can still change its words (`editText`), and
+ * the session that closed it the result and the answer (`canReword`).
  */
 export const researchQuestions = pgTable(
   "research_questions",

@@ -60,7 +60,6 @@ const openingSchema = z.object({
     }),
   }),
   uncasedHoldings: z.array(z.string()),
-  casesWithoutConclusion: z.array(z.string()),
   previousSessionBegan: z.string().nullable(),
   moves: z
     .object({
@@ -301,21 +300,13 @@ export function changeLines(facts: OpeningFacts): string[] {
   ];
 }
 
-/**
- * What is left from before the current way of working: the holdings with no
- * case, and the current cases with no conclusion. Empty when there are none.
- */
+/** What is left from before the current way of working: the holdings with no case. Empty when there are none. */
 export function leftOpenLines(facts: OpeningFacts): string[] {
   return [
     ...(facts.uncasedHoldings.length === 0
       ? []
       : [
           `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds. The files of the team that ran the fund before you are not available to you.`,
-        ]),
-    ...(facts.casesWithoutConclusion.length === 0
-      ? []
-      : [
-          `These stocks have a current case with no conclusion, because it was written before cases had one: ${facts.casesWithoutConclusion.join(", ")}. The investor reads the conclusion first, so add it to each of these cases with write_conclusion, from what the case says (get_cases). A case that you write again in this session gets its conclusion there.`,
         ]),
   ];
 }

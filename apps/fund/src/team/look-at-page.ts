@@ -1,6 +1,7 @@
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { z } from "zod";
 import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
+import { SITE_MAP, sitePage } from "#src/fund/ui/site-page.ts";
 import { answer, type ToolAnswer } from "./answer.ts";
 import {
   PageMissingError,
@@ -9,7 +10,6 @@ import {
   type PagePictures,
 } from "./photograph-pages.ts";
 import type { ShownOn } from "./shown-on.ts";
-import { SITE_MAP, sitePage } from "./site-page.ts";
 
 export const LOOK_AT_PAGE_DESCRIPTION = `Opens a page of the investor's site and returns pictures of it, as the investor sees it on a phone, with the links on it that you can open. Look at any page at any time: what you wrote in an earlier session, or how a page reads as a whole. Parts that fold are open in the pictures where they hold only your texts. The pages:
 ${SITE_MAP}

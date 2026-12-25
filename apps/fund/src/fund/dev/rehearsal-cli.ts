@@ -44,10 +44,9 @@ const errorSchema = z.object({
  *    default; any symbol that the market data source knows), whose case
  *    rests on the view. It shows each refusal the server must give: a case
  *    that rests on a view not held, a case whose conclusion is too long, a
- *    second conclusion of one case, a buy with no case, a new holding with
- *    no bear case,
- *    a buy above the purchase limit, a buy above cash and a sell of shares
- *    not held. It cancels one order;
+ *    buy with no case, a new holding with no bear case, a buy above the
+ *    purchase limit, a buy above cash and a sell of shares not held. It
+ *    edits the conclusion of the case and cancels one order;
  * 4. ends the session with two open buys: one of `--quantity` shares (1
  *    by default), and one whose last day is the session's date;
  * 5. reads that buy as expired the next day, then begins, interrupts and
@@ -378,10 +377,17 @@ async function main() {
     "conclusion_too_long",
   );
   ok(`write_own_case of ${symbol} with no bear case`, await writeCase(false));
-  denied(
-    `a second conclusion of the ${symbol} case`,
-    await call("write_conclusion", { symbol, conclusion }, "pm"),
-    "already_concluded",
+  ok(
+    `edit_text of the conclusion of the ${symbol} case`,
+    await call(
+      "edit_text",
+      {
+        path: `/stocks/${symbol}`,
+        oldText: "have not noticed yet",
+        newText: "have not noticed",
+      },
+      "pm",
+    ),
   );
   denied(
     `a buy of ${symbol}, a new holding whose case has no bear case`,

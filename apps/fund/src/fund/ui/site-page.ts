@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { sessionPagePath } from "#src/fund/ui/session-page-path.ts";
-import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
-import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
+import { sessionPagePath } from "./session-page-path.ts";
+import { stockPagePath } from "./stock-page-path.ts";
+import { viewPagePath } from "./view-page-path.ts";
 
 const STOCK_PARTS = ["reason", "signals", "bear", "versions", "questions"];
 const VIEW_PARTS = [
@@ -36,10 +36,17 @@ export const SITE_MAP = `/ is the first page: what waits for the investor to do,
 /manager/sessions: every session.
 /manager/sessions/<id>: a session's summary, what it wrote and its orders.`;
 
+/** What a page of the site is about, when it is about one thing. */
+export type PageSubject =
+  | { kind: "stock"; symbol: string; part: string | null }
+  | { kind: "view"; name: string; part: string | null }
+  | { kind: "session"; id: string };
+
 /** A page that the portfolio manager can open. */
 export interface SitePage {
   /** The path on the site, without a language. */
   path: string;
+  subject: PageSubject | null;
   /** Set when every part of the page that opens may be opened for the picture. On other pages, a part that opens can show an order of the former team, which no agent reads. */
   unfold: boolean;
 }
@@ -58,7 +65,11 @@ export function sitePage(given: string): SitePage | null {
   const path = given.trim().replace(/(?<=.)\/$/, "");
   const fixed = FIXED.find((known) => known === path);
   if (fixed !== undefined) {
-    return { path: fixed, unfold: fixed === "/research/screen" };
+    return {
+      path: fixed,
+      subject: null,
+      unfold: fixed === "/research/screen",
+    };
   }
   const [stock, symbol, stockPart] = matched(
     /^\/stocks\/([^/?#]+)(?:\/([a-z]+))?$/,
@@ -67,11 +78,22 @@ export function sitePage(given: string): SitePage | null {
   if (stock) {
     const name = decoded(symbol);
     if (name === null) return null;
-    if (stockPart === "") return { path: stockPagePath(name), unfold: false };
+    const subject = { kind: "stock", symbol: name } as const;
+    if (stockPart === "") {
+      return {
+        path: stockPagePath(name),
+        subject: { ...subject, part: null },
+        unfold: false,
+      };
+    }
     const part = STOCK_PARTS.find((known) => known === stockPart);
     return part === undefined
       ? null
-      : { path: stockPagePath(name, part), unfold: true };
+      : {
+          path: stockPagePath(name, part),
+          subject: { ...subject, part },
+          unfold: true,
+        };
   }
   const [view, key, viewPart] = matched(
     /^\/research\/views\/([^/?#]+)(?:\/([a-z]+))?$/,
@@ -80,15 +102,30 @@ export function sitePage(given: string): SitePage | null {
   if (view) {
     const name = decoded(key);
     if (name === null) return null;
-    if (viewPart === "") return { path: viewPagePath(name), unfold: true };
+    const subject = { kind: "view", name } as const;
+    if (viewPart === "") {
+      return {
+        path: viewPagePath(name),
+        subject: { ...subject, part: null },
+        unfold: true,
+      };
+    }
     const part = VIEW_PARTS.find((known) => known === viewPart);
     return part === undefined
       ? null
-      : { path: `${viewPagePath(name)}/${part}`, unfold: true };
+      : {
+          path: `${viewPagePath(name)}/${part}`,
+          subject: { ...subject, part },
+          unfold: true,
+        };
   }
   const [session, id] = matched(/^\/manager\/sessions\/([^/?#]+)$/, path);
   return session && z.uuid().safeParse(id).success
-    ? { path: sessionPagePath(id), unfold: false }
+    ? {
+        path: sessionPagePath(id),
+        subject: { kind: "session", id },
+        unfold: false,
+      }
     : null;
 }
 

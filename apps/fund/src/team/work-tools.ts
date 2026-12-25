@@ -62,7 +62,6 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "write_own_case",
     "write_watch_case",
     "write_pass_case",
-    "write_conclusion",
     "score_case",
     "write_view",
     "score_view",
@@ -75,6 +74,7 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "write_screen",
     "get_screen",
     "write_summary",
+    "edit_text",
   ],
 };
 

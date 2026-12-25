@@ -6,7 +6,6 @@ import { bookSymbols } from "../market/book-symbols.ts";
 import { handleRunnerRequest } from "../runner/handle-runner-request.ts";
 import { RUNNER_HEADERS } from "../runner/runner-headers.ts";
 import { CONCLUSION_MAX_CHARACTERS } from "../runner/runner-tool-inputs.ts";
-import { loadSessionOpening } from "../team-sessions/load-session-opening.ts";
 import { fakeMarketProvider } from "../testing/fake-market-provider.ts";
 import { ROSTER, readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
@@ -227,51 +226,6 @@ describe("cases", () => {
       ).toBe("conclusion_too_long");
     },
   );
-
-  it("adds a conclusion once, to a current case that has none, and keeps the version and its price", async () => {
-    await seed.investmentCase(db, "AAPL", { conclusion: null });
-    const before = await seed.investmentCase(db, "AAPL", {
-      decision: "pass",
-      conclusion: null,
-    });
-    const add = (conclusion: string, symbol = "AAPL") =>
-      call("write_conclusion", { symbol, conclusion });
-    const missing = async () =>
-      (
-        await loadSessionOpening(db, {
-          teamSessionId: session.id,
-          provider,
-          now: clock,
-          today: "2026-06-10",
-        })
-      ).casesWithoutConclusion;
-
-    expect(await missing()).toEqual(["AAPL"]);
-    expect(errorCode((await add("No case.", "ACME")).body)).toBe("no_case");
-    expect((await add("The price is too high.")).body).toMatchObject({
-      id: before.id,
-      version: 2,
-      writtenAt: before.writtenAt.toISOString(),
-      priceAtWriting: before.priceAtWriting,
-      priceDate: before.priceDate,
-      conclusion: "The price is too high.",
-    });
-    expect(errorCode((await add("Another reason.")).body)).toBe(
-      "already_concluded",
-    );
-    expect(await missing()).toEqual([]);
-    const read = await call("get_cases", { symbol: "AAPL" });
-    expect(read.body).toMatchObject({
-      version: 2,
-      conclusion: "The price is too high.",
-      earlierVersions: [{ version: 1, conclusion: null }],
-    });
-    const first = await call("get_cases", { symbol: "AAPL", version: 1 });
-    expect(first.body).toMatchObject({ version: 1, conclusion: null });
-    expect(
-      errorCode((await call("get_cases", { symbol: "AAPL", version: 3 })).body),
-    ).toBe("no_case_version");
-  });
 
   it("lets only the portfolio manager write a case", async () => {
     const denied = await call(
