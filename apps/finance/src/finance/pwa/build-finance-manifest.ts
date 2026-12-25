@@ -4,6 +4,7 @@ import type { MetadataRoute } from "next";
 import { CANVAS_COLORS } from "#src/theme/canvas-colors.ts";
 import icon192 from "./finance-icon-192.png";
 import icon512 from "./finance-icon-512.png";
+import maskable512 from "./finance-icon-maskable-512.png";
 
 const COPY = {
   en: {
@@ -36,7 +37,7 @@ export function buildFinanceManifest(
       { src: icon192.src, sizes: "192x192", type: "image/png" },
       { src: icon512.src, sizes: "512x512", type: "image/png" },
       {
-        src: icon512.src,
+        src: maskable512.src,
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

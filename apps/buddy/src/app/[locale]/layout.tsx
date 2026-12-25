@@ -11,6 +11,10 @@ import { root } from "@tuja/ui/primitives/root.stylex";
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { BASE_URL } from "#src/constants.ts";
+import icon16 from "#src/pwa/buddy-icon-16.png";
+import appleIcon from "#src/pwa/buddy-icon-180.png";
+import icon192 from "#src/pwa/buddy-icon-192.png";
+import icon32 from "#src/pwa/buddy-icon-32.png";
 import { globalStyles } from "#src/theme/global-styles.ts";
 import { ThemeApplier } from "#src/theme/theme-applier.tsx";
 import { themeHack } from "#src/theme/theme-hack.ts";
@@ -37,6 +41,14 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     title: {
       default: t({ en: "Buddy", zh: "搭子" }),
       template: t({ en: "%s | Buddy", zh: "%s | 搭子" }),
+    },
+    icons: {
+      icon: [
+        { url: icon16.src, sizes: "16x16", type: "image/png" },
+        { url: icon32.src, sizes: "32x32", type: "image/png" },
+        { url: icon192.src, sizes: "192x192", type: "image/png" },
+      ],
+      apple: { url: appleIcon.src, sizes: "180x180", type: "image/png" },
     },
   };
 }

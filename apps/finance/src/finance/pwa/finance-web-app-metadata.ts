@@ -16,8 +16,6 @@ export function financeWebAppMetadata(
     // without cookies.
     manifest: `/${locale}/manifest.webmanifest`,
     icons: {
-      // The 16px and 32px icons are drawn to align with the pixel grid. When a
-      // browser tab scales the 192px icon down, the coin slot of the mark blurs.
       icon: [
         { url: icon16.src, sizes: "16x16", type: "image/png" },
         { url: icon32.src, sizes: "32x32", type: "image/png" },
