@@ -4,6 +4,7 @@ import { BinocularsIcon } from "@phosphor-icons/react/dist/ssr/Binoculars";
 import { ChartLineUpIcon } from "@phosphor-icons/react/dist/ssr/ChartLineUp";
 import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
 import { UserCircleIcon } from "@phosphor-icons/react/dist/ssr/UserCircle";
+import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
@@ -18,7 +19,9 @@ import {
   type TabViewLinkProps,
 } from "@tuja/ui/components/tab-view";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
+import { controlSize } from "@tuja/ui/tokens.stylex";
 import type { ReactElement, ReactNode } from "react";
+import { FundLogo } from "#src/pwa/fund-logo.tsx";
 import { FundSkeleton } from "./fund-skeleton.tsx";
 import { ManagerSkeleton } from "./manager-skeleton.tsx";
 import {
@@ -107,6 +110,7 @@ export function AppFrame({
         <TabViewBrand
           name={appName}
           detail={t({ en: "AI portfolio manager", zh: "AI 投资组合经理" })}
+          mark={<FundLogo css={styles.logo} />}
         />
       }
       footer={<SettingsLink current={current === null} />}
@@ -122,3 +126,10 @@ export function AppFrame({
     </TabView>
   );
 }
+
+const styles = stylex.create({
+  logo: {
+    inlineSize: controlSize._9,
+    blockSize: controlSize._9,
+  },
+});

@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { SerwistProvider } from "#src/pwa/serwist-provider.tsx";
 import icon16 from "#src/pwa/trips-icon-16.png";
 import appleIcon from "#src/pwa/trips-icon-180.png";
+import icon192 from "#src/pwa/trips-icon-192.png";
 import icon32 from "#src/pwa/trips-icon-32.png";
 import { globalStyles } from "#src/theme/global-styles.ts";
 import { ThemeApplier } from "#src/theme/theme-applier.tsx";
@@ -46,13 +47,10 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     }),
     robots: { index: false, follow: false },
     icons: {
-      // The 16px and 32px icons draw the road lines twice as wide as the
-      // 192px icon, because a browser tab scales the 192px icon down and
-      // the lines vanish.
       icon: [
         { url: icon16.src, sizes: "16x16", type: "image/png" },
         { url: icon32.src, sizes: "32x32", type: "image/png" },
-        { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: icon192.src, sizes: "192x192", type: "image/png" },
       ],
       apple: { url: appleIcon.src, sizes: "180x180", type: "image/png" },
     },

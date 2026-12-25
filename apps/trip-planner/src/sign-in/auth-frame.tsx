@@ -7,10 +7,11 @@ import { breakpoints } from "@tuja/ui/breakpoints.stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
-import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
-import { font, space } from "@tuja/ui/tokens.stylex";
+import { controlSize, font, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
+import { TripsLogo } from "#src/shell/trips-logo.tsx";
 
 /** The narrow column of the sign-in, sign-up and recovery pages, under the wordmark that links home. */
 export function AuthFrame({ children }: { children: ReactNode }) {
@@ -20,8 +21,14 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       <div css={[stack.section, styles.column]}>
         <Link
           href={getLocalePath("/", getLocale())}
-          {...stylex.props(a11y.focusRing, typeRole.label, styles.brand)}
+          {...stylex.props(
+            a11y.focusRing,
+            row.tight,
+            typeRole.label,
+            styles.brand,
+          )}
         >
+          <TripsLogo css={styles.logo} />
           {brand}
         </Link>
         {children}
@@ -37,6 +44,11 @@ const styles = stylex.create({
     maxInlineSize: space._15,
     marginInline: "auto",
     paddingBlockStart: { default: space._7, [breakpoints.md]: space._10 },
+  },
+  logo: {
+    flexShrink: 0,
+    inlineSize: controlSize._9,
+    blockSize: controlSize._9,
   },
   brand: {
     alignSelf: "flex-start",

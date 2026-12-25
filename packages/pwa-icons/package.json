@@ -8,6 +8,7 @@
     "pwa-icons": "./src/generate-hashed-icons.mjs"
   },
   "scripts": {
+    "icons": "node src/render-app-icons.mjs",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run"
   },

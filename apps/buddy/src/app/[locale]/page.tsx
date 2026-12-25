@@ -19,6 +19,7 @@ import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import {
   border,
   controlHeight,
+  controlSize,
   font,
   rhythm,
   safeArea,
@@ -40,6 +41,7 @@ import { CornerLink } from "#src/owner-page/corner-link.tsx";
 import { petPageColumn } from "#src/owner-page/pet-page-column.stylex.ts";
 import { sceneHeight, sceneTokens } from "#src/owner-page/scene.stylex.ts";
 import { fillTemplate } from "#src/pet/fill-template.ts";
+import { BuddyLogo } from "#src/pwa/buddy-logo.tsx";
 import { getPageAccount } from "#src/server/account/get-page-account.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
@@ -80,6 +82,7 @@ export default async function HomePage({ params }: PageProps) {
     <NavigationStack label={wordmark} flush>
       <div css={[pageColumn.base, styles.header]}>
         <Link href={homeHref} {...stylex.props(headerLink, styles.wordmark)}>
+          <BuddyLogo css={styles.logo} />
           {wordmark}
         </Link>
         {account ? null : (
@@ -231,8 +234,13 @@ const styles = stylex.create({
     },
   },
   wordmark: {
+    gap: rhythm.tight,
     fontWeight: font.weight_6,
     color: color.foreground,
+  },
+  logo: {
+    inlineSize: controlSize._7,
+    blockSize: controlSize._7,
   },
   main: {
     paddingBlockStart: { default: 0, [breakpoints.lg]: rhythm.section },
