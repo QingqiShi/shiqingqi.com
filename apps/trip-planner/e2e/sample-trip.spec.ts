@@ -80,3 +80,41 @@ test("an opened trip reads with no network, until the user signs out", async ({
     page.getByRole("heading", { name: "You are offline" }),
   ).toBeVisible();
 });
+
+test("an opened trip reads with no network when the service worker takes control before the page's scripts run", async ({
+  browser,
+}) => {
+  const signUpContext = await browser.newContext({ serviceWorkers: "block" });
+  const signUpPage = await signUpContext.newPage();
+  await signUpPage.goto(tripPath);
+  await signUp(signUpPage);
+  await expect(tripTitle(signUpPage)).toBeVisible();
+  const storageState = await signUpContext.storageState();
+  await signUpContext.close();
+
+  const context = await browser.newContext({ storageState });
+  const page = await context.newPage();
+  const workerInControl = Promise.withResolvers<null>();
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await workerInControl.promise;
+    await route.continue();
+  });
+  await page.goto(tripPath, { waitUntil: "commit" });
+  await page.evaluate(async () => {
+    const { serviceWorker } = navigator;
+    const controlled = new Promise((resolve) => {
+      serviceWorker.addEventListener("controllerchange", resolve, {
+        once: true,
+      });
+    });
+    await serviceWorker.register("/sw.js");
+    await controlled;
+  });
+  workerInControl.resolve(null);
+
+  await expect.poll(() => isTripKept(page)).toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(tripTitle(page)).toBeVisible();
+  await context.close();
+});

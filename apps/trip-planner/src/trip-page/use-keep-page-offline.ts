@@ -1,33 +1,40 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
+function didServiceWorkerServe(pathname: string) {
+  return performance
+    .getEntriesByType("navigation")
+    .some(
+      (entry) =>
+        entry instanceof PerformanceNavigationTiming &&
+        entry.workerStart > 0 &&
+        new URL(entry.name).pathname === pathname,
+    );
+}
+
 /**
- * Asks once for the document of a page that the service worker has not seen
- * load: a page reached by a link in the app, which fetches only the page's
- * data, or a page that loaded before the service worker took control. The
- * service worker keeps each document that it fetches, so without this a
- * reload with no network would find no copy of the page.
+ * Asks the service worker to fetch and keep the document of a page that it
+ * did not serve: a page reached by a link in the app, which fetches only the
+ * page's data, or a page that loaded before the service worker was active.
+ * Without this, a reload with no network would find no copy of the page.
+ *
+ * `serviceWorker.controller` cannot tell whether the worker served the page.
+ * The worker can take control after the document loaded, and a page that was
+ * loading when the worker became active can stay without a controller.
  */
 export function useKeepPageOffline() {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    const { serviceWorker } = navigator;
-    const keep = () => {
-      fetch(pathname, { credentials: "same-origin" }).catch(() => {
-        // The page reads on without the copy. It is kept on the next visit.
-      });
-    };
-
-    if (!serviceWorker.controller) {
-      serviceWorker.addEventListener("controllerchange", keep, { once: true });
-      return () => {
-        serviceWorker.removeEventListener("controllerchange", keep);
-      };
+    if (!("serviceWorker" in navigator) || didServiceWorkerServe(pathname)) {
+      return;
     }
-    const loaded = performance.getEntriesByType("navigation").at(0);
-    if (loaded && new URL(loaded.name).pathname === pathname) return;
-    keep();
+    void navigator.serviceWorker.ready.then(({ active }) => {
+      // Serwist handles this message with the same routes as a fetch.
+      active?.postMessage({
+        type: "CACHE_URLS",
+        payload: { urlsToCache: [pathname] },
+      });
+    });
   }, [pathname]);
 }
