@@ -78,6 +78,16 @@ const openingSchema = z.object({
     })
     .nullable(),
   heldViews: z.array(z.object({ name: z.string(), confidence: z.number() })),
+  openQuestions: z.array(
+    z.object({
+      id: z.string(),
+      symbol: z.string().nullable(),
+      view: z.string().nullable(),
+      question: z.string(),
+      openedOn: z.string(),
+      findingsOn: z.string().nullable(),
+    }),
+  ),
   viewsDue: z.array(
     z.object({
       id: z.string(),
@@ -204,6 +214,25 @@ export function viewsLine(facts: OpeningFacts): string {
     : `Views held (get_views): ${facts.heldViews.map((view) => `${view.name} (confidence ${(view.confidence * 100).toFixed(0)}%)`).join(", ")}.`;
 }
 
+/** The questions that the portfolio manager opened and has not closed, the oldest first. */
+export function questionsLine({ openQuestions }: OpeningFacts): string {
+  if (openQuestions.length === 0) {
+    return "Open questions (get_questions): none.";
+  }
+  const lines = openQuestions
+    .slice(0, LISTED)
+    .map(
+      ({ id, symbol, view, question, openedOn, findingsOn }) =>
+        `- ${symbol ?? `the view ${view ?? ""}`}: ${question} (opened on ${openedOn}, ${findingsOn === null ? "no findings yet" : `findings last written on ${findingsOn}`}; ${id})`,
+    );
+  const rest = openQuestions.length - lines.length;
+  return [
+    "Open questions, the oldest first (get_questions):",
+    ...lines,
+    ...(rest > 0 ? [`- and ${String(rest)} more`] : []),
+  ].join("\n");
+}
+
 /** What changed since the previous session began, with no shares, values or weights. */
 export function changeLines(facts: OpeningFacts): string[] {
   const { moves, orders } = facts;
@@ -291,4 +320,4 @@ export function leftOpenLines(facts: OpeningFacts): string[] {
   ];
 }
 
-export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Read what is new on each holding and on each stock on watch, and check that its case and each view you hold still hold today: that the facts they rest on are still true, and whether recent news touches a step of the reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view, write_own_case, write_watch_case or write_pass_case. Go through both lists of the fund's screen in its file, and research the stocks that could earn a return far above the market's. For a stock on it that you passed on, check whether your reason still holds, and research the stock only when it does not. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case to own, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;
+export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Read what is new on each holding and on each stock on watch, and check that its case and each view you hold still hold today: that the facts they rest on are still true, and whether recent news touches a step of the reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view, write_own_case, write_watch_case or write_pass_case. Then work on the open question that matters most to a decision: write what you find with update_question, or close it with close_question. Go through both lists of the fund's screen in its file, and research the stocks that could earn a return far above the market's. For a stock on it that you passed on, check whether your reason still holds, and research the stock only when it does not. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case to own, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;

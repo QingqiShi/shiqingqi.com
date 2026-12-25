@@ -58,6 +58,7 @@ const OTHER_DWELL_MS = 900;
 const WORK_DWELL_MS: Record<WorkItem["kind"], number> = {
   words: 2_200,
   sent: 1_000,
+  askedAgain: 1_000,
   decided: 2_200,
 };
 const LAST_DWELL_MS = 2_500;

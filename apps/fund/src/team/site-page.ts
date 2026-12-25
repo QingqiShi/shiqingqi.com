@@ -3,11 +3,19 @@ import { sessionPagePath } from "#src/fund/ui/session-page-path.ts";
 import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
 import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
 
-const STOCK_PARTS = ["reason", "signals", "bear", "versions"];
-const VIEW_PARTS = ["claim", "chain", "signals", "counter", "market"];
+const STOCK_PARTS = ["reason", "signals", "bear", "versions", "questions"];
+const VIEW_PARTS = [
+  "claim",
+  "chain",
+  "signals",
+  "counter",
+  "market",
+  "questions",
+];
 const FIXED = [
   "/",
   "/research",
+  "/research/questions",
   "/research/cash",
   "/research/screen",
   "/research/dropped",
@@ -18,11 +26,12 @@ const FIXED = [
 /** The pages of the site that the portfolio manager can open, for the tool's description. */
 export const SITE_MAP = `/ is the first page: what waits for the investor to do, the holdings, and how your latest summary opens.
 /research: the titles of the views you hold, and the conclusion of each stock that the fund does not own and has not passed on.
+/research/questions: the questions that you opened, with your findings, and how you closed the others.
 /research/cash: your newest cash view.
 /research/screen: the screen's conditions and your reason for them.
 /research/dropped: the titles of the views you dropped.
-/research/views/<name>: a view, by its key. Its parts are /claim, /chain, /signals, /counter and /market after that path.
-/stocks/<symbol>: a stock. Its parts are /reason, /signals, /bear and /versions after that path.
+/research/views/<name>: a view, by its key. Its parts are /claim, /chain, /signals, /counter, /market and /questions after that path.
+/stocks/<symbol>: a stock. Its parts are /reason, /signals, /bear, /versions and /questions after that path.
 /manager: how your latest summaries open.
 /manager/sessions: every session.
 /manager/sessions/<id>: a session's summary, what it wrote and its orders.`;

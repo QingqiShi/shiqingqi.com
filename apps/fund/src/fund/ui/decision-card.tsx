@@ -39,6 +39,9 @@ function pathOf(decision: Decision, teamSessionId: string): string | null {
       return stockPagePath(decision.symbol);
     case "view":
       return viewPagePath(decision.name);
+    case "questionOpened":
+    case "questionClosed":
+      return "/research/questions";
     case "cash":
       return "/research/cash";
     case "screen":
@@ -90,6 +93,8 @@ export function DecisionCard({
     zh: "下单：{order}，限价 {price}",
   });
   const plainTitles = {
+    questionOpened: t({ en: "Opened a question", zh: "提出待查问题" }),
+    questionClosed: t({ en: "Closed a question", zh: "结束待查问题" }),
     cash: t({ en: "Wrote why the fund keeps cash", zh: "写了留现金的理由" }),
     screen: t({
       en: "Set the screen's conditions",

@@ -373,6 +373,61 @@ export const screenCriteria = pgTable(
 );
 
 /**
+ * A question whose answer decides a case or a view, and that the portfolio
+ * manager has not settled yet. It is about one stock or one view. The first
+ * message of each session lists the questions that are open, and a question
+ * stays open until the portfolio manager closes it. It holds back no case and
+ * no order. `findings` is all that is known so far: an update replaces it. The
+ * session that opened a question can still change its words, and the session
+ * that closed it the result and the answer (`canReword`).
+ */
+export const researchQuestions = pgTable(
+  "research_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    symbol: text("symbol").references(() => instruments.symbol),
+    /** The name of the view that the question is about. */
+    view: text("view"),
+    question: text("question").notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    openedIn: uuid("opened_in").references(() => teamSessions.id),
+    writtenBy: text("written_by").notNull(),
+    findings: text("findings"),
+    findingsAt: timestamp("findings_at", { withTimezone: true }),
+    findingsIn: uuid("findings_in").references(() => teamSessions.id),
+    /** `answered`: facts or a calculation answer it. `does_not_matter`: the decision is the same whatever the answer is. `judged`: no one can know the answer yet, and the portfolio manager judged it. */
+    result: text("result", {
+      enum: ["answered", "does_not_matter", "judged"],
+    }),
+    answer: text("answer"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closedIn: uuid("closed_in").references(() => teamSessions.id),
+  },
+  (t) => [
+    index("research_questions_symbol_idx").on(t.symbol),
+    index("research_questions_view_idx").on(t.view),
+    check(
+      "research_questions_about_check",
+      sql`num_nonnulls(${t.symbol}, ${t.view}) = 1`,
+    ),
+    check(
+      "research_questions_text_check",
+      sql`btrim(${t.question}) <> '' and btrim(${t.findings}) <> '' and btrim(${t.answer}) <> ''`,
+    ),
+    check(
+      "research_questions_findings_check",
+      sql`(${t.findings} is null) = (${t.findingsAt} is null)`,
+    ),
+    check(
+      "research_questions_closed_check",
+      sql`num_nonnulls(${t.result}, ${t.answer}, ${t.closedAt}) in (0, 3)`,
+    ),
+  ],
+);
+
+/**
  * The portfolio that the portfolio manager would build if the fund were all
  * cash, written once in a team session from the cases, with how it settled
  * each difference between it and the book. Sessions no longer write one;
@@ -409,6 +464,7 @@ export type InvestmentCase = typeof investmentCases.$inferSelect;
 export type InvestmentView = typeof investmentViews.$inferSelect;
 export type CashView = typeof cashViews.$inferSelect;
 export type ScreenCriteriaVersion = typeof screenCriteria.$inferSelect;
+export type ResearchQuestion = typeof researchQuestions.$inferSelect;
 export type IdealPortfolio = typeof idealPortfolios.$inferSelect;
 
 export const decisionsSchema = {
@@ -416,5 +472,6 @@ export const decisionsSchema = {
   investmentViews,
   cashViews,
   screenCriteria,
+  researchQuestions,
   idealPortfolios,
 };

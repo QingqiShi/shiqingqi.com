@@ -86,13 +86,36 @@ export function WorkSent({
   );
 }
 
+/** A message that set a sub-agent to work again. A tap opens it in full. */
+export function WorkAskedAgain({
+  message,
+  time,
+  onOpen,
+}: {
+  message: string;
+  time: string;
+  onOpen: (from: HTMLElement) => void;
+}) {
+  const { text } = useTeamText(message);
+  return (
+    <ChatEvent lines={2} onOpen={onOpen}>
+      {t({
+        en: "{time} · Asked a sub-agent to go on: {message}",
+        zh: "{time} · 让子代理接着查：{message}",
+      })
+        .replace("{time}", time)
+        .replace("{message}", plainText(text))}
+    </ChatEvent>
+  );
+}
+
 /** The whole of a sub-agent's or the manager's words, or of the summary, in the sheet. */
 export function OpenedWork({ work, time }: { work: WorkItem; time: string }) {
   const task =
     work.kind === "words" && work.subagent !== null ? work.subagent.about : "";
   const shownTask = useTeamTexts(task === "" ? [] : [task]).at(0)?.text;
   const text =
-    work.kind === "words"
+    work.kind === "words" || work.kind === "askedAgain"
       ? work.text
       : work.kind === "decided" && "text" in work.decision
         ? work.decision.text

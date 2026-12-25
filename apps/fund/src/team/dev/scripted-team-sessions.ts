@@ -46,6 +46,7 @@ import {
   firstId,
   heldView,
   ownFile,
+  openQuestion,
   ownText,
   pm,
   PROCESS,
@@ -399,6 +400,13 @@ async function main() {
       `\n\nViews held (get_views): ${heldView} (confidence 60%).\n\n`,
     ),
     answer("d2-opening").slice(0, 1200),
+  );
+  checks.check(
+    "Q. the PM's opening lists the question that it left open the day before",
+    answer("d2-opening").includes(
+      `\n- MSFT: ${openQuestion} (opened on ${dates[0]}, no findings yet; `,
+    ),
+    answer("d2-opening").slice(0, 2400),
   );
   checks.check(
     "R. a due reminder is counted in the PM's opening without its text, and get_reminders lists it",

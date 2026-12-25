@@ -29,7 +29,12 @@ import { useAgentName } from "./use-agent-name.ts";
 import { useFollowEnd } from "./use-follow-end.ts";
 import { useKindName } from "./use-kind-name.ts";
 import type { ChatItem } from "./work-items.ts";
-import { OpenedWork, WorkSent, WorkWords } from "./work-words.tsx";
+import {
+  OpenedWork,
+  WorkAskedAgain,
+  WorkSent,
+  WorkWords,
+} from "./work-words.tsx";
 
 /** The estimated row height, for rows that are not rendered yet. */
 const DEFAULT_ROW_HEIGHT = 108;
@@ -308,6 +313,8 @@ function ChatRow({
             time={time}
             onSubagent={onSubagent}
           />
+        ) : entry.work.kind === "askedAgain" ? (
+          <WorkAskedAgain message={entry.work.text} time={time} onOpen={open} />
         ) : (
           <DecisionCard
             decision={entry.work.decision}

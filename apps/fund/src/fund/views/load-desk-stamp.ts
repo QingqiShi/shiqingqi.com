@@ -5,6 +5,7 @@ import {
   cashViews,
   investmentCases,
   investmentViews,
+  researchQuestions,
 } from "../decisions/decisions-schema.ts";
 import { teamSessions } from "../fund-schema.ts";
 import { countExpenses } from "../team-expenses/count-expenses.ts";
@@ -23,7 +24,7 @@ function recordCount(
   return sql<string>`(select count(*) || ':' || count(${table.outcome}) from ${table})`;
 }
 
-/** `recordCount` of the views, the cases and the cash views, and a hash of the titles of the views, the only words of these records on the page of a session, which the session can change. */
+/** `recordCount` of the views, the cases and the cash views, the number of questions, open and closed, with the time of the latest findings, and a hash of the titles of the views, the only words of these records on the page of a session, which the session can change. */
 async function recordCounts(db: FundDb): Promise<string> {
   const [row] = await db
     .select({
@@ -31,9 +32,10 @@ async function recordCounts(db: FundDb): Promise<string> {
       cases: recordCount(investmentCases),
       titles: sql<string>`(select coalesce(md5(string_agg(${investmentViews.title}, '|' order by ${investmentViews.id})), '') from ${investmentViews})`,
       cash: recordCount(cashViews),
+      questions: sql<string>`(select count(*) || ':' || count(${researchQuestions.closedAt}) || ':' || coalesce(max(${researchQuestions.findingsAt})::text, '') from ${researchQuestions})`,
     })
     .from(sql`(select 1) as one`);
-  return `${row.views}|${row.cases}|${row.titles}|${row.cash}`;
+  return `${row.views}|${row.cases}|${row.titles}|${row.cash}|${row.questions}`;
 }
 
 /** The pages that `DeskWatcher` reloads. */
@@ -48,8 +50,9 @@ export type DeskPage = (typeof DESK_PAGES)[number];
  * `useLiveSession`, which watches them); on `fund`, the runner books the
  * team's expenses; on `manager`, the state of the user's latest start
  * request changes, also when the request only expires; and on `session`, a
- * view, a case or a cash view is written or scored, or a view gets another
- * title. On `fund` and `session`, the summary of the latest session changes. A page that reads the latest start request itself passes that
+ * view, a case or a cash view is written or scored, a view gets another
+ * title, or a question is opened, gets findings or is closed. On `fund` and `session`, the summary of the
+ * latest session changes. A page that reads the latest start request itself passes that
  * read as `startRequest`.
  */
 export async function loadDeskStamp(

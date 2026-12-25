@@ -98,14 +98,18 @@ export function agentWorkspaceDir(
 
 const SUBAGENTS = "sub-agents";
 
+/** The folder that holds the workspace of each sub-agent. */
+export function subagentWorkspacesDir(folders: TeamFolders): string {
+  return path.join(folders.workspace, SUBAGENTS);
+}
+
 /** The workspace of one sub-agent. */
 export function subagentWorkspaceDir(
   folders: TeamFolders,
   subagentId: string,
 ): string {
   return path.join(
-    folders.workspace,
-    SUBAGENTS,
+    subagentWorkspacesDir(folders),
     subagentId.replaceAll(/[^\w-]/g, "_"),
   );
 }
@@ -145,11 +149,9 @@ export function makeTeamFolders(
     renameSync(work, folders.private);
   }
   for (const id of agentIds) makeAgentFolders(folders, id);
-  // A sub-agent ends with its task, so nothing reads its workspace in a later runner process.
-  rmSync(path.join(folders.workspace, SUBAGENTS), {
-    recursive: true,
-    force: true,
-  });
+  // No sub-agent goes on in a later runner process, so nothing needs its workspace there.
+  rmSync(subagentWorkspacesDir(folders), { recursive: true, force: true });
+  mkdirSync(subagentWorkspacesDir(folders), { recursive: true });
   makeAgentHome(folders.agentHome);
 }
 

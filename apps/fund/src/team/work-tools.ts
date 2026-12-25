@@ -32,6 +32,7 @@ import type { FolderSync } from "./synced-folders.ts";
 import {
   agentPrivateDir,
   agentWorkspaceDir,
+  subagentWorkspacesDir,
   type TeamFolders,
 } from "./team-folders.ts";
 import type { AgentTool } from "./team.ts";
@@ -65,6 +66,10 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "score_case",
     "write_view",
     "score_view",
+    "open_question",
+    "update_question",
+    "close_question",
+    "get_questions",
     "write_cash_view",
     "score_cash_view",
     "write_screen",
@@ -98,8 +103,9 @@ function bashDescription(agent: TeamAgent, folders: TeamFolders): string {
 - ${folders.files}: the team folder. The fund saves every version of each file in it.
 - ${folders.logs} (read-only): sessions/ holds one file per session, with the session's own entries (when work began, was interrupted, resumed and ended), named by the session's date (a second session on a date adds -2, a third -3). metrics/ holds one file per session, with how long you worked, which tool calls failed, and token usage. orders.json holds every order, as get_orders gives it. trade-log.json is the trade log, with the corrections of closes.
 - ${folders.research} (read-only): where get_data saves the data it gives as files, where the fund saves each run of its screen (screen/), and where your browser saves downloads and pictures (browser/pm/).
+- ${subagentWorkspacesDir(folders)} (read-only): the folders of your sub-agents, each named by the sub-agent's id, with the notes, calculations and data that it saved. The fund deletes them before your next session.
 
-A sub-agent's commands do not have the folders above. Each command starts in a folder that belongs to that sub-agent alone, and it can write only there. No other agent can read that folder. Of the folders above, a sub-agent's commands can read only the research folder. A sub-agent's browser saves its downloads and pictures in browser/sub-agents/ in the research folder.`;
+A sub-agent's commands do not have the folders above. Each command starts in a folder that belongs to that sub-agent alone, and it can write only there. The portfolio manager can read that folder, and no other sub-agent can. Of the folders above, a sub-agent's commands can read only the research folder. A sub-agent's browser saves its downloads and pictures in browser/sub-agents/ in the research folder.`;
 }
 
 function commandAnswer(run: SandboxRun, timeoutSeconds: number) {

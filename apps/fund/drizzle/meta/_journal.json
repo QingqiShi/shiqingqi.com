@@ -197,6 +197,13 @@
       "when": 1798096111633,
       "tag": "0027_dividend_pay_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798183671738,
+      "tag": "0028_open_questions",
+      "breakpoints": true
     }
   ]
 }

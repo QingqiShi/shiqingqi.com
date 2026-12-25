@@ -19,6 +19,7 @@ import { formatPercent } from "#src/fund/ui/format-percent.ts";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { LinkRow } from "#src/fund/ui/link-row.tsx";
 import { NextCheckVoice } from "#src/fund/ui/next-check-voice.tsx";
+import { QuestionsRow } from "#src/fund/ui/question-list.tsx";
 import { OutcomeBadge } from "#src/fund/ui/scenario-stats.tsx";
 import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
 import { LabelledProse } from "#src/fund/ui/team-prose.tsx";
@@ -28,6 +29,7 @@ import { ViewStake } from "#src/fund/ui/view-stake.tsx";
 import { ViewTitle } from "#src/fund/ui/view-title.tsx";
 import { Voice } from "#src/fund/ui/voice.tsx";
 import { loadOpenings } from "#src/fund/views/load-openings.ts";
+import { countQuestions } from "#src/fund/views/load-questions-page.ts";
 import { loadStocksOnView, loadView } from "#src/fund/views/load-view.ts";
 import { marketToday } from "#src/fund/views/market-today.ts";
 import { heldOn } from "#src/fund/views/stocks-on.ts";
@@ -49,9 +51,10 @@ export default async function Page({ params }: Props) {
   const name = decodeURIComponent(rawName);
   await openPage(locale, viewPagePath(name));
   const db = getFundDb();
-  const [view, stocks] = await Promise.all([
+  const [view, stocks, questions] = await Promise.all([
     loadView(db, name),
     loadStocksOnView(db, name),
+    countQuestions(db, { view: name }),
   ]);
   if (view === null) notFound();
   const today = marketToday();
@@ -157,6 +160,7 @@ export default async function Page({ params }: Props) {
             <LinkRow path={partPath("claim")}>
               {t({ en: "The full view", zh: "完整判断" })}
             </LinkRow>
+            <QuestionsRow counts={questions} path={partPath("questions")} />
             {isDropped ? (
               <LinkRow path={partPath("signals")}>
                 {t({ en: "What would show it wrong", zh: "什么信号说明错了" })}

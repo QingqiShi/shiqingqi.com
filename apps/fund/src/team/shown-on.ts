@@ -23,6 +23,10 @@ const viewBody = z.object({
   status: z.enum(["held", "dropped"]),
   counterCase: z.string().nullish(),
 });
+const questionBody = z.object({
+  symbol: z.string().nullable(),
+  view: z.string().nullable(),
+});
 const summaryBody = z.object({ teamSessionId: z.string() });
 
 function caseShownOn(body: unknown): ShownOn {
@@ -63,6 +67,16 @@ function viewShownOn(body: unknown): ShownOn {
   };
 }
 
+function questionShownOn(body: unknown): ShownOn {
+  const { symbol, view } = questionBody.parse(body);
+  const page =
+    symbol === null ? viewPagePath(view ?? "") : stockPagePath(symbol);
+  return {
+    seen: [`${page}/questions`],
+    also: ["/research/questions: every question"],
+  };
+}
+
 function summaryShownOn(body: unknown): ShownOn {
   const { teamSessionId } = summaryBody.parse(body);
   return {
@@ -79,6 +93,9 @@ const SHOWN_ON: Partial<Record<RunnerToolName, (body: unknown) => ShownOn>> = {
   write_pass_case: caseShownOn,
   write_conclusion: caseShownOn,
   write_view: viewShownOn,
+  open_question: questionShownOn,
+  update_question: questionShownOn,
+  close_question: questionShownOn,
   write_cash_view: () => ({ seen: ["/research/cash"], also: [] }),
   write_screen: () => ({ seen: ["/research/screen"], also: [] }),
   write_summary: summaryShownOn,

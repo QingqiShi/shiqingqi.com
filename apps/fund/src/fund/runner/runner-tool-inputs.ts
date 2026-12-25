@@ -45,6 +45,10 @@ const EXPECTED_RETURN =
 const SEEN_AND_REWORDED =
   "The answer shows the investor's page with your words on it and names the other pages that carry them. Judge there how the text reads: its length, its paragraphs, what stands out. Until the session ends, on the same day, a call that changes nothing but the words puts them in this version, and reworded is then true. A call that changes anything else writes a new version.";
 
+/** What the tools that save a question say about the pictures in their answers. */
+const QUESTION_SEEN =
+  "The site shows findings and answer as Markdown. The answer also shows the investor's page with your words on it.";
+
 /** The figures that a condition of the fund's screen can name. Each name carries its unit. */
 export const SCREEN_MEASURES = [
   "market_value_usd",
@@ -190,7 +194,7 @@ export const RUNNER_TOOL_INPUTS = {
   },
   session_opening: {
     description:
-      "Returns what the portfolio manager's first message in this team session is made of, but for the fund's screen (get_screen): the scoreboard (as get_scoreboard gives it) and what changed since the previous session began. It lists the views held now, each with its confidence, and the stocks whose current case has no conclusion. What changed is the move of each holding and of each stock whose current case is own or watch, the versions of cases to own, the view versions and the cash views whose dates have arrived, the wrong-if conditions of current cases to own and the waiting-for conditions of current watch cases whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
+      "Returns what the portfolio manager's first message in this team session is made of, but for the fund's screen (get_screen): the scoreboard (as get_scoreboard gives it) and what changed since the previous session began. It lists the views held now, each with its confidence, the open questions, and the stocks whose current case has no conclusion. What changed is the move of each holding and of each stock whose current case is own or watch, the versions of cases to own, the view versions and the cash views whose dates have arrived, the wrong-if conditions of current cases to own and the waiting-for conditions of current watch cases whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It gives no shares, values or weights of the fund in any stock.",
     input: z.strictObject({}),
   },
   session_checks: {
@@ -489,6 +493,36 @@ export const RUNNER_TOOL_INPUTS = {
     description:
       "Records whether one version of a view was right or wrong, with a note on what showed it. A version can be scored from its checkOn date on, and only once. id is the id of the version, from get_views.",
     input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
+  },
+  open_question: {
+    description: `Opens a question that you have not settled: one whose answer decides your case on a stock or one of your views. Give symbol or view, the name of a view, and not both. A stock needs no case. question is the question, so that the investor understands it without reading the case. findings is what you know about it so far. The question stays open until close_question closes it, and the first message of each session lists the open ones. An open question holds back no case and no order. The answer is the stored question with its id. ${QUESTION_SEEN}`,
+    input: z.strictObject({
+      symbol: z.string().min(1).optional(),
+      view: z.string().min(1).optional(),
+      question: z.string(),
+      findings: z.string().optional(),
+    }),
+  },
+  update_question: {
+    description: `Replaces the findings of an open question: all that is known about it now, with the sources and the calculations, and what is still to find out. The first message of a later session gives only the question; get_questions returns the findings. question changes the words of the question, and only the session that opened it can do that, on the same day. id is the id of the question, from get_questions. The answer is the stored question. ${QUESTION_SEEN}`,
+    input: z.strictObject({
+      id: z.uuid(),
+      findings: z.string(),
+      question: z.string().optional(),
+    }),
+  },
+  close_question: {
+    description: `Closes an open question. result is answered when facts or your own calculation answer it, does_not_matter when your decision is the same whatever the answer is, and judged when no one can know the answer yet and you have judged it. answer says, for answered, the answer and what it rests on; for does_not_matter, why the decision stays the same; and for judged, which way you judge it, with the reasons in the case or the view. Until the session ends, on the same day, a second call for the same question replaces the result and the answer. After that a closed question stays as it is. The answer is the stored question. ${QUESTION_SEEN}`,
+    input: z.strictObject({
+      id: z.uuid(),
+      result: z.enum(["answered", "does_not_matter", "judged"]),
+      answer: z.string(),
+    }),
+  },
+  get_questions: {
+    description:
+      "Returns the questions that you opened on your cases and views. Without id, the tool returns two lists: the open questions in full, the oldest first, and the closed ones, the newest first, each with its result and without its findings and its answer. With id, it returns that question in full.",
+    input: z.strictObject({ id: z.uuid().optional() }),
   },
   write_cash_view: {
     description: `Writes a cash view: the judgement that keeps cash in the fund. Say what you expect the market to do and why, with a level where you can. checkOn is the date after today on which the view can be checked. Every view is kept. The server records the fund's cash share and the S&P 500's close at writing, so that the view can be judged against what the market did. ${SEEN_AND_REWORDED}`,

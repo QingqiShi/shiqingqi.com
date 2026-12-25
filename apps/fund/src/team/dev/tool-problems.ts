@@ -13,6 +13,7 @@ const READ_TOOLS = [
   "get_cash_views",
   "get_screen",
   "get_scoreboard",
+  "get_questions",
 ];
 
 /** The tools that write the fund's records and orders. */
@@ -29,6 +30,9 @@ const WRITE_TOOLS = [
   "write_cash_view",
   "score_cash_view",
   "write_screen",
+  "open_question",
+  "update_question",
+  "close_question",
 ];
 
 /** The tools of the former team, which no turn may have. */

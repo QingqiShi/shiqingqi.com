@@ -19,6 +19,9 @@ export const PROCESS = { day1Cut: 0, day1Resume: 1, day2: 2 } as const;
 /** A file that the portfolio manager keeps in its own folder. */
 export const ownFile = "notes/kept.md";
 export const ownText = "[scripted] a note kept in my own folder";
+/** A question that the PM opens on day 1 and does not close. */
+export const openQuestion =
+  "[scripted] How many customers renew for a second year?";
 export const reminder = "[scripted] check the quarterly filings";
 /** The view that the scripted cases rest on. */
 export const heldView = "new-markets";
@@ -232,6 +235,7 @@ export function scriptedPm({
       await aCase(tool, "AAPL", date, true);
       answers.set("order-aapl", await buy(tool, "AAPL", 2, date));
       answers.set("refused-no-case", await buy(tool, "NVDA", 2, date));
+      await tool("open_question", { symbol: "MSFT", question: openQuestion });
       await aCase(tool, "MSFT", date, false);
       answers.set("refused-no-bear-case", await buy(tool, "MSFT", 2, date));
       answers.set("refused-purchase-limit", await buy(tool, "AAPL", 200, date));

@@ -33,6 +33,7 @@ function depsFor(
     onBuiltInTool: (name) => builtIn.push(name),
     onSubagent: (event) => subagentEvents.push(event),
     subagents: new Set(),
+    startedBy: new Map(),
     toolNames: new Map(),
     results: { count: 0 },
   };
@@ -142,5 +143,50 @@ describe("readMessage", () => {
     ]);
     expect(builtIn).toEqual([]);
     expect(deps.subagents.size).toBe(0);
+  });
+
+  it("knows a sub-agent that a message set to work again by the call that first started it", () => {
+    const events: SubagentEvent[] = [];
+    const deps = depsFor([], events);
+    const task = (subtype: string, call: string) =>
+      message({
+        type: "system",
+        subtype,
+        task_id: "task-research",
+        tool_use_id: call,
+        ...(subtype === "task_started"
+          ? {
+              description: "Rates research",
+              subagent_type: "researcher",
+              task_type: "local_agent",
+            }
+          : { status: "completed", output_file: "", summary: "" }),
+      });
+    // The order and the ids are those of Claude Agent SDK 0.3.354.
+    const stream = [
+      task("task_started", "call-agent"),
+      task("task_notification", "call-agent"),
+      task("task_started", "call-send"),
+      assistant("call-agent", [
+        { type: "tool_use", id: "call-search", name: "WebSearch", input: {} },
+      ]),
+      task("task_notification", "call-send"),
+    ];
+
+    for (const each of stream) readMessage(each, deps);
+
+    const start = {
+      kind: "start",
+      id: "call-agent",
+      type: "researcher",
+      about: "Rates research",
+    };
+    expect(events).toEqual([
+      start,
+      { kind: "end", id: "call-agent" },
+      start,
+      { kind: "tool", id: "call-agent", name: "WebSearch" },
+      { kind: "end", id: "call-agent" },
+    ]);
   });
 });

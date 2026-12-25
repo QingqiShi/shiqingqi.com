@@ -11,6 +11,7 @@ export const BUILT_IN_TOOLS: readonly string[] = [
   "WebFetch",
   "Skill",
   "Agent",
+  "SendMessage",
 ];
 
 /** Whether an agent session with these built-in tools gets a browser. It comes with the real web search, so a scenario with stand-ins has none. */

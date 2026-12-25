@@ -5,6 +5,7 @@ import {
   type McpSdkServerConfigWithInstance,
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
 import { AgentBrowsers } from "./agent-browsers.ts";
 import { agentEnv } from "./agent-env.ts";
 import { hasBrowser } from "./agent-tools.ts";
@@ -58,6 +59,8 @@ export class SdkAgentSessions implements AgentSessions {
   /** Each agent session's window and the tokens at which it compacts, once the agent session has told them. */
   readonly #limits = new Map<string, { window: number; compactAt: number }>();
   readonly #compactions = new Map<string, number>();
+  /** The call of the Agent tool that started each sub-agent, by the sub-agent's id. A message to a sub-agent that has ended starts it again. */
+  readonly #startedBy = new Map<string, string>();
   #fatal: Error | undefined;
   readonly #stopped: Promise<void>;
   #onStop: () => void = () => {};
@@ -133,6 +136,20 @@ export class SdkAgentSessions implements AgentSessions {
       }
       return Promise.resolve({});
     };
+    // SendMessage also reaches the other Claude sessions on this Mac, the user's own included.
+    const keepToSubagents: HookCallback = (input) =>
+      Promise.resolve(
+        input.hook_event_name === "PreToolUse" &&
+          !this.#startedBy.has(recipientOf(input.tool_input))
+          ? {
+              hookSpecificOutput: {
+                hookEventName: "PreToolUse",
+                permissionDecision: "deny",
+                permissionDecisionReason: `You can send a message only to a sub-agent that you started, by its id. ${this.#startedBy.size === 0 ? "There is none now." : `The ids are: ${[...this.#startedBy.keys()].join(", ")}.`} A sub-agent from before an interruption of the session is gone.`,
+              },
+            }
+          : {},
+      );
     const closeBrowser: HookCallback = async (input) => {
       if (input.hook_event_name === "SubagentStop") {
         await browsers?.close(input.agent_id);
@@ -200,7 +217,10 @@ export class SdkAgentSessions implements AgentSessions {
           },
           // `disableAllHooks` turns off the hooks of settings files and plugins, not these.
           hooks: {
-            PreToolUse: [{ hooks: [noteCaller] }],
+            PreToolUse: [
+              { hooks: [noteCaller] },
+              { matcher: "SendMessage", hooks: [keepToSubagents] },
+            ],
             SubagentStop: [{ hooks: [closeBrowser] }],
           },
           agents: subagents(preset, browsers !== undefined),
@@ -233,7 +253,7 @@ export class SdkAgentSessions implements AgentSessions {
         }
         if (startedId !== undefined && startsSubagent(message)) {
           transcripts?.watch(agent.id, message.task_id, {
-            id: message.tool_use_id,
+            id: startCall(message, this.#startedBy),
             startedBy: startedId,
           });
         }
@@ -268,6 +288,7 @@ export class SdkAgentSessions implements AgentSessions {
           onBuiltInTool: call.onBuiltInTool,
           onSubagent: call.onSubagent,
           subagents: begun,
+          startedBy: this.#startedBy,
           toolNames,
           results,
         });
@@ -333,6 +354,29 @@ function startsSubagent(message: SDKMessage): message is SubagentStart {
   );
 }
 
+const recipientSchema = z.object({ to: z.string() });
+
+/** Whom a call of SendMessage is for; empty when the call does not say. */
+function recipientOf(input: unknown): string {
+  return recipientSchema.safeParse(input).data?.to ?? "";
+}
+
+/**
+ * The call of the Agent tool that started the sub-agent, which is what its
+ * own messages, its transcript and the site know it by. When a message sets
+ * the sub-agent to work again, the start names the call of SendMessage
+ * instead. The first start of each sub-agent is noted in `startedBy`.
+ */
+function startCall(
+  { task_id: id, tool_use_id: call }: SubagentStart,
+  startedBy: Map<string, string>,
+): string {
+  const first = startedBy.get(id);
+  if (first !== undefined) return first;
+  startedBy.set(id, call);
+  return call;
+}
+
 /** What `readMessage` counts with. */
 export interface ReadDeps {
   agentId: string;
@@ -343,6 +387,8 @@ export interface ReadDeps {
   onSubagent: AgentSessionCall["onSubagent"];
   /** The sub-agents of this attempt that began and have not ended, by the id of the call that started each. */
   subagents: Set<string>;
+  /** The call of the Agent tool that started each sub-agent, by the sub-agent's id. */
+  startedBy: Map<string, string>;
   /** The name of each tool call by its id, as it was counted. */
   toolNames: Map<string, string>;
   /** The results that this attempt of the turn gave so far. */
@@ -356,7 +402,8 @@ export interface ReadDeps {
  * A message from a subagent names the agent's call that started it. Its tool
  * calls count as `subagent:<tool>`, and go to `onSubagent`, never to
  * `onBuiltInTool`. A subagent begins and ends with a task of the agent
- * session; other tasks, such as a command run in the background, are not
+ * session, and begins again when the agent sends it a message; other tasks,
+ * such as a command run in the background, are not
  * subagents.
  *
  * Only the agent's own session gives a result. At a result, it returns why
@@ -375,6 +422,7 @@ export function readMessage(
     onBuiltInTool,
     onSubagent,
     subagents,
+    startedBy,
     toolNames,
     results,
   }: ReadDeps,
@@ -415,19 +463,19 @@ export function readMessage(
     }
     case "system": {
       if (startsSubagent(message)) {
-        subagents.add(message.tool_use_id);
+        const id = startCall(message, startedBy);
+        subagents.add(id);
         onSubagent({
           kind: "start",
-          id: message.tool_use_id,
+          id,
           type: message.subagent_type ?? "",
           about: message.description,
         });
-      } else if (
-        message.subtype === "task_notification" &&
-        message.tool_use_id !== undefined &&
-        subagents.delete(message.tool_use_id)
-      ) {
-        onSubagent({ kind: "end", id: message.tool_use_id });
+      } else if (message.subtype === "task_notification") {
+        const id = startedBy.get(message.task_id);
+        if (id !== undefined && subagents.delete(id)) {
+          onSubagent({ kind: "end", id });
+        }
       }
       return undefined;
     }
