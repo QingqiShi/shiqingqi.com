@@ -40,10 +40,10 @@ export default defineConfig({
    * web-server-error-reporter fails the run if web-server-with-error-log.mjs
    * caught a server error, alongside whichever reporter renders results. */
   reporter: [
-    process.env.CI ? ["blob"] : ["html", { open: "never" }],
-    // html and blob write only to disk, so without a terminal reporter a
-    // global error (for example a webServer startup failure) shows nowhere
-    // and the run fails silently.
+    ["html", { open: "never" }],
+    // html writes only to disk, so without a terminal reporter a global
+    // error (for example a webServer startup failure) shows nowhere and the
+    // run fails silently.
     ["line"],
     // The timestamp must come from config evaluation, which happens before
     // the webServer starts. The reporter's own onBegin fires after the
@@ -90,9 +90,8 @@ export default defineConfig({
   ],
 
   webServer: {
-    // On CI the app is built once in a dedicated job and its output is
-    // downloaded into each shard, so the script only starts it. Locally it
-    // builds when the build is stale.
+    // On CI a step before this one builds the app, so the script only starts
+    // it. Locally it builds when the build is stale.
     command: "tsx e2e/serve-e2e.ts",
     url: baseURL,
     // Playwright merges this object onto process.env rather than replacing

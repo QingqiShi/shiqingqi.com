@@ -1,28 +1,27 @@
-import { PGlite } from "@electric-sql/pglite";
 import { poolOn, watchPool } from "@tuja/server-db/testing/watch-pool";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { schema, users } from "#src/assistant/db/schema.ts";
-import { loadMigratedDataDir } from "#src/assistant/db/testing/load-migrated-data-dir.ts";
+import { testDatabases } from "#src/assistant/db/testing/create-test-db.ts";
 import type { AssistantDb } from "#src/assistant/db/types.ts";
 import { assistantAuthConfig } from "./make-assistant-auth.ts";
 import { resolveSession } from "./resolve-session.ts";
 
-let pglite: PGlite;
+let database: Awaited<ReturnType<typeof testDatabases.open>>;
 let served: Awaited<ReturnType<typeof poolOn>>;
 let watched: ReturnType<typeof watchPool>;
 let db: AssistantDb;
 
 beforeAll(async () => {
-  pglite = await PGlite.create({ loadDataDir: await loadMigratedDataDir() });
-  served = await poolOn(pglite);
+  database = await testDatabases.open();
+  served = await poolOn(database.client);
   watched = watchPool(served.pool);
   db = drizzle({ client: served.pool, schema });
 });
 
 afterAll(async () => {
   await served.close();
-  await pglite.close();
+  await database.close();
 });
 
 // A regression test: drizzle's transaction kept the connection when BEGIN

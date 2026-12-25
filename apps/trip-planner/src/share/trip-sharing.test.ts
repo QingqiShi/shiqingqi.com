@@ -1,12 +1,8 @@
-import { PGlite } from "@electric-sql/pglite";
 import { sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { users } from "#src/db/auth-schema.ts";
-import { schema, tripInvites, tripMembers, trips } from "#src/db/schema.ts";
-import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
-import type { TripsDb } from "#src/db/types.ts";
+import { tripInvites, tripMembers, trips } from "#src/db/schema.ts";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { importTrip } from "#src/trips/import-trip.ts";
 import { readTrips } from "#src/trips/read-trips.ts";
@@ -17,8 +13,7 @@ import { tripSharing } from "./trip-sharing.ts";
 const NOW = new Date("2026-11-17T09:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-let client: PGlite;
-let db: TripsDb;
+let db: TestDb;
 let owner: string;
 let lisbon: string;
 let porto: string;
@@ -46,11 +41,7 @@ async function rolesOf(userId: string) {
 }
 
 beforeAll(async () => {
-  client = await PGlite.create();
-  db = drizzle({ client, schema });
-  await migrate(drizzle({ client }), {
-    migrationsFolder: TRIPS_MIGRATIONS_FOLDER,
-  });
+  db = await createTestDb();
   owner = await addUser();
   lisbon = crypto.randomUUID();
   porto = crypto.randomUUID();
@@ -62,7 +53,7 @@ beforeAll(async () => {
   ]);
 });
 
-afterAll(() => client.close());
+afterAll(() => db.close());
 
 it("makes the user who accepts an invite an editor of that trip only, and only once", async () => {
   const { token } = await newInvite(lisbon);

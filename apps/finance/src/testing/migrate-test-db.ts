@@ -1,10 +1,6 @@
-import { loadMigratedDataDir } from "../finance/db/testing/load-migrated-data-dir.ts";
+import { loadMigratedDataDir } from "@tuja/server-db/testing/load-migrated-data-dir";
+import { FINANCE_MIGRATIONS_FOLDER } from "../finance/db/finance-migrations-folder.ts";
 
-/**
- * Migrates the test database once, before the test workers start. Otherwise
- * each worker that finds no cached database migrates its own, all at the same
- * time.
- */
 export default async function migrateTestDb() {
-  await loadMigratedDataDir();
+  await loadMigratedDataDir(FINANCE_MIGRATIONS_FOLDER);
 }

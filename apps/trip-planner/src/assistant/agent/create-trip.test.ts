@@ -1,14 +1,9 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { emptyUse } from "#src/ai/empty-use.ts";
 import { conversations } from "#src/assistant/store/conversations.ts";
 import { users } from "#src/db/auth-schema.ts";
-import { schema } from "#src/db/schema.ts";
-import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
-import type { TripsDb } from "#src/db/types.ts";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { readTrips } from "#src/trips/read-trips.ts";
 import { callAgentTool } from "./agent-tool.ts";
@@ -18,18 +13,13 @@ import { researchTools } from "./research/research-tools.ts";
 import { tripTools } from "./trip-tools.ts";
 import type { TurnContext } from "./turn-context.ts";
 
-let client: PGlite;
-let db: TripsDb;
+let db: TestDb;
 
 beforeAll(async () => {
-  client = await PGlite.create();
-  db = drizzle({ client, schema });
-  await migrate(drizzle({ client }), {
-    migrationsFolder: TRIPS_MIGRATIONS_FOLDER,
-  });
+  db = await createTestDb();
 });
 
-afterAll(() => client.close());
+afterAll(() => db.close());
 
 const unexpectedFileReader: FileReader = () =>
   Promise.reject(new Error("unexpected"));

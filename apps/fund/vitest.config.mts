@@ -10,6 +10,9 @@ import { babelPlugins } from "./babel-plugins.mjs";
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const domTests = ["src/**/*.test.tsx", "src/**/*.dom.test.ts"];
+// `vi.mock` of a package has no effect in a worker where an earlier test file
+// loaded that package.
+const isolatedTests = "src/**/*.isolated.test.ts";
 
 export default defineConfig({
   plugins: [
@@ -46,6 +49,7 @@ export default defineConfig({
     // runner can need far more than the 10 s default.
     testTimeout: 30_000,
     hookTimeout: 120_000,
+    globalSetup: ["./src/testing/migrate-test-db.ts"],
     exclude: [
       "src/**/*.eval.ts",
       "**/node_modules/**",
@@ -69,8 +73,21 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
+          // A new worker for each file spends more time on loading the
+          // packages than on the tests. Vitest still loads our own modules
+          // again for each file, and the setup file gives back the globals.
+          isolate: false,
+          setupFiles: [require.resolve("@tuja/test-support/shared-worker")],
           include: ["src/**/*.test.ts"],
-          exclude: domTests,
+          exclude: [...domTests, isolatedTests],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "isolated",
+          environment: "node",
+          include: [isolatedTests],
         },
       },
     ],

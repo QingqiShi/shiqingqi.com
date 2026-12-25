@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { buffer } from "node:stream/consumers";
 import type { Page } from "@playwright/test";
 import sharp from "sharp";
 import { lastCompleteWeekEnd } from "../src/finance/reports/last-complete-week-end.ts";
@@ -11,8 +11,9 @@ async function saveImage(page: Page, label: string) {
     page.waitForEvent("download"),
     page.getByRole("button", { name: label, exact: true }).click(),
   ]);
-  const path = await download.path();
-  return readFile(path);
+  // CI connects to a browser in a container, whose files this process cannot
+  // open by path.
+  return buffer(await download.createReadStream());
 }
 
 test.describe("Report share image in WebKit", () => {

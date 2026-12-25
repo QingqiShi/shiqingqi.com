@@ -59,6 +59,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: "dom",
+          // A new VM context for each file starts jsdom faster than a new worker.
+          pool: "vmThreads",
           environment: require.resolve("@tuja/test-support/jsdom-web-storage"),
           setupFiles: ["./src/testing/test-setup.ts"],
           include: domTests,

@@ -15,6 +15,21 @@ const jsdomWebStorage: Environment = {
     Reflect.deleteProperty(globalThis, "sessionStorage");
     return jsdom.setup(global, options);
   },
+  // The `vmThreads` pool calls this instead. The scope is new, so it has
+  // jsdom's web storage, but it does not have the web streams of Node, which
+  // jsdom does not implement.
+  async setupVM(options) {
+    if (!jsdom.setupVM) throw new Error("Vitest's jsdom cannot run in a VM.");
+    const vm = await jsdom.setupVM(options);
+    Object.assign(vm.getVmContext(), {
+      ReadableStream,
+      WritableStream,
+      TransformStream,
+      TextDecoderStream,
+      TextEncoderStream,
+    });
+    return vm;
+  },
 };
 
 export default jsdomWebStorage;

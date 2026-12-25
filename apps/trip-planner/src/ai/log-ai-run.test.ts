@@ -1,29 +1,20 @@
-import { PGlite } from "@electric-sql/pglite";
 import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { users } from "#src/db/auth-schema.ts";
-import { aiRuns, schema } from "#src/db/schema.ts";
-import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
-import type { TripsDb } from "#src/db/types.ts";
+import { aiRuns } from "#src/db/schema.ts";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { writeTrips } from "#src/trips/write-trips.ts";
 import { emptyUse } from "./empty-use.ts";
 import { logAiRun, type AiRun } from "./log-ai-run.ts";
 
-let client: PGlite;
-let db: TripsDb;
+let db: TestDb;
 
 beforeAll(async () => {
-  client = await PGlite.create();
-  db = drizzle({ client, schema });
-  await migrate(drizzle({ client }), {
-    migrationsFolder: TRIPS_MIGRATIONS_FOLDER,
-  });
+  db = await createTestDb();
 });
 
-afterAll(() => client.close());
+afterAll(() => db.close());
 
 async function addUser() {
   const [{ id }] = await db

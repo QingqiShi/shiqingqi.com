@@ -1,0 +1,51 @@
+name: Find out if a change reaches an app
+description: >-
+  Tells if the change of this run reaches an app. Check out the repository with
+  `fetch-depth: 2` first. Each job asks for itself, because a job that the
+  others wait for adds its whole start-up time to the run.
+inputs:
+  app:
+    description: The package name of the app.
+    required: true
+outputs:
+  affected:
+    description: "`true` or `false`. Always `true` on a push to the default branch."
+    value: ${{ steps.affected.outputs.affected }}
+runs:
+  using: composite
+  steps:
+    - id: affected
+      # On a pull request, HEAD is the merge commit, so HEAD^1 is the base
+      # branch. turbo marks an app as affected when the app or a package it
+      # uses changes. turbo does not mark the apps for most files outside
+      # apps and packages, such as this workflow or the scripts that the
+      # Playwright configs use. Thus a change to such a file tests all apps.
+      # pnpm-lock.yaml is an exception: turbo compares the lockfile for each
+      # package, and marks only the packages whose dependencies changed. A
+      # change to the dependencies of the root package marks all packages.
+      shell: bash
+      env:
+        APP: ${{ inputs.app }}
+      run: |
+        set -euo pipefail
+        if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+          echo "affected=true" | tee -a "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        # In a container, another user owns the checkout, and git refuses it.
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        outside=$(git diff --name-only HEAD^1 HEAD -- . ':!apps' ':!packages' ':!pnpm-lock.yaml')
+        echo "Changed outside apps, packages and the lockfile: ${outside:-none}"
+        if [ -n "$outside" ]; then
+          echo "affected=true" | tee -a "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        turbo=$(node -p 'require("./package.json").devDependencies.turbo')
+        affected=$(TURBO_SCM_BASE=HEAD^1 TURBO_SCM_HEAD=HEAD npx --yes "turbo@$turbo" ls --affected --output=json \
+          | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(d.packages.items.map((p)=>p.name).join(" "))')
+        echo "turbo affected: $affected"
+        if [[ " $affected " == *" $APP "* ]]; then
+          echo "affected=true" | tee -a "$GITHUB_OUTPUT"
+        else
+          echo "affected=false" | tee -a "$GITHUB_OUTPUT"
+        fi

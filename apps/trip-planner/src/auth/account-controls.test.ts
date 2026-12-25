@@ -1,14 +1,9 @@
-import { PGlite } from "@electric-sql/pglite";
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
 import type { Email } from "@tuja/server-email/types";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { passkeys, recoveries, users } from "#src/db/auth-schema.ts";
-import { schema } from "#src/db/schema.ts";
-import { TRIPS_MIGRATIONS_FOLDER } from "#src/db/trips-migrations-folder.ts";
-import type { TripsDb } from "#src/db/types.ts";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { makeTripsAuth, type AuthHandlers } from "./make-trips-auth.ts";
 import { tripsSessionCookie } from "./trips-session-cookie.ts";
 
@@ -18,18 +13,13 @@ type Authenticator = ReturnType<typeof createSoftwareAuthenticator>;
 type Options = Parameters<Authenticator["register"]>[0] &
   Parameters<Authenticator["authenticate"]>[0];
 
-let client: PGlite;
-let db: TripsDb;
+let db: TestDb;
 let handlers: AuthHandlers;
 const sent: Email[] = [];
 const afterTasks: Promise<void>[] = [];
 
 beforeAll(async () => {
-  client = await PGlite.create();
-  db = drizzle({ client, schema });
-  await migrate(drizzle({ client }), {
-    migrationsFolder: TRIPS_MIGRATIONS_FOLDER,
-  });
+  db = await createTestDb();
   handlers = makeTripsAuth({
     getDb: () => db,
     now: () => new Date(),
@@ -50,7 +40,7 @@ beforeAll(async () => {
   });
 });
 
-afterAll(() => client.close());
+afterAll(() => db.close());
 
 interface Answer {
   error?: string;
