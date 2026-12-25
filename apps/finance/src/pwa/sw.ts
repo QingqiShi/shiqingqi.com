@@ -44,10 +44,16 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (!isFinancePrecacheMessage(event.data)) return;
   event.waitUntil(
-    precacheFinancePages(event.data.paths, {
-      origin: self.location.origin,
-      cacheStorage: caches,
-      fetch: (input, init) => fetch(input, init),
-    }),
+    Promise.all([
+      // `clientsClaim` runs once, when this worker becomes active. It can miss
+      // a page that is loading at that moment, and that page then sends its
+      // requests past this worker, so no Report it opens is stored.
+      self.clients.claim(),
+      precacheFinancePages(event.data.paths, {
+        origin: self.location.origin,
+        cacheStorage: caches,
+        fetch: (input, init) => fetch(input, init),
+      }),
+    ]),
   );
 });
