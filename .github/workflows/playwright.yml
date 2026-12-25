@@ -197,7 +197,7 @@ jobs:
     # retention, so a report can be reconstructed by re-running this job if needed.
     # This job is not a required status check, so skipping it on green blocks
     # nothing.
-    if: ${{ needs.test.result == 'failure' }}
+    if: ${{ !cancelled() && needs.test.result == 'failure' }}
     needs: [test]
     runs-on: ubuntu-latest
     steps:
@@ -323,7 +323,7 @@ jobs:
   finance-merge-reports:
     permissions:
       contents: read
-    if: ${{ needs.finance-test.result == 'failure' }}
+    if: ${{ !cancelled() && needs.finance-test.result == 'failure' }}
     needs: [finance-test]
     runs-on: ubuntu-latest
     steps:
