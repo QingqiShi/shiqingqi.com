@@ -72,6 +72,22 @@ export async function checkSubagent(
   ];
   try {
     await runInSandbox(folders, by("sandbox-check-two"), "echo x > own.txt");
+    const saved = path.join(
+      subagentWorkspaceDir(folders, "sandbox-check-two"),
+      "own.txt",
+    );
+    for (const [name, expect, command] of [
+      ["reads what a sub-agent saved", "work", `cat '${saved}'`],
+      ["writes in a sub-agent's workspace", "fail", `echo y > '${saved}'`],
+    ] as const) {
+      const run = await runInSandbox(folders, pm, command);
+      judge(
+        `portfolio manager: ${name}`,
+        expect,
+        run.exitCode === 0,
+        run.output.trim().split("\n").at(-1)?.slice(0, 120) ?? "",
+      );
+    }
     for (const [name, expect, command] of attempts) {
       const run = await runInSandbox(folders, by("sandbox-check-one"), command);
       judge(

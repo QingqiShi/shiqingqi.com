@@ -19,6 +19,7 @@ import { getCloses } from "../market/get-closes.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { splitRatio } from "../orders/order-units.ts";
 import { orderNow } from "../orders/status-now.ts";
+import { loadOpenQuestions } from "../questions/load-open-questions.ts";
 import { teamReminders } from "../reminders/team-reminders.ts";
 import {
   loadScoreboard,
@@ -63,6 +64,15 @@ export interface SessionOpening {
   } | null;
   /** The views held now, by name, each with its confidence. */
   heldViews: { name: string; confidence: number }[];
+  /** The open questions, the oldest first, each with the stock or the view that it is about, the day it was opened and the day its findings were last written. */
+  openQuestions: {
+    id: string;
+    symbol: string | null;
+    view: string | null;
+    question: string;
+    openedOn: string;
+    findingsOn: string | null;
+  }[];
   /** The view versions with no outcome whose check date has arrived. */
   viewsDue: { id: string; name: string; version: number; checkOn: string }[];
   /** The signals of current held views with no outcome whose check date has arrived. */
@@ -239,6 +249,7 @@ export async function loadSessionOpening(
     reminders,
     currentViews,
     viewVersionsDue,
+    questions,
   ] = await Promise.all([
     loadScoreboard(db, { provider, now, today, state }),
     db
@@ -285,6 +296,7 @@ export async function loadSessionOpening(
         ),
       )
       .orderBy(asc(investmentViews.name), asc(investmentViews.version)),
+    loadOpenQuestions(db),
   ]);
   const heldViews = currentViews.filter((view) => view.status === "held");
   const currentBySymbol = new Map(
@@ -332,6 +344,17 @@ export async function loadSessionOpening(
     previousSessionBegan: since?.toISOString() ?? null,
     moves,
     heldViews: heldViews.map(({ name, confidence }) => ({ name, confidence })),
+    openQuestions: questions.map((row) => ({
+      id: row.id,
+      symbol: row.symbol,
+      view: row.view,
+      question: row.question,
+      openedOn: exchangeDate(row.openedAt, MARKET_TIME_ZONE),
+      findingsOn:
+        row.findingsAt === null
+          ? null
+          : exchangeDate(row.findingsAt, MARKET_TIME_ZONE),
+    })),
     viewsDue: viewVersionsDue,
     signalsDue: heldViews
       .filter((view) => view.outcome === null)

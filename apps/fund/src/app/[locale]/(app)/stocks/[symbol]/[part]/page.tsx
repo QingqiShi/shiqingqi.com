@@ -28,6 +28,7 @@ import { CaseVersion } from "#src/fund/ui/case-version.tsx";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { LivePrices } from "#src/fund/ui/live-prices.tsx";
 import { PositionFigures } from "#src/fund/ui/position-figures.tsx";
+import { QuestionList } from "#src/fund/ui/question-list.tsx";
 import { OutcomeBadge } from "#src/fund/ui/scenario-stats.tsx";
 import { ShowOlderButton } from "#src/fund/ui/show-older-button.tsx";
 import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
@@ -35,6 +36,10 @@ import { Today } from "#src/fund/ui/today.tsx";
 import { TradeLogList } from "#src/fund/ui/trade-log-list.tsx";
 import { WrittenText } from "#src/fund/ui/written-text.tsx";
 import { loadFundNow, type FundNow } from "#src/fund/views/load-fund-state.ts";
+import {
+  loadQuestionsPage,
+  questionTexts,
+} from "#src/fund/views/load-questions-page.ts";
 import {
   loadStockReason,
   loadStockVersions,
@@ -54,7 +59,14 @@ interface Props {
   searchParams: Promise<{ show?: string | string[] }>;
 }
 
-const PARTS = ["reason", "signals", "bear", "trades", "versions"] as const;
+const PARTS = [
+  "reason",
+  "signals",
+  "bear",
+  "trades",
+  "versions",
+  "questions",
+] as const;
 type Part = (typeof PARTS)[number];
 
 function partOf(raw: string): Part {
@@ -70,6 +82,7 @@ function partTitles(): Record<Part, string> {
     bear: t({ en: "What the other side says", zh: "反方怎么说" }),
     trades: t({ en: "Trades", zh: "买卖记录" }),
     versions: t({ en: "How the reason changed", zh: "历次版本" }),
+    questions: t({ en: "Open questions", zh: "待查问题" }),
   };
 }
 
@@ -239,6 +252,16 @@ async function versionsPart(
       };
 }
 
+async function questionsPart(symbol: string): Promise<LoadedPart | null> {
+  const questions = await loadQuestionsPage(getFundDb(), { symbol });
+  return questions.open.length + questions.closed.length === 0
+    ? null
+    : {
+        content: <QuestionList questions={questions} hasSubject={false} />,
+        texts: questionTexts(questions),
+      };
+}
+
 /** A part of the stock's page, with `lines` lines of its trades; null when the stock has no such part. */
 async function loadPart(
   part: Part,
@@ -248,6 +271,7 @@ async function loadPart(
 ): Promise<LoadedPart | null> {
   if (part === "trades") return tradesPart(symbol, now, lines);
   if (part === "versions") return versionsPart(symbol, now);
+  if (part === "questions") return questionsPart(symbol);
   if (part === "reason") return reasonPart(symbol, now);
   return casePart(part, symbol);
 }

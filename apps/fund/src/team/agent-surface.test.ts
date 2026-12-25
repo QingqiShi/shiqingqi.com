@@ -145,6 +145,16 @@ const facts: OpeningFacts = {
     stocks: [{ symbol: "ACME", held: true, decision: "own", movePct: -6.2 }],
   },
   heldViews: [{ name: "kiosk-demand", confidence: 0.6 }],
+  openQuestions: [
+    {
+      id: "00000000-0000-4000-8000-000000000001",
+      symbol: "KIOSK",
+      view: null,
+      question: "[made-up] Who pays for the kiosks?",
+      openedOn: "2026-07-01",
+      findingsOn: null,
+    },
+  ],
   viewsDue: [
     { id: "w1", name: "kiosk-demand", version: 1, checkOn: "2026-11-24" },
   ],
@@ -276,6 +286,10 @@ describe("what the portfolio manager sees", () => {
         "get_cases",
         "get_views",
         "get_cash_views",
+        "open_question",
+        "update_question",
+        "close_question",
+        "get_questions",
         "get_scoreboard",
         "place_order",
         "cancel_order",

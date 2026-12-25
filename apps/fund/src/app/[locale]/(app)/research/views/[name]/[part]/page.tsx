@@ -10,9 +10,14 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import type { ViewRecord } from "#src/fund/decisions/load-current-views.ts";
 import { CaseAgainst, ConditionList } from "#src/fund/ui/case-reason.tsx";
 import { viewConditions } from "#src/fund/ui/case-signals.ts";
+import { QuestionList } from "#src/fund/ui/question-list.tsx";
 import { TeamProse } from "#src/fund/ui/team-prose.tsx";
 import { ViewChain } from "#src/fund/ui/view-chain.tsx";
 import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
+import {
+  loadQuestionsPage,
+  questionTexts,
+} from "#src/fund/views/load-questions-page.ts";
 import { loadView } from "#src/fund/views/load-view.ts";
 import { PageStack } from "#src/shell/page-stack.tsx";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
@@ -22,7 +27,14 @@ interface Props {
   params: Promise<{ locale: string; name: string; part: string }>;
 }
 
-const PARTS = ["claim", "chain", "signals", "counter", "market"] as const;
+const PARTS = [
+  "claim",
+  "chain",
+  "signals",
+  "counter",
+  "market",
+  "questions",
+] as const;
 type Part = (typeof PARTS)[number];
 
 function partOf(raw: string): Part {
@@ -38,6 +50,7 @@ function partTitles(): Record<Part, string> {
     signals: t({ en: "What would show it wrong", zh: "什么信号说明错了" }),
     counter: t({ en: "What the other side says", zh: "反方怎么说" }),
     market: t({ en: "What the market thinks", zh: "市场怎么看" }),
+    questions: t({ en: "Open questions", zh: "待查问题" }),
   };
 }
 
@@ -48,10 +61,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** What a part of the view shows, and the texts of the team in it; null when the view has no such part. */
-function contentOf(
+async function contentOf(
   part: Part,
   view: ViewRecord,
-): { texts: unknown; content: ReactNode } | null {
+): Promise<{ texts: unknown; content: ReactNode } | null> {
   switch (part) {
     case "claim":
       return {
@@ -87,6 +100,17 @@ function contentOf(
         texts: view.marketBelieves,
         content: <TeamProse>{view.marketBelieves}</TeamProse>,
       };
+    case "questions": {
+      const questions = await loadQuestionsPage(getFundDb(), {
+        view: view.name,
+      });
+      return questions.open.length + questions.closed.length === 0
+        ? null
+        : {
+            texts: questionTexts(questions),
+            content: <QuestionList questions={questions} hasSubject={false} />,
+          };
+    }
   }
 }
 
@@ -98,7 +122,7 @@ export default async function Page({ params }: Props) {
   await openPage(locale, `${viewPagePath(name)}/${part}`);
   const view = await loadView(getFundDb(), name);
   if (view === null) notFound();
-  const shown = contentOf(part, view);
+  const shown = await contentOf(part, view);
   if (shown === null) notFound();
   const seed = await loadTeamTextSeed(locale, shown.texts);
   const title = partTitles()[part];

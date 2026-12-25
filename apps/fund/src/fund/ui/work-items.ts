@@ -11,6 +11,9 @@ type Of<K extends TranscriptEntry["kind"]> = Extract<
 
 const caseInput = z.object({ symbol: z.string(), conclusion: z.string() });
 
+/** What the manager says to a sub-agent that it sets to work again. */
+const messageInput = z.object({ message: z.string() });
+
 const DECISIONS = {
   write_own_case: "own",
   write_watch_case: "watch",
@@ -28,6 +31,8 @@ const DECIDED = {
     status: z.string(),
     claim: z.string(),
   }),
+  open_question: z.object({ question: z.string() }),
+  close_question: z.object({ answer: z.string() }),
   write_cash_view: z.object({ view: z.string() }),
   write_screen: z.object({ reason: z.string() }),
   write_summary: z.object({ text: z.string() }),
@@ -55,7 +60,16 @@ export type Decision =
       dropped: boolean;
       text: string;
     }
-  | { kind: "cash" | "screen" | "summary" | "cancel"; text: string }
+  | {
+      kind:
+        | "questionOpened"
+        | "questionClosed"
+        | "cash"
+        | "screen"
+        | "summary"
+        | "cancel";
+      text: string;
+    }
   | {
       kind: "order";
       side: "buy" | "sell";
@@ -64,7 +78,7 @@ export type Decision =
       limitPrice: number;
     };
 
-/** One moment of a session's work: words that an agent thought or wrote, a sub-agent that the manager sent, or something that it settled. */
+/** One moment of a session's work: words that an agent thought or wrote, a sub-agent that the manager sent or asked again, or something that it settled. */
 export type WorkItem = {
   id: string;
   /** Epoch milliseconds. */
@@ -77,6 +91,7 @@ export type WorkItem = {
       subagent: StartedSubagent | null;
     }
   | { kind: "sent"; subagent: StartedSubagent }
+  | { kind: "askedAgain"; text: string }
   | { kind: "decided"; decision: Decision }
 );
 
@@ -119,6 +134,18 @@ function decisionOf({ name, input }: Of<"tool_use">): Decision | null {
             dropped: data.status === "dropped",
             text: data.claim,
           };
+    }
+    case "open_question": {
+      const { data } = DECIDED[name].safeParse(input);
+      return data === undefined
+        ? null
+        : { kind: "questionOpened", text: data.question };
+    }
+    case "close_question": {
+      const { data } = DECIDED[name].safeParse(input);
+      return data === undefined
+        ? null
+        : { kind: "questionClosed", text: data.answer };
     }
     case "write_cash_view": {
       const { data } = DECIDED[name].safeParse(input);
@@ -167,7 +194,9 @@ export function feedEntries(
       case "thinking":
         return entry.text.trim() === "" ? [] : [entry];
       case "tool_use":
-        return entry.name in DECIDED || subagentOf(entry) !== null
+        return entry.name in DECIDED ||
+          entry.name === "SendMessage" ||
+          subagentOf(entry) !== null
           ? [entry]
           : [];
       case "tool_result":
@@ -181,7 +210,7 @@ export function feedEntries(
 /**
  * The moments of the transcripts of one session, oldest first: what the
  * manager and its sub-agents thought and wrote, each sub-agent that the
- * manager sent, and what it settled. A judgement or an order is a moment
+ * manager sent, each message that set one to work again, and what it settled. A judgement or an order is a moment
  * only once the server took it.
  */
 export function workItems(
@@ -209,6 +238,12 @@ export function workItems(
       if (entry.kind !== "tool_use" || subagent !== null) return [];
       const sent = subagentOf(entry);
       if (sent !== null) return [{ ...base, kind: "sent", subagent: sent }];
+      if (entry.name === "SendMessage") {
+        const { data } = messageInput.safeParse(entry.input);
+        return data === undefined || !taken.has(entry.id)
+          ? []
+          : [{ ...base, kind: "askedAgain", text: data.message }];
+      }
       const decision = taken.has(entry.id) ? decisionOf(entry) : null;
       return decision === null ? [] : [{ ...base, kind: "decided", decision }];
     });

@@ -7,9 +7,11 @@ import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Text } from "@tuja/ui/components/text";
 import type { ReactNode } from "react";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type { SessionWrites } from "../views/load-session-writes.ts";
 import { displayDate } from "./display-date.ts";
 import { LinkRow } from "./link-row.tsx";
+import { useResultText } from "./question-list.tsx";
 import { stockPagePath } from "./stock-page-path.ts";
 import { viewPagePath } from "./view-page-path.ts";
 import { ViewTitle } from "./view-title.tsx";
@@ -22,7 +24,7 @@ interface Row {
   path: string | null;
 }
 
-/** The views, cases, cash views and screen conditions that a team session wrote, each a link to the page that shows it. */
+/** The views, cases, questions, cash views and screen conditions that a team session wrote, each a link to the page that shows it. */
 export function SessionWritesList({ writes }: { writes: SessionWrites }) {
   const locale = useLocale();
   const versionText = t({ en: "Version {n}", zh: "第 {n} 版" });
@@ -35,6 +37,10 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
     watch: t({ en: "Watch", zh: "关注" }),
     pass: t({ en: "Passed", zh: "放弃" }),
   };
+  const questionText = t({ en: "Question", zh: "待查问题" });
+  const openedText = t({ en: "Opened", zh: "新提出" });
+  const workedOnText = t({ en: "New findings", zh: "有进展" });
+  const resultText = useResultText();
   const cashViewTitle = t({
     en: "Why the fund keeps cash",
     zh: "为什么留现金",
@@ -63,6 +69,19 @@ export function SessionWritesList({ writes }: { writes: SessionWrites }) {
       title: `${entry.symbol} · ${entry.name}`,
       facts: [caseText, version(entry.version), decisionText[entry.decision]],
       path: stockPagePath(entry.symbol),
+    })),
+    ...writes.questions.map(({ id, question, step }) => ({
+      key: `question:${id}`,
+      title: <TeamText>{question}</TeamText>,
+      facts: [
+        questionText,
+        step === "opened"
+          ? openedText
+          : step === "worked_on"
+            ? workedOnText
+            : resultText(step),
+      ],
+      path: "/research/questions",
     })),
     ...writes.cashViews.map((view) => ({
       key: `cash:${view.id}`,

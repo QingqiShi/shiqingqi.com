@@ -31,6 +31,15 @@ import {
   writeFetchedCashView,
 } from "../decisions/write-fetched-cash-view.ts";
 import { writeView } from "../decisions/write-view.ts";
+import { closeQuestion } from "../questions/close-question.ts";
+import { listQuestions } from "../questions/list-questions.ts";
+import { loadQuestion } from "../questions/load-question.ts";
+import {
+  fetchQuestionStock,
+  openQuestion,
+} from "../questions/open-question.ts";
+import { questionRecord } from "../questions/question-record.ts";
+import { updateQuestion } from "../questions/update-question.ts";
 import { loadScoreboard } from "../scoreboard/load-scoreboard.ts";
 import { loadCurrentScreen } from "../screen/load-current-screen.ts";
 import { writeScreenCriteria } from "../screen/write-screen-criteria.ts";
@@ -52,6 +61,10 @@ type DecisionToolName = Extract<
   | "write_view"
   | "get_views"
   | "score_view"
+  | "open_question"
+  | "update_question"
+  | "close_question"
+  | "get_questions"
   | "write_cash_view"
   | "score_cash_view"
   | "get_cash_views"
@@ -207,6 +220,67 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
         now: ctx.now,
       }),
     ),
+  ),
+
+  open_question: fetchingTool(
+    RUNNER_TOOL_INPUTS.open_question.input,
+    (ctx, input) =>
+      fetchQuestionStock(ctx.db, {
+        writer: agentOf(ctx),
+        symbol: input.symbol,
+        provider: ctx.provider(),
+        now: ctx.now,
+      }),
+    async (ctx, input, stock) =>
+      questionRecord(
+        await openQuestion(
+          ctx.db,
+          {
+            writer: agentOf(ctx),
+            teamSessionId: ctx.teamSession?.id ?? null,
+            input,
+            now: ctx.now,
+          },
+          stock,
+        ),
+      ),
+  ),
+
+  update_question: tool(
+    RUNNER_TOOL_INPUTS.update_question.input,
+    async (ctx, input) =>
+      questionRecord(
+        await updateQuestion(ctx.db, {
+          writer: agentOf(ctx),
+          teamSessionId: ctx.teamSession?.id ?? null,
+          ...input,
+          today: ctx.today,
+          now: ctx.now,
+        }),
+      ),
+  ),
+
+  close_question: tool(
+    RUNNER_TOOL_INPUTS.close_question.input,
+    async (ctx, input) =>
+      questionRecord(
+        await closeQuestion(ctx.db, {
+          writer: agentOf(ctx),
+          teamSessionId: ctx.teamSession?.id ?? null,
+          ...input,
+          today: ctx.today,
+          now: ctx.now,
+        }),
+      ),
+  ),
+
+  get_questions: tool(
+    RUNNER_TOOL_INPUTS.get_questions.input,
+    async (ctx, { id }) =>
+      id === undefined
+        ? { date: ctx.today, ...(await listQuestions(ctx.db)) }
+        : { date: ctx.today, ...(await loadQuestion(ctx.db, id)) },
+    { reads: true },
   ),
 
   write_cash_view: fetchingTool(

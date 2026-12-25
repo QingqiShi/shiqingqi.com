@@ -28,6 +28,7 @@ import { LinkRow } from "#src/fund/ui/link-row.tsx";
 import { LivePrices } from "#src/fund/ui/live-prices.tsx";
 import { NextCheckVoice } from "#src/fund/ui/next-check-voice.tsx";
 import { PositionNotes } from "#src/fund/ui/position-figures.tsx";
+import { QuestionsRow } from "#src/fund/ui/question-list.tsx";
 import { OutcomeBadge } from "#src/fund/ui/scenario-stats.tsx";
 import { SincePassText, StockHero } from "#src/fund/ui/stock-hero.tsx";
 import { stockPagePath } from "#src/fund/ui/stock-page-path.ts";
@@ -44,6 +45,7 @@ import {
   loadLatestClose,
   loadPriceLine,
 } from "#src/fund/views/load-price-line.ts";
+import { countQuestions } from "#src/fund/views/load-questions-page.ts";
 import {
   countStockRecords,
   loadStockCase,
@@ -86,15 +88,21 @@ export default async function Page({ params }: Props) {
   const today = marketToday(now);
   const provider = marketProviderFor(devLocalDbDir());
   const fund = loadFundNow(db, { today });
-  const [state, todo, current, records] = await Promise.all([
+  const [state, todo, current, records, questions] = await Promise.all([
     fund,
     loadTodo(db, fund, { provider, now, today, symbol, reader }),
     loadStockCase(db, symbol, { provider, now }),
     countStockRecords(db, symbol),
+    countQuestions(db, { symbol }),
   ]);
   const position =
     positionViews(state).find((held) => held.symbol === symbol) ?? null;
-  if (current === null && position === null && records.tradeLogLines === 0) {
+  if (
+    current === null &&
+    position === null &&
+    records.tradeLogLines === 0 &&
+    questions.all === 0
+  ) {
     notFound();
   }
   const name =
@@ -201,10 +209,15 @@ export default async function Page({ params }: Props) {
       <TodoBlock {...todo} today={state.today} />
       {entry === null ? (
         <Text as="p" tone="muted">
-          {t({
-            en: "The manager has not written why it holds this stock.",
-            zh: "经理还没有写为什么持有这只股票。",
-          })}
+          {position === null
+            ? t({
+                en: "The manager has not written what it thinks of this stock.",
+                zh: "经理还没有写对这只股票的看法。",
+              })
+            : t({
+                en: "The manager has not written why it holds this stock.",
+                zh: "经理还没有写为什么持有这只股票。",
+              })}
         </Text>
       ) : (
         <List form="plain">
@@ -263,7 +276,7 @@ export default async function Page({ params }: Props) {
           )}
         </List>
       )}
-      {views.length > 0 || hasTrades || hasVersions ? (
+      {views.length > 0 || questions.all > 0 || hasTrades || hasVersions ? (
         <List form="plain">
           {views.map((view) => (
             <LinkRow
@@ -276,6 +289,10 @@ export default async function Page({ params }: Props) {
               {restsOn}
             </LinkRow>
           ))}
+          <QuestionsRow
+            counts={questions}
+            path={stockPagePath(symbol, "questions")}
+          />
           {!hasTrades ? null : (
             <LinkRow
               path={stockPagePath(symbol, "trades")}

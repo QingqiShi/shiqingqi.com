@@ -19,9 +19,11 @@ import { displayDate } from "#src/fund/ui/display-date.ts";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { LinkRow } from "#src/fund/ui/link-row.tsx";
 import { PassedChart } from "#src/fund/ui/passed-chart.tsx";
+import { QuestionsRow } from "#src/fund/ui/question-list.tsx";
 import { UnboughtList } from "#src/fund/ui/unbought-list.tsx";
 import { ViewBets } from "#src/fund/ui/view-bets.tsx";
 import { loadOpenings, PAGE_LEAD } from "#src/fund/views/load-openings.ts";
+import { countQuestions } from "#src/fund/views/load-questions-page.ts";
 import {
   loadResearch,
   type ResearchPage,
@@ -57,10 +59,14 @@ function CashViewDetail({
 export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await openPage(locale, "/research");
-  const page = await loadResearch(getFundDb(), {
-    provider: marketProviderFor(devLocalDbDir()),
-    now: new Date(),
-  });
+  const db = getFundDb();
+  const [page, questions] = await Promise.all([
+    loadResearch(db, {
+      provider: marketProviderFor(devLocalDbDir()),
+      now: new Date(),
+    }),
+    countQuestions(db),
+  ]);
   const { today, views, unbought, passed } = page;
   const { seed, openingOf } = await loadOpenings(locale, {
     opened: unbought.flatMap(({ reason }) => (reason === null ? [] : [reason])),
@@ -103,6 +109,7 @@ export default async function Page({ params }: PageProps) {
         )}
         {passed.length === 0 ? null : <PassedChart passed={passed} />}
         <List form="plain">
+          <QuestionsRow counts={questions} path="/research/questions" />
           {page.cashView === null ? null : (
             <LinkRow
               path="/research/cash"

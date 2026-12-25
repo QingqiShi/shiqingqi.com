@@ -13,6 +13,7 @@ import {
   agentPrivateDir,
   agentWorkspaceDir,
   subagentWorkspaceDir,
+  subagentWorkspacesDir,
   type TeamFolders,
 } from "./team-folders.ts";
 
@@ -126,6 +127,8 @@ function commandHome(
  * the home folder, the repository, this machine's temporary folders (which
  * hold copies of the repository's files) and the other agents' folders.
  * They write the agent's own folder, its workspace and the team's files.
+ * They also read the workspaces of its sub-agents, so that the portfolio
+ * manager can check what a sub-agent worked out.
  *
  * The commands of a sub-agent read only the research folder and that
  * sub-agent's workspace, and write only the workspace: a bear case must find
@@ -147,7 +150,7 @@ export function agentFilesystem(
   const own = agentPrivateDir(folders, agent.id);
   return {
     denyRead: deniedReads(folders),
-    allowRead: [own, workspace],
+    allowRead: [own, workspace, subagentWorkspacesDir(folders)],
     allowWrite: [own, workspace, folders.files],
     denyWrite: DENIED_WRITES,
   };
