@@ -28,6 +28,7 @@ const questionBody = z.object({
   view: z.string().nullable(),
 });
 const summaryBody = z.object({ teamSessionId: z.string() });
+const editBody = z.object({ pages: z.array(z.string()) });
 
 function caseShownOn(body: unknown): ShownOn {
   const { symbol, decision, version, bearCase } = caseBody.parse(body);
@@ -91,7 +92,6 @@ const SHOWN_ON: Partial<Record<RunnerToolName, (body: unknown) => ShownOn>> = {
   write_own_case: caseShownOn,
   write_watch_case: caseShownOn,
   write_pass_case: caseShownOn,
-  write_conclusion: caseShownOn,
   write_view: viewShownOn,
   open_question: questionShownOn,
   update_question: questionShownOn,
@@ -99,6 +99,7 @@ const SHOWN_ON: Partial<Record<RunnerToolName, (body: unknown) => ShownOn>> = {
   write_cash_view: () => ({ seen: ["/research/cash"], also: [] }),
   write_screen: () => ({ seen: ["/research/screen"], also: [] }),
   write_summary: summaryShownOn,
+  edit_text: (body) => ({ seen: editBody.parse(body).pages, also: [] }),
 };
 
 /** Where the text shows that the call `tool` saved, from the server's answer to it; null for a tool that saves no text for the investor. */

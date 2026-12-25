@@ -1,6 +1,5 @@
 import type { z } from "zod";
 import { requirePm } from "../agents/require-pm.ts";
-import { addConclusion } from "../decisions/add-conclusion.ts";
 import { caseList, caseVersionLine } from "../decisions/case-list.ts";
 import { caseRecord, trackedRecord } from "../decisions/case-record.ts";
 import { cashViewRecord, loadCashViews } from "../decisions/load-cash-views.ts";
@@ -31,6 +30,7 @@ import {
   writeFetchedCashView,
 } from "../decisions/write-fetched-cash-view.ts";
 import { writeView } from "../decisions/write-view.ts";
+import { editText } from "../edit-text/edit-text.ts";
 import { closeQuestion } from "../questions/close-question.ts";
 import { listQuestions } from "../questions/list-questions.ts";
 import { loadQuestion } from "../questions/load-question.ts";
@@ -55,7 +55,6 @@ type DecisionToolName = Extract<
   | "write_own_case"
   | "write_watch_case"
   | "write_pass_case"
-  | "write_conclusion"
   | "get_cases"
   | "score_case"
   | "write_view"
@@ -70,6 +69,7 @@ type DecisionToolName = Extract<
   | "get_cash_views"
   | "write_screen"
   | "get_screen"
+  | "edit_text"
   | "get_scoreboard"
 >;
 
@@ -89,7 +89,7 @@ function caseWriter<S extends z.ZodType>(
         now: ctx.now,
       }),
     async (ctx, given, price) => {
-      const { row, reworded } = await writeFetchedCase(
+      const row = await writeFetchedCase(
         ctx.db,
         {
           writer: agentOf(ctx),
@@ -103,12 +103,12 @@ function caseWriter<S extends z.ZodType>(
       const [record] = await withExpectedReturns(ctx.db, [caseRecord(row)], {
         today: ctx.today,
       });
-      return { reworded, ...record };
+      return record;
     },
   );
 }
 
-/** The tools that write and read the records of the team's decisions (cases, views, cash views and the screen's conditions), the screen, and the scoreboard that judges them. */
+/** The tools that write and read the records of the team's decisions (cases, views, cash views and the screen's conditions), the screen, and the scoreboard that judges them, and the tool that edits the words of what the team wrote. */
 export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   write_own_case: caseWriter(
     RUNNER_TOOL_INPUTS.write_own_case.input,
@@ -121,14 +121,6 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
   write_pass_case: caseWriter(
     RUNNER_TOOL_INPUTS.write_pass_case.input,
     (input) => ({ ...input, decision: "pass" }),
-  ),
-
-  write_conclusion: tool(
-    RUNNER_TOOL_INPUTS.write_conclusion.input,
-    async (ctx, input) =>
-      caseRecord(
-        await addConclusion(ctx.db, { writer: agentOf(ctx), ...input }),
-      ),
   ),
 
   get_cases: tool(
@@ -172,16 +164,17 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
     ),
   ),
 
-  write_view: tool(RUNNER_TOOL_INPUTS.write_view.input, async (ctx, input) => {
-    const { row, reworded } = await writeView(ctx.db, {
-      writer: agentOf(ctx),
-      teamSessionId: ctx.teamSession?.id ?? null,
-      input,
-      today: ctx.today,
-      now: ctx.now,
-    });
-    return { reworded, ...viewRecord(row) };
-  }),
+  write_view: tool(RUNNER_TOOL_INPUTS.write_view.input, async (ctx, input) =>
+    viewRecord(
+      await writeView(ctx.db, {
+        writer: agentOf(ctx),
+        teamSessionId: ctx.teamSession?.id ?? null,
+        input,
+        today: ctx.today,
+        now: ctx.now,
+      }),
+    ),
+  ),
 
   get_views: tool(
     RUNNER_TOOL_INPUTS.get_views.input,
@@ -254,7 +247,6 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
           writer: agentOf(ctx),
           teamSessionId: ctx.teamSession?.id ?? null,
           ...input,
-          today: ctx.today,
           now: ctx.now,
         }),
       ),
@@ -294,7 +286,7 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
         now: ctx.now,
       }),
     async (ctx, input, benchmark) => {
-      const { row, reworded } = await writeFetchedCashView(
+      const row = await writeFetchedCashView(
         ctx.db,
         {
           writer: agentOf(ctx),
@@ -305,7 +297,7 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
         },
         benchmark,
       );
-      return { reworded, ...cashViewRecord(row, null) };
+      return cashViewRecord(row, null);
     },
   ),
 
@@ -341,16 +333,25 @@ export const DECISION_TOOLS: Record<DecisionToolName, RunnerTool> = {
 
   write_screen: tool(
     RUNNER_TOOL_INPUTS.write_screen.input,
-    async (ctx, input) => {
-      const { row, reworded } = await writeScreenCriteria(ctx.db, {
-        writer: agentOf(ctx),
-        teamSessionId: ctx.teamSession?.id ?? null,
-        input,
-        today: ctx.today,
-        now: ctx.now,
-      });
-      return { reworded, ...screenCriteriaRecord(row) };
-    },
+    async (ctx, input) =>
+      screenCriteriaRecord(
+        await writeScreenCriteria(ctx.db, {
+          writer: agentOf(ctx),
+          teamSessionId: ctx.teamSession?.id ?? null,
+          input,
+          now: ctx.now,
+        }),
+      ),
+  ),
+
+  edit_text: tool(RUNNER_TOOL_INPUTS.edit_text.input, (ctx, input) =>
+    editText(ctx.db, {
+      writer: agentOf(ctx),
+      teamSessionId: ctx.teamSession?.id ?? null,
+      ...input,
+      today: ctx.today,
+      now: ctx.now,
+    }),
   ),
 
   get_screen: tool(

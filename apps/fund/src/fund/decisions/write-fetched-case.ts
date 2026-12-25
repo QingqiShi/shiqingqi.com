@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { desc, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
@@ -13,7 +12,6 @@ import {
   requireText,
 } from "../server-error.ts";
 import type { Agent } from "../types.ts";
-import { canReword, type Written } from "./can-reword.ts";
 import {
   investmentCases,
   type InvestmentCase,
@@ -298,46 +296,12 @@ export function fetchCasePrice(
   return latestClose(db, { symbol, provider, now });
 }
 
-/** Everything in a case but its words: what decides whether two versions make the same judgement. */
-function judgementOf(row: Partial<InvestmentCase>) {
-  const dates = (items: CaseCondition[] | null | undefined) =>
-    items?.map(({ checkBy }) => checkBy) ?? null;
-  return {
-    decision: row.decision,
-    views: row.views?.toSorted(),
-    edgeKind: row.edgeKind ?? null,
-    proofBy: row.proofBy ?? null,
-    wrongIf: dates(row.wrongIf),
-    waitingFor: dates(row.waitingFor),
-    lookAgainIf: row.lookAgainIf?.length ?? null,
-    scenarios: [
-      row.downsidePrice,
-      row.downsideBy,
-      row.basePrice,
-      row.baseBy,
-      row.upsidePrice,
-      row.upsideBy,
-      row.confidence,
-    ].map((value) => value ?? null),
-    mainRisk: row.mainRisk ?? null,
-    hasBearCase: (row.bearCase ?? null) !== null,
-    hasBearAnswer: (row.bearAnswer ?? null) !== null,
-  };
-}
-
-/**
- * Stores a new version of a stock's case, at the price that
- * `fetchCasePrice` read. When the call changes only the words of a version
- * that can still be reworded (`canReword`), it puts them in that version
- * instead, which keeps its price: a new version would restart the price
- * that the stock is tracked from, and count the judgement twice
- * (`loadPurchaseLimit`).
- */
+/** Stores a new version of a stock's case, at the price that `fetchCasePrice` read. */
 export async function writeFetchedCase(
   db: FundDb,
   { writer, teamSessionId, input, today, now }: WriteCaseInput,
   price: LatestClose,
-): Promise<Written<InvestmentCase>> {
+): Promise<InvestmentCase> {
   requirePm(writer, "write a case");
   const record = readCase(input, today);
   return runTransaction(db, async (tx) => {
@@ -364,24 +328,12 @@ export async function writeFetchedCase(
     }
     const last = (
       await tx
-        .select()
+        .select({ version: investmentCases.version })
         .from(investmentCases)
         .where(eq(investmentCases.symbol, record.symbol))
         .orderBy(desc(investmentCases.version))
         .limit(1)
     ).at(0);
-    if (
-      last !== undefined &&
-      isDeepStrictEqual(judgementOf(record), judgementOf(last)) &&
-      (await canReword(tx, last, { teamSessionId, today }))
-    ) {
-      const [row] = await tx
-        .update(investmentCases)
-        .set(record)
-        .where(eq(investmentCases.id, last.id))
-        .returning();
-      return { row, reworded: true };
-    }
     const [row] = await tx
       .insert(investmentCases)
       .values({
@@ -394,6 +346,6 @@ export async function writeFetchedCase(
         priceDate: price.date,
       })
       .returning();
-    return { row, reworded: false };
+    return row;
   });
 }

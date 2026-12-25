@@ -48,6 +48,7 @@ export function useToolLabel(): (tool: string | null) => string {
     write_screen: t({ en: "Setting the screen", zh: "设定筛选条件" }),
     get_screen: t({ en: "Running the screen", zh: "运行筛选" }),
     write_summary: t({ en: "Writing the summary", zh: "写小结" }),
+    edit_text: t({ en: "Editing a text", zh: "改文字" }),
     look_at_page: t({ en: "Looking at the site", zh: "看网站" }),
     preview_summary: t({ en: "Checking the summary", zh: "预览小结" }),
     get_scoreboard: t({ en: "Reading the scoreboard", zh: "看记分牌" }),

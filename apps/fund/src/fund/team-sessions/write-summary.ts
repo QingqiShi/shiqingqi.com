@@ -18,13 +18,13 @@ export async function writeSummary(
     teamSessionId: string;
     text: string;
   },
-): Promise<{ teamSessionId: string; reworded: boolean }> {
+): Promise<{ teamSessionId: string }> {
   requirePm(writer, "write the summary of a session");
   const minutes = requireText(text, "text");
-  const { minutes: last } = await lockOpenTeamSession(db, teamSessionId);
+  await lockOpenTeamSession(db, teamSessionId);
   await db
     .update(teamSessions)
     .set({ minutes })
     .where(eq(teamSessions.id, teamSessionId));
-  return { teamSessionId, reworded: last !== null };
+  return { teamSessionId };
 }

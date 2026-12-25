@@ -154,25 +154,10 @@ it("takes a question about one known stock or one existing view, and only from t
   expect(await openNow()).toEqual([]);
 });
 
-it("keeps the words of a question and the result of a closed one from later sessions", async () => {
+it("keeps the result of a closed question from later sessions", async () => {
   const { id } = await open();
-  const reworded = await call("update_question", {
-    id,
-    findings: "[made-up] Nothing yet.",
-    question: "[made-up] Who pays for the boats?",
-  });
-  expect(stored.parse(reworded.body).question).toBe(
-    "[made-up] Who pays for the boats?",
-  );
-
   clock = THURSDAY;
   session = await seed.teamSession(db, "2026-06-11", "open");
-  const changed = await call("update_question", {
-    id,
-    findings: "[made-up] Nothing yet.",
-    question: "[made-up] Another question?",
-  });
-  expect(errorCode(changed.body)).toBe("question_kept");
 
   const close = (answer: string) =>
     call("close_question", { id, result: "answered", answer });

@@ -23,7 +23,6 @@ const WRITE_TOOLS = [
   "write_own_case",
   "write_watch_case",
   "write_pass_case",
-  "write_conclusion",
   "score_case",
   "write_view",
   "score_view",
@@ -33,6 +32,7 @@ const WRITE_TOOLS = [
   "open_question",
   "update_question",
   "close_question",
+  "edit_text",
 ];
 
 /** The tools of the former team, which no turn may have. */
