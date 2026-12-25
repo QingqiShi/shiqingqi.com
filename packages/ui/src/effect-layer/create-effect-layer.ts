@@ -502,6 +502,7 @@ export function createEffectLayer(
       pageBindGroup: pageBinding(),
       targets: passes.map(({ target }) => target),
       drawContent: snapshots.draw,
+      contentImage: snapshots.imageOf,
     };
     pageUniform.write(
       effectPageValue({

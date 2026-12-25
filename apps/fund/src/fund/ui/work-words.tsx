@@ -4,7 +4,8 @@ import { t } from "@tuja/i18n";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
-import { useTeamText, useTeamTexts } from "#src/translation/use-team-texts.ts";
+import { TeamTextSwap } from "#src/translation/team-text.tsx";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import { MANAGER_LOOK, subagentLook } from "./agent-looks.ts";
 import { ChatBubble } from "./chat-bubble.tsx";
 import { ChatEvent } from "./chat-event.tsx";
@@ -26,24 +27,25 @@ export function WorkWords({
   time: string;
   onOpen: (from: HTMLElement) => void;
 }) {
-  const { text } = useTeamText(written);
+  const shown = useTeamText(written);
   const about = subagent?.about ?? "";
-  const task = useTeamTexts(about === "" ? [] : [about]).at(0)?.text;
+  const task = useTeamText(about);
   return (
     <ChatBubble
       look={subagent === null ? MANAGER_LOOK : subagentLook(subagent)}
       heading={
         grouped
           ? null
-          : [speaker, task, time]
-              .filter((part) => part !== undefined)
-              .join(" · ")
+          : {
+              text: [speaker, task.text, time]
+                .filter((part) => part !== "")
+                .join(" · "),
+              translating: task.translating,
+            }
       }
-      text={plainText(text)}
+      words={shown}
       onOpen={onOpen}
-    >
-      <TeamMarkdown>{written}</TeamMarkdown>
-    </ChatBubble>
+    />
   );
 }
 
@@ -57,7 +59,7 @@ export function WorkSent({
   time: string;
   onSubagent: (subagent: StartedSubagent, from: HTMLElement) => void;
 }) {
-  const task = useTeamText(subagent.about).text;
+  const task = useTeamText(subagent.about);
   const sentTexts: Partial<Record<string, string>> = {
     researcher: t({
       en: "{time} · Sent a researcher: {task}",
@@ -74,15 +76,15 @@ export function WorkSent({
   });
   return (
     <ChatEvent
+      text={(sentTexts[subagent.type] ?? otherText)
+        .replace("{time}", time)
+        .replace("{task}", task.text)}
+      translating={task.translating}
       lines={2}
       onOpen={(from) => {
         onSubagent(subagent, from);
       }}
-    >
-      {(sentTexts[subagent.type] ?? otherText)
-        .replace("{time}", time)
-        .replace("{task}", task)}
-    </ChatEvent>
+    />
   );
 }
 
@@ -96,16 +98,19 @@ export function WorkAskedAgain({
   time: string;
   onOpen: (from: HTMLElement) => void;
 }) {
-  const { text } = useTeamText(message);
+  const { text, translating } = useTeamText(message);
   return (
-    <ChatEvent lines={2} onOpen={onOpen}>
-      {t({
+    <ChatEvent
+      text={t({
         en: "{time} · Asked a sub-agent to go on: {message}",
         zh: "{time} · 让子代理接着查：{message}",
       })
         .replace("{time}", time)
         .replace("{message}", plainText(text))}
-    </ChatEvent>
+      translating={translating}
+      lines={2}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -113,7 +118,7 @@ export function WorkAskedAgain({
 export function OpenedWork({ work, time }: { work: WorkItem; time: string }) {
   const task =
     work.kind === "words" && work.subagent !== null ? work.subagent.about : "";
-  const shownTask = useTeamTexts(task === "" ? [] : [task]).at(0)?.text;
+  const shownTask = useTeamText(task);
   const text =
     work.kind === "words" || work.kind === "askedAgain"
       ? work.text
@@ -123,7 +128,10 @@ export function OpenedWork({ work, time }: { work: WorkItem; time: string }) {
   return (
     <div css={stack.item}>
       <Text as="p" look="bodySmall" tone="muted">
-        {shownTask === undefined ? time : `${time} · ${shownTask}`}
+        <TeamTextSwap
+          text={task === "" ? time : `${time} · ${shownTask.text}`}
+          translating={shownTask.translating}
+        />
       </Text>
       <TeamMarkdown>{text}</TeamMarkdown>
     </div>

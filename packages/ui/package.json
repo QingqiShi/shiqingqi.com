@@ -221,6 +221,7 @@
     "./components/table-row": "./src/data-display/table-row.tsx",
     "./components/table.stylex": "./src/data-display/table.stylex.ts",
     "./components/text": "./src/content/text.tsx",
+    "./components/text-swap": "./src/content/text-swap.tsx",
     "./components/text-field": "./src/forms/text-field.tsx",
     "./components/textarea": "./src/forms/textarea.tsx",
     "./components/time-field": "./src/forms/time-field.tsx",

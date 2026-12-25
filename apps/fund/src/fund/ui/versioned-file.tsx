@@ -14,7 +14,7 @@ import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
-import { useTeamText } from "#src/translation/use-team-texts.ts";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type {
   FileVersionView,
@@ -75,7 +75,6 @@ function VersionRow({
 }) {
   const locale = useLocale();
   const authorName = useAuthorName(agentNames);
-  const reason = useTeamText(version.reason).text;
   return (
     <ListRow
       wrap
@@ -83,12 +82,14 @@ function VersionRow({
       href={href}
       aria-current={current ? "page" : undefined}
       detail={
-        version.restoredFrom === null
-          ? reason
-          : t({
-              en: "Set back to version {n}",
-              zh: "恢复成第 {n} 版",
-            }).replace("{n}", String(version.restoredFrom))
+        version.restoredFrom !== null ? (
+          t({
+            en: "Set back to version {n}",
+            zh: "恢复成第 {n} 版",
+          }).replace("{n}", String(version.restoredFrom))
+        ) : version.reason === "" ? undefined : (
+          <TeamText>{version.reason}</TeamText>
+        )
       }
       trailing={
         version.deleted ? (

@@ -19,8 +19,10 @@ import { truncate } from "../primitives/layout.stylex.ts";
 import { quietSurface } from "../primitives/quiet-surface.stylex.ts";
 import { buttonReset } from "../primitives/reset.stylex.ts";
 import { typeModifier, typeRole } from "../primitives/type.stylex.ts";
+import { MovingSpan } from "../surfaces/moving-span.tsx";
 import { font, rhythm, space } from "../tokens.stylex.ts";
 import type { StyleProp } from "../types.ts";
+import { LinkSlot } from "./link-slot.tsx";
 import { listRowBelow } from "./list-row-below.stylex.ts";
 import { listRowColumns } from "./list-row-columns.stylex.ts";
 import { listRowMedia, listRowTokens, listSurface } from "./list.stylex.ts";
@@ -31,11 +33,6 @@ import { listRowMedia, listRowTokens, listSurface } from "./list.stylex.ts";
  */
 export interface ListRowLinkProps extends ComponentProps<"a"> {
   href: string;
-}
-
-/** @internal */
-function PlainAnchor(props: ListRowLinkProps) {
-  return <a {...props} />;
 }
 
 interface ListRowBaseProps {
@@ -272,7 +269,8 @@ export function ListRow({
     </span>
   ) : null;
   const valueDetailText = hasValueDetail ? (
-    <span
+    <MovingSpan
+      moves={wrap}
       css={[
         typeRole.caption,
         typeModifier.numeric,
@@ -281,7 +279,7 @@ export function ListRow({
       ]}
     >
       {valueDetail}
-    </span>
+    </MovingSpan>
   ) : null;
   const body = (
     <>
@@ -327,7 +325,8 @@ export function ListRow({
         <>
           {valueText}
           {isShown(detail) ? (
-            <span
+            <MovingSpan
+              moves={wrap}
               css={[
                 typeRole.bodySmall,
                 wrap ? styles.wrap : truncate.base,
@@ -337,11 +336,12 @@ export function ListRow({
               ]}
             >
               {detail}
-            </span>
+            </MovingSpan>
           ) : null}
           {valueDetailText}
           {isShown(extra) ? (
-            <span
+            <MovingSpan
+              moves={wrap}
               css={[
                 typeRole.caption,
                 styles.extra,
@@ -355,7 +355,7 @@ export function ListRow({
               ]}
             >
               {extra}
-            </span>
+            </MovingSpan>
           ) : null}
         </>
       ) : valueText || valueDetailText ? (
@@ -439,17 +439,6 @@ export function ListRow({
       {hasBelow ? <div css={listRowBelow.below}>{below}</div> : null}
     </li>
   );
-}
-
-function LinkSlot({
-  component: LinkComponent = PlainAnchor,
-  look,
-  ...props
-}: Omit<ListRowLinkProps, "className" | "style"> & {
-  component: ComponentType<ListRowLinkProps> | undefined;
-  look: StyleProp;
-}) {
-  return <LinkComponent {...props} {...stylex.props(look)} />;
 }
 
 // The row is a grid of five columns: leading, name, values, trailing and

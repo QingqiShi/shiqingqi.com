@@ -4,7 +4,7 @@ import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { List } from "@tuja/ui/components/list";
 import { MetaLine } from "@tuja/ui/components/meta-line";
-import { useTeamText } from "#src/translation/use-team-texts.ts";
+import { TeamText } from "#src/translation/team-text.tsx";
 import type { AgentNames } from "../views/load-agent-names.ts";
 import type { FileVersionView } from "../views/load-versioned-file.ts";
 import { displayDate } from "./display-date.ts";
@@ -23,12 +23,15 @@ export function FileLinkRow({
 }) {
   const locale = useLocale();
   const authorName = useAuthorName(agentNames);
-  const reason = useTeamText(version.reason).text;
   return (
     <List form="plain">
       <LinkRow
         path={path}
-        detail={reason === "" ? undefined : reason}
+        detail={
+          version.reason === "" ? undefined : (
+            <TeamText>{version.reason}</TeamText>
+          )
+        }
         extra={
           <MetaLine
             facts={[

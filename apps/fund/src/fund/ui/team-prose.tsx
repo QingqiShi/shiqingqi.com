@@ -4,6 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
+import { TextSwap } from "@tuja/ui/components/text-swap";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { font } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
@@ -21,11 +22,9 @@ const styles = stylex.create({
   },
 });
 
-/** A text that the team wrote, as its reader sees it: each line a paragraph. */
-export function useTeamParagraphs(text: string): string[] {
-  return useTeamText(text)
-    .text.split(/\n+/)
-    .filter((paragraph) => paragraph.trim() !== "");
+/** The paragraphs of a text that the team wrote: each line is one. */
+export function paragraphsOf(text: string): string[] {
+  return text.split(/\n+/).filter((paragraph) => paragraph.trim() !== "");
 }
 
 /** A paragraph whose first sentence stands out from the rest. A paragraph of one sentence is plain. */
@@ -66,13 +65,22 @@ export function LongProse({
   );
 }
 
-/** Plain prose that the team wrote, at reading size. A long text is set as `LongProse`; a short one is one plain paragraph. */
-export function TeamProse({ children }: { children: string }) {
-  const paragraphs = useTeamParagraphs(children);
+function Prose({ children }: { children: string }) {
+  const paragraphs = paragraphsOf(children);
   return paragraphs.length === 1 && widthOf(paragraphs[0]) <= SHORT ? (
     <Text as="p">{paragraphs[0]}</Text>
   ) : (
     <LongProse paragraphs={paragraphs} />
+  );
+}
+
+/** Plain prose that the team wrote, at reading size. A long text is set as `LongProse`; a short one is one plain paragraph. */
+export function TeamProse({ children }: { children: string }) {
+  const { text, translating } = useTeamText(children);
+  return (
+    <TextSwap text={text} pending={translating}>
+      {(words) => <Prose>{words}</Prose>}
+    </TextSwap>
   );
 }
 

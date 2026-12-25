@@ -12,16 +12,12 @@ import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useRef, useState } from "react";
-import {
-  List,
-  useDynamicRowHeight,
-  useListCallbackRef,
-  type RowComponentProps,
-} from "react-window";
+import { useListCallbackRef, type RowComponentProps } from "react-window";
 import type { RoomAgent } from "../views/load-live-message-log.ts";
 import type { AgentLook } from "./agent-looks.ts";
 import { ChatLine, LineBody } from "./chat-line.tsx";
 import { DecisionCard } from "./decision-card.tsx";
+import { RowBox, RowList } from "./row-list.tsx";
 import { displayTime } from "./session-label.ts";
 import type { StartedSubagent } from "./transcript-rows.ts";
 import { useAgentLabel, useSubagentKind } from "./use-agent-label.ts";
@@ -59,7 +55,6 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
   },
-  list: { overflowAnchor: "none" },
   cell: { paddingInline: space._3, paddingBlockEnd: rhythm.item },
   firstCell: { paddingBlockStart: space._3 },
   fresh: {
@@ -123,9 +118,7 @@ export function SessionChat({
   onOpenChange?: (open: boolean) => void;
 }) {
   const [list, setList] = useListCallbackRef(null);
-  const rowHeight = useDynamicRowHeight({
-    defaultRowHeight: DEFAULT_ROW_HEIGHT,
-  });
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [opened, setOpened] = useState<ChatItem | null>(null);
   const liftedRef = useRef<HTMLElement | null>(null);
   const kindName = useKindName();
@@ -141,6 +134,7 @@ export function SessionChat({
 
   const { toEnd, unseen } = useFollowEnd(
     list,
+    scroller,
     entries.map(({ id }) => id),
   );
   const open = (entry: ChatItem, from: HTMLElement) => {
@@ -168,12 +162,13 @@ export function SessionChat({
         role="log"
         aria-label={t({ en: "Session log", zh: "工作日志" })}
       >
-        <List
-          {...stylex.props(styles.list)}
+        <RowList
           listRef={setList}
+          scroller={scroller}
+          scrollerRef={setScroller}
           rowComponent={ChatRow}
           rowCount={count}
-          rowHeight={rowHeight}
+          defaultRowHeight={DEFAULT_ROW_HEIGHT}
           rowKey={rowKey}
           rowProps={{
             entries,
@@ -187,7 +182,6 @@ export function SessionChat({
             onSubagent,
             onOpen: open,
           }}
-          tabIndex={0}
         />
       </div>
       {awaitsWork ? (
@@ -277,7 +271,7 @@ function ChatRow({
     onOpen(entry, from);
   };
   return (
-    <div {...ariaAttributes} style={style}>
+    <RowBox ariaAttributes={ariaAttributes} style={style}>
       <div
         css={[
           styles.cell,
@@ -324,6 +318,6 @@ function ChatRow({
           />
         )}
       </div>
-    </div>
+    </RowBox>
   );
 }

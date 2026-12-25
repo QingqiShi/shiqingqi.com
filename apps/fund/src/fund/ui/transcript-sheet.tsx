@@ -18,11 +18,12 @@ import {
   useState,
   type UIEvent,
 } from "react";
-import { List, useDynamicRowHeight, useListCallbackRef } from "react-window";
+import { useListCallbackRef } from "react-window";
 import { TeamText } from "#src/translation/team-text.tsx";
 import type { AgentContext } from "../runner-events/agent-context-of.ts";
 import type { AgentLook } from "./agent-looks.ts";
 import { modelName } from "./model-name.ts";
+import { RowList } from "./row-list.tsx";
 import { rowKey, TranscriptRowView } from "./transcript-row-view.tsx";
 import {
   countUntil,
@@ -47,7 +48,6 @@ const styles = stylex.create({
     blockSize: "min(70dvh, 46rem)",
     marginInline: `calc(-1 * ${space._3})`,
   },
-  list: { overflowAnchor: "none" },
   newer: {
     position: "absolute",
     insetBlockEnd: space._3,
@@ -305,11 +305,10 @@ function TranscriptList({
   onSubagent: (subagent: StartedSubagent) => void;
 }) {
   const [list, setList] = useListCallbackRef(null);
-  const rowHeight = useDynamicRowHeight({
-    defaultRowHeight: DEFAULT_ROW_HEIGHT,
-  });
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const { followsRef, toEnd, stay, unseen } = useFollowEnd(
     list,
+    scroller,
     rows.map(({ id }) => id),
   );
   /** The id of the first row in view, and of the first row loaded, to keep the reader's place when earlier rows arrive. */
@@ -321,7 +320,7 @@ function TranscriptList({
   const count = rows.length;
   const newest = t({ en: "{n} new", zh: "{n} 条新内容" });
 
-  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+  const onScroll = (event: UIEvent<HTMLElement>) => {
     if (earlier && event.currentTarget.scrollTop < EARLIER_PX) onEarlier();
   };
 
@@ -336,11 +335,14 @@ function TranscriptList({
   }, [list, rows, followsRef]);
 
   useEffect(() => {
-    const element = list?.element;
-    if (earlier && element && element.scrollHeight <= element.clientHeight) {
+    if (
+      earlier &&
+      scroller !== null &&
+      scroller.scrollHeight <= scroller.clientHeight
+    ) {
       onEarlier();
     }
-  }, [list, rows, earlier, onEarlier]);
+  }, [scroller, rows, earlier, onEarlier]);
 
   const toggle = (id: string) => {
     stay();
@@ -353,16 +355,17 @@ function TranscriptList({
 
   return (
     <div css={styles.frame}>
-      <List
-        {...stylex.props(styles.list)}
+      <RowList
         listRef={setList}
+        scroller={scroller}
+        scrollerRef={setScroller}
         onScroll={onScroll}
         onRowsRendered={({ startIndex }) => {
           topRowRef.current = rows[startIndex]?.id;
         }}
         rowComponent={TranscriptRowView}
         rowCount={count}
-        rowHeight={rowHeight}
+        defaultRowHeight={DEFAULT_ROW_HEIGHT}
         rowKey={rowKey}
         rowProps={{
           rows,
@@ -375,7 +378,6 @@ function TranscriptList({
           toggle,
           onSubagent,
         }}
-        tabIndex={0}
         aria-label={t({ en: "Transcript", zh: "完整记录" })}
       />
       {unseen > 0 ? (

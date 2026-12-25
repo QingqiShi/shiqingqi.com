@@ -8,8 +8,10 @@ import { color } from "@tuja/ui/color.stylex";
 import { Badge } from "@tuja/ui/components/badge";
 import { Button } from "@tuja/ui/components/button";
 import { cardSurface } from "@tuja/ui/components/card.stylex";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Spinner } from "@tuja/ui/components/spinner";
 import { Text } from "@tuja/ui/components/text";
+import { TextSwap } from "@tuja/ui/components/text-swap";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { quietSurface } from "@tuja/ui/primitives/quiet-surface.stylex";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
@@ -19,13 +21,14 @@ import { font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import type { RowComponentProps } from "react-window";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
-import { TeamText } from "#src/translation/team-text.tsx";
-import { useTeamTexts } from "#src/translation/use-team-texts.ts";
+import { TeamText, TeamTextSwap } from "#src/translation/team-text.tsx";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import { isEmptyBody } from "../message-log/empty-body.ts";
 import type { PromptPart } from "../runner/transcript-entry.ts";
 import type { AgentLook } from "./agent-looks.ts";
 import { AgentPortrait } from "./agent-sprite.tsx";
 import { MarkdownText } from "./markdown-text.tsx";
+import { RowBox } from "./row-list.tsx";
 import { displayTime } from "./session-label.ts";
 import {
   inputSummary,
@@ -136,11 +139,11 @@ export function TranscriptRowView({
 }: RowComponentProps<RowProps>) {
   const row = props.rows[index];
   return (
-    <div {...ariaAttributes} style={style}>
+    <RowBox ariaAttributes={ariaAttributes} style={style}>
       <div css={styles.cell}>
         <RowBody row={row} {...props} />
       </div>
-    </div>
+    </RowBox>
   );
 }
 
@@ -185,9 +188,9 @@ function RowBody({
     case "text":
       return (
         <div css={styles.own}>
-          <div css={[corner.radius_3, styles.ownBubble]}>
+          <FlowBlock surface css={[corner.radius_3, styles.ownBubble]}>
             <TeamMarkdown>{row.text}</TeamMarkdown>
-          </div>
+          </FlowBlock>
         </div>
       );
     case "thinking":
@@ -253,31 +256,38 @@ function Toggle({
 
 function FoldedText({
   text,
+  translating = false,
   isOpen,
   flip,
 }: {
   text: string;
+  translating?: boolean;
   isOpen: boolean;
   flip: () => void;
 }) {
-  if (text.length <= WHOLE) return <MarkdownText>{text}</MarkdownText>;
   return (
     <div css={stack.tight}>
-      {isOpen ? (
-        <MarkdownText>{text}</MarkdownText>
-      ) : (
-        <Text as="p" look="bodySmall" lines={6} measure="none">
-          {text}
-        </Text>
+      <TextSwap text={text} pending={translating}>
+        {(words) =>
+          isOpen || words.length <= WHOLE ? (
+            <MarkdownText>{words}</MarkdownText>
+          ) : (
+            <Text as="p" look="bodySmall" lines={6} measure="none">
+              {words}
+            </Text>
+          )
+        }
+      </TextSwap>
+      {text.length <= WHOLE ? null : (
+        <Button size="sm" look="ghost" onClick={flip}>
+          {isOpen
+            ? t({ en: "Show less", zh: "收起" })
+            : t({
+                en: "Show all {n} characters",
+                zh: "展开全部 {n} 字",
+              }).replace("{n}", text.length.toLocaleString("en-GB"))}
+        </Button>
       )}
-      <Button size="sm" look="ghost" onClick={flip}>
-        {isOpen
-          ? t({ en: "Show less", zh: "收起" })
-          : t({ en: "Show all {n} characters", zh: "展开全部 {n} 字" }).replace(
-              "{n}",
-              text.length.toLocaleString("en-GB"),
-            )}
-      </Button>
     </div>
   );
 }
@@ -346,9 +356,7 @@ function ColleaguePart({
 }) {
   const everyone = t({ en: "everyone", zh: "全体 agent" });
   const separator = t({ en: ", ", zh: "、" });
-  const text =
-    useTeamTexts(isEmptyBody(part.body) ? [] : [part.body]).at(0)?.text ??
-    part.body;
+  const body = useTeamText(part.body, !isEmptyBody(part.body));
   const to = part.toEveryone ? everyone : part.to.map(nameOf).join(separator);
   return (
     <div css={styles.row}>
@@ -363,9 +371,9 @@ function ColleaguePart({
         <Text as="span" look="caption" tone="muted">
           {`${nameOf(part.agent)} → ${to} · ${kindName(part.kind)}`}
         </Text>
-        <div css={[cardSurface.base, styles.bubble]}>
-          <FoldedText text={text} isOpen={isOpen} flip={flip} />
-        </div>
+        <FlowBlock surface css={[cardSurface.base, styles.bubble]}>
+          <FoldedText {...body} isOpen={isOpen} flip={flip} />
+        </FlowBlock>
       </div>
     </div>
   );
@@ -380,7 +388,8 @@ function ThinkingRow({
   isOpen: boolean;
   flip: () => void;
 }) {
-  const shown = useTeamTexts(text === "" ? [] : [text]).at(0)?.text ?? text;
+  const thought = t({ en: "Thought", zh: "思考" });
+  const shown = useTeamText(text);
   if (text === "") {
     return (
       <Text as="p" look="caption" tone="muted">
@@ -391,16 +400,22 @@ function ThinkingRow({
   return (
     <div css={stack.tight}>
       <Toggle isOpen={isOpen} flip={flip}>
-        <Text as="span" look="caption" tone="muted" lines={1} css={styles.grow}>
-          {isOpen
-            ? t({ en: "Thought", zh: "思考" })
-            : `${t({ en: "Thought", zh: "思考" })} · ${shown}`}
+        <Text as="span" look="caption" tone="muted" css={styles.grow}>
+          {isOpen ? (
+            thought
+          ) : (
+            <TeamTextSwap
+              text={`${thought} · ${shown.text}`}
+              translating={shown.translating}
+              lines={1}
+            />
+          )}
         </Text>
       </Toggle>
       {isOpen ? (
         <div css={styles.quiet}>
           <Text as="div" look="bodySmall" tone="muted" measure="none">
-            <MarkdownText>{shown}</MarkdownText>
+            <TeamMarkdown>{text}</TeamMarkdown>
           </Text>
         </div>
       ) : null}
@@ -448,9 +463,15 @@ function ToolRow({
             ? subagentKind(subagent.type)
             : (use?.name ?? t({ en: "Tool result", zh: "工具结果" }))}
         </Text>
-        <Text as="span" look="caption" tone="muted" lines={1} css={styles.grow}>
+        <Text
+          as="span"
+          look="caption"
+          tone="muted"
+          lines={subagent === null ? 1 : undefined}
+          css={styles.grow}
+        >
           {subagent !== null ? (
-            <TeamText>{subagent.about}</TeamText>
+            <TeamText lines={1}>{subagent.about}</TeamText>
           ) : use === null ? (
             ""
           ) : (

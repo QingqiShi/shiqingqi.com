@@ -129,13 +129,23 @@ export function collapse(panel: HTMLElement) {
   };
 }
 
+/**
+ * Begins the check that `beginFlowCheck` describes, in development.
+ *
+ * @internal
+ */
+export const checkFlow = (
+  roots: readonly Element[],
+  scroller: Element | null,
+) => (DEV ? beginFlowCheck(roots, scroller, blocks) : null);
+
 /** @internal */
 export function readFlow(
   { root, panel, content, scroller }: FlowParts,
   isOpening: boolean,
 ) {
   const placed = placedBlocks();
-  const check = DEV ? beginFlowCheck(root, scroller, blocks) : null;
+  const check = checkFlow([root], scroller);
 
   const read = (layout: "open" | "closed") => {
     for (const { block } of placed) block.place?.();

@@ -7,6 +7,7 @@ import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { RouterLink } from "@tuja/next-links/router-link";
 import { Button } from "@tuja/ui/components/button";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { TabViewLink } from "@tuja/ui/components/tab-view";
 import { Text } from "@tuja/ui/components/text";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
@@ -157,7 +158,7 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
   const shown = read ?? now;
   const hasLine = fund.startedOn !== null && fund.points.length >= 2;
   return (
-    <div css={[stack.item, styles.hero]}>
+    <FlowBlock css={[stack.item, styles.hero]}>
       <div css={styles.top}>
         <RouterLink
           href={href}
@@ -212,6 +213,6 @@ export function FundHero({ fund }: { fund: HeroFund | null }) {
           })}
         </Text>
       )}
-    </div>
+    </FlowBlock>
   );
 }

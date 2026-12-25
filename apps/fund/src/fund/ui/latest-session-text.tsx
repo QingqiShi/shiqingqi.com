@@ -15,15 +15,18 @@ export type LatestSession = Pick<TeamSession, "id" | "status" | "openedAt"> & {
 /** What the manager says about its latest session, the same on each page that shows it. */
 export function LatestSessionText({
   session: { status, closing },
+  lines,
 }: {
   session: Pick<LatestSession, "status" | "closing">;
+  /** The most lines it shows. */
+  lines?: number;
 }) {
   switch (status) {
     case "open":
       return closing === null ? (
         t({ en: "The team is working now.", zh: "团队正在工作。" })
       ) : (
-        <SessionClosingText closing={closing} />
+        <SessionClosingText closing={closing} lines={lines} />
       );
     case "interrupted":
       return t({
@@ -37,7 +40,7 @@ export function LatestSessionText({
           zh: "最近一次工作没有留下小结。",
         })
       ) : (
-        <SessionClosingText closing={closing} />
+        <SessionClosingText closing={closing} lines={lines} />
       );
   }
 }

@@ -78,6 +78,12 @@ TabView rail and the TabBar this way, and `usePond` bends the content of an
 OptionCard. Both read the content with `contentAt` and bend it with
 `refractionOffset`. Without WebGPU, nothing bends.
 
+`TextSwap` turns one text into another, such as an original into its
+translation. It registers both texts, and the Spectrum effect draws both
+snapshots. An effect like this, which hides content of the page, must not own
+the time: the component runs the timers, so that the text always comes to rest,
+also when the effect never draws it.
+
 - Put `data-effect-content` on the element that the effect hook registers. The
   snapshot holds the element's children in their places, without the element's
   own fill, border, shadow and outline. That is the surface under the content.
@@ -116,6 +122,8 @@ OptionCard. Both read the content with `contentAt` and bend it with
 - The layer draws the snapshot again when the content, a stylesheet, a font or
   the theme changes. It also draws it again in each frame where an effect draws
   while a transition in the content runs. Do not ask for a snapshot yourself.
+  When an effect makes a texture of its own from the snapshot, it makes it again
+  when `frame.contentImage(record)` changes.
 
 ## Why
 

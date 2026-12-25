@@ -42,6 +42,7 @@ const [
   { ringLightShader },
   { rippleShader },
   { sliderLiquidShader },
+  { spectrumShader },
 ] = await Promise.all([
   import("../src/effect-layer/black-hole-shader.ts"),
   import("../src/effect-layer/debug-shader.ts"),
@@ -53,6 +54,7 @@ const [
   import("../src/effect-layer/ring-light-shader.ts"),
   import("../src/effect-layer/ripple-shader.ts"),
   import("../src/effect-layer/slider-liquid-shader.ts"),
+  import("../src/effect-layer/spectrum-shader.ts"),
 ]);
 
 type Pipeline =
@@ -65,6 +67,11 @@ const PIPELINES: Record<string, Pipeline> = {
   ringLight: ringLightShader,
   pond: pondShader,
   sliderLiquid: sliderLiquidShader,
+  spectrum: spectrumShader,
+  spectrumThreads: {
+    vertex: spectrumShader.threadsVertex,
+    fragment: spectrumShader.threadsFragment,
+  },
   blackHole: blackHoleShader,
   liquid: liquidShader,
   liquidSimulation: { compute: liquidSimulation },

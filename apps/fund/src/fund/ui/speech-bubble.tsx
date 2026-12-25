@@ -5,13 +5,15 @@ import * as stylex from "@stylexjs/stylex";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { RouterLink } from "@tuja/next-links/router-link";
+import { pointer } from "@tuja/ui/breakpoints.stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { cardSurface } from "@tuja/ui/components/card.stylex";
 import { Skeleton } from "@tuja/ui/components/skeleton";
 import { Text } from "@tuja/ui/components/text";
+import { useFlowBlock } from "@tuja/ui/hooks/use-flow-block";
 import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { row, stack } from "@tuja/ui/primitives/stack.stylex";
-import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
+import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { border, shadow, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import { officeStage, officeStageTokens } from "./office-stage.stylex.ts";
@@ -38,12 +40,27 @@ const styles = stylex.create({
     // A squircle would make the tip sharp.
     cornerStartStartShape: "round",
     borderStyle: "solid",
-    borderColor: "inherit",
+    // The fill and the edge of the bubble. It cannot inherit them, because the
+    // bubble gives them to its skin while its lower edge moves.
+    borderColor: {
+      default: color.border,
+      [pointer.canHover]: {
+        default: color.border,
+        [stylex.when.ancestor(":hover")]: color.primary,
+      },
+    },
     borderBlockStartWidth: border.size_1,
     borderInlineStartWidth: border.size_1,
     borderBlockEndWidth: 0,
     borderInlineEndWidth: 0,
-    backgroundColor: "inherit",
+    backgroundColor: {
+      default: color.card,
+      [stylex.when.ancestor(":active")]: color.accent,
+      [pointer.canHover]: {
+        default: color.card,
+        [stylex.when.ancestor(":is(:hover, :active)")]: color.accent,
+      },
+    },
   },
   // The balanced lines of a heading would leave half of the bubble empty.
   words: { textWrap: "wrap" },
@@ -70,10 +87,14 @@ export function SpeechBubble({
   note: ReactNode;
   children: ReactNode;
 }) {
+  const { ref, skin } = useFlowBlock({ surface: true });
+  const { ref: noteRef } = useFlowBlock();
   return (
     <RouterLink
+      ref={ref}
       href={getLocalePath(path, useLocale())}
       {...stylex.props(
+        stylex.defaultMarker(),
         stack.tight,
         cardSurface.base,
         cardSurface.interactive,
@@ -82,13 +103,18 @@ export function SpeechBubble({
       )}
     >
       <span aria-hidden css={styles.tail} />
-      <span css={[typeRole.h2, typeModifier.lines(6), styles.words]}>
-        {children}
-      </span>
-      <Text as="span" look="bodySmall" tone="muted" css={row.tight}>
+      <span css={[typeRole.h2, styles.words]}>{children}</span>
+      <Text
+        as="span"
+        ref={noteRef}
+        look="bodySmall"
+        tone="muted"
+        css={row.tight}
+      >
         {note}
         <CaretRightIcon weight="bold" aria-hidden />
       </Text>
+      {skin}
     </RouterLink>
   );
 }

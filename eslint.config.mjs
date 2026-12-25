@@ -63,6 +63,7 @@ const effectLayerTypegpuModules = [
   "ring-light-shader",
   "ripple-shader",
   "slider-liquid-shader",
+  "spectrum-shader",
   "content-at",
   "dust-page-position",
   "edge-point",

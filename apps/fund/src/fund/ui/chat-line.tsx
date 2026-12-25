@@ -1,9 +1,8 @@
 "use client";
 
 import { t } from "@tuja/i18n";
-import { Text } from "@tuja/ui/components/text";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
-import { useTeamTexts } from "#src/translation/use-team-texts.ts";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import { isEmptyBody } from "../message-log/empty-body.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import type { AgentLook } from "./agent-looks.ts";
@@ -70,9 +69,7 @@ export function ChatLine({
   const everyone = t({ en: "everyone", zh: "全体 agent" });
   const separator = t({ en: ", ", zh: "、" });
   const colon = t({ en: ": ", zh: "：" });
-  const body =
-    useTeamTexts(teamWrote(line) ? [line.body] : []).at(0)?.text ?? line.body;
-  const text = plainText(body);
+  const body = useTeamText(line.body, teamWrote(line));
   const to = line.toEveryone
     ? everyone
     : line.toAgents.map(nameOf).join(separator);
@@ -88,11 +85,13 @@ export function ChatLine({
           line.kind === "hired" || line.kind === "dismissed" ? ` ${to}` : ""
         }`;
     return readable ? (
-      <ChatEvent onOpen={onOpen}>
-        {kindOnly ? label : `${label}${colon}${text}`}
-      </ChatEvent>
+      <ChatEvent
+        text={kindOnly ? label : `${label}${colon}${plainText(body.text)}`}
+        translating={!kindOnly && body.translating}
+        onOpen={onOpen}
+      />
     ) : (
-      <ChatEvent>{label}</ChatEvent>
+      <ChatEvent text={label} />
     );
   }
 
@@ -107,20 +106,15 @@ export function ChatLine({
       heading={
         grouped
           ? null
-          : `${nameOf(line.agent)}${to === "" ? "" : ` → ${to}`} · ${time}${
-              line.kind === "report" ? ` · ${kindName(line.kind)}` : ""
-            }`
+          : {
+              text: `${nameOf(line.agent)}${to === "" ? "" : ` → ${to}`} · ${time}${
+                line.kind === "report" ? ` · ${kindName(line.kind)}` : ""
+              }`,
+              translating: false,
+            }
       }
-      text={text}
+      words={isEmptyBody(line.body) ? null : body}
       onOpen={onOpen}
-    >
-      {isEmptyBody(line.body) ? (
-        <Text as="p" look="bodySmall" tone="muted">
-          {t({ en: "Wrote nothing.", zh: "没有写内容。" })}
-        </Text>
-      ) : (
-        <LineBody line={line} />
-      )}
-    </ChatBubble>
+    />
   );
 }

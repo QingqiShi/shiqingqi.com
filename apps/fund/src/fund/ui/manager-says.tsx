@@ -36,7 +36,7 @@ export function ManagerSays({
               .replace("{orders}", orders === 0 ? noOrders : ordersText(orders))
       }
     >
-      <LatestSessionText session={session} />
+      <LatestSessionText session={session} lines={6} />
     </SpeechBubble>
   );
 }

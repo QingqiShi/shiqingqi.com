@@ -49,7 +49,11 @@ export function useTeamTexts(texts: readonly string[]): TeamTextShown[] {
   );
 }
 
-/** One text that the team wrote, as `useTeamTexts` shows it. */
-export function useTeamText(text: string): TeamTextShown {
-  return useTeamTexts([text])[0];
+/**
+ * One text, as `useTeamTexts` shows it. A text that is not the team's own words
+ * (`isTeams` is false) stays as it is.
+ */
+export function useTeamText(text: string, isTeams = true): TeamTextShown {
+  const texts = isTeams && text !== "" ? [text] : [];
+  return useTeamTexts(texts).at(0) ?? { text, translating: false };
 }

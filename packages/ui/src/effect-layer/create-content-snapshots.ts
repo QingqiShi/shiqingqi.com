@@ -155,12 +155,20 @@ export function createContentSnapshots(
       return;
     }
     watch.stale = false;
+    const tallest = Math.max(watch.width, watch.height) * watch.pixelRatio;
+    if (tallest > device.limits.maxTextureDimension2D) {
+      atlas.remove(watch.key);
+      watch.image = null;
+      watch.busy = false;
+      return;
+    }
     try {
       const image = await rasterizeContent(watch.element, watch.pixelRatio);
       if (watches.get(watch.element) === watch) {
+        const hadPlace = placeOf(watch) !== undefined;
         atlas.put(watch.key, image.canvas);
         watch.image = image;
-        if (watch.drawn) {
+        if (watch.drawn || !hadPlace) {
           requestFrame();
         }
       }
@@ -395,6 +403,11 @@ export function createContentSnapshots(
     placeOf,
     /** As `EffectFrame.drawContent`. */
     draw,
+    /** As `EffectFrame.contentImage`. */
+    imageOf: (record: Snapshotted): object | undefined =>
+      placeOf(record) === undefined
+        ? undefined
+        : (watches.get(record.element)?.image ?? undefined),
     /**
      * Marks each part whose content an effect owns in this frame with
      * `EFFECT_CONTENT_DRAWN`, and unmarks the others. Call it each frame,

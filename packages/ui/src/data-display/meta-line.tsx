@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { isValidElement, type ComponentProps, type ReactNode } from "react";
 import { color } from "../color.stylex.ts";
 import { isShown } from "../is-shown.ts";
+import { MovingSpan } from "../surfaces/moving-span.tsx";
 import { border, rhythm } from "../tokens.stylex.ts";
 import type { StyleProp } from "../types.ts";
 
@@ -19,6 +20,14 @@ interface MetaLineProps extends Omit<
    */
   facts: readonly ReactNode[];
   /**
+   * A fact can change its width by itself, such as a `TextSwap`. Each fact then
+   * moves to its new place.
+   *
+   * @default false
+   * @zh 某项事实会自行改变宽度，例如 `TextSwap`。此时每项事实都会移动到新位置。
+   */
+  moves?: boolean;
+  /**
    * StyleX styles merged over the line's own, composed last.
    *
    * @zh 合并在该行自身样式之上的 StyleX 样式，最后合成。
@@ -34,12 +43,18 @@ interface MetaLineProps extends Omit<
  * type and colour of its surroundings; the dots are muted. A fact may shrink
  * below the width of its text, so a chip that truncates its label can.
  */
-export function MetaLine({ facts, css, ...restProps }: MetaLineProps) {
+export function MetaLine({
+  facts,
+  moves = false,
+  css,
+  ...restProps
+}: MetaLineProps) {
   return (
     <span {...restProps} css={[styles.line, css]}>
       {facts.filter(isShown).map((fact, index) => (
-        <span
+        <MovingSpan
           key={isValidElement(fact) ? (fact.key ?? index) : index}
+          moves={moves}
           css={[styles.fact, index > 0 && styles.follows]}
         >
           {index > 0 ? (
@@ -48,7 +63,7 @@ export function MetaLine({ facts, css, ...restProps }: MetaLineProps) {
             </span>
           ) : null}
           <span css={styles.text}>{fact}</span>
-        </span>
+        </MovingSpan>
       ))}
     </span>
   );

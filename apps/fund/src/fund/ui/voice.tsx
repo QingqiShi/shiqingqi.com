@@ -36,6 +36,8 @@ const styles = stylex.create({
     display: "flex",
     justifyContent: "center",
   },
+  // The balanced lines of a heading would leave part of the row empty.
+  lead: { textWrap: "wrap" },
 });
 
 /** A date as a page of a tear-off calendar. */
@@ -81,7 +83,7 @@ export function Voice({
       }
       detail={source}
     >
-      <span css={look === "lead" ? typeRole.h2 : typeRole.body}>
+      <span css={look === "lead" ? [typeRole.h2, styles.lead] : typeRole.body}>
         {children}
       </span>
     </PathRow>

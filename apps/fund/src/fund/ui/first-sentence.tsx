@@ -1,5 +1,6 @@
 "use client";
 
+import { TeamTextSwap } from "#src/translation/team-text.tsx";
 import { useTeamText } from "#src/translation/use-team-texts.ts";
 import { leadSentence } from "./lead-sentence.ts";
 
@@ -13,14 +14,30 @@ export interface TextOpening {
 function TranslatedOpening({
   text,
   enough,
-}: NonNullable<TextOpening["untranslated"]>) {
-  return leadSentence(useTeamText(text).text, enough);
+  lines,
+}: NonNullable<TextOpening["untranslated"]> & { lines?: number }) {
+  const shown = useTeamText(text);
+  return (
+    <TeamTextSwap
+      text={leadSentence(shown.text, enough)}
+      translating={shown.translating}
+      lines={lines}
+    />
+  );
 }
 
-export function FirstSentence({ of }: { of: TextOpening }) {
+/** The opening of a text that the team wrote. It stands alone in its block. */
+export function FirstSentence({
+  of,
+  lines,
+}: {
+  of: TextOpening;
+  /** The most lines it shows. */
+  lines?: number;
+}) {
   return of.untranslated === null ? (
-    of.sentence
+    <TeamTextSwap text={of.sentence} translating={false} lines={lines} />
   ) : (
-    <TranslatedOpening {...of.untranslated} />
+    <TranslatedOpening {...of.untranslated} lines={lines} />
   );
 }

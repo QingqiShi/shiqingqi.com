@@ -3,6 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Text } from "@tuja/ui/components/text";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
+import { TeamTextSwap } from "#src/translation/team-text.tsx";
 
 const styles = stylex.create({
   // Safari 27 gives an inline-level button the height of its whole text when
@@ -13,19 +14,22 @@ const styles = stylex.create({
 
 /** A quiet line in the chat, for what is not anyone's words. */
 export function ChatEvent({
+  text,
+  translating = false,
   lines = 1,
   onOpen,
-  children,
 }: {
+  text: string;
+  /** The translation of the team's words in `text` is on its way. */
+  translating?: boolean;
   /** The most lines it shows. */
   lines?: number;
   /** Called with the element when the reader taps the line; a line without it opens nothing. */
   onOpen?: (from: HTMLElement) => void;
-  children: string;
 }) {
   const words = (
-    <Text as="span" look="caption" tone="muted" lines={lines}>
-      {children}
+    <Text as="span" look="caption" tone="muted">
+      <TeamTextSwap text={text} translating={translating} lines={lines} />
     </Text>
   );
   return (

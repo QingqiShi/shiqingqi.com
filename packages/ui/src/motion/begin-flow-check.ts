@@ -65,8 +65,10 @@ interface Place {
 }
 
 /**
- * The development check for a press. It walks the whole document, so it does
- * not ship. It warns about what the blocks do not cover, because each case
+ * The development check for a press, or for another change that moves the
+ * blocks. `roots` are the elements that change, and what is in them is not
+ * checked. Without a `scroller`, the places are those on the screen. It walks
+ * the whole document, so it does not ship. It warns about what the blocks do not cover, because each case
  * shows a jump or a wrong paint at the press:
  *
  * - an element or text in the flow that moves outside every registered block;
@@ -80,8 +82,8 @@ interface Place {
  * @internal
  */
 export function beginFlowCheck(
-  root: Element,
-  scroller: Element,
+  roots: readonly Element[],
+  scroller: Element | null,
   blocks: ReadonlySet<FlowBlock>,
 ) {
   let open = new Map<Node, Place>();
@@ -108,7 +110,9 @@ export function beginFlowCheck(
       if (rect === null || (rect.width === 0 && rect.height === 0)) continue;
       places.set(node, {
         x: rect.left,
-        y: rect.top + (scroller.contains(node) ? scroller.scrollTop : 0),
+        y:
+          rect.top +
+          (scroller?.contains(node) === true ? scroller.scrollTop : 0),
         top: rect.top,
         bottom: rect.bottom,
         height: rect.height,
@@ -160,7 +164,7 @@ export function beginFlowCheck(
       const to = closed.get(element);
       const isMoving = Math.hypot(offset.dx, offset.dy) >= TOLERANCE;
 
-      const holdsRoot = element.contains(root);
+      const holdsRoot = roots.some((root) => element.contains(root));
       if (
         !holdsRoot &&
         style.position !== "static" &&
@@ -180,6 +184,7 @@ export function beginFlowCheck(
       if (style.position === "absolute" && !holdsRoot) {
         if (
           isMoving &&
+          !offsets.has(element) &&
           element instanceof HTMLElement &&
           !movedBlocks.some(
             (block) =>
@@ -220,14 +225,22 @@ export function beginFlowCheck(
         // A box above the screen that scroll anchoring holds shows no jump.
         const isAboveScreen =
           staysOnScreen && Math.max(from.bottom, to.bottom) <= 0;
-        if (isOff && !isSame && !isAboveScreen) {
-          const holdsBlock = [...offsets.keys()].some(
-            (block) => block !== element && element.contains(block),
-          );
-          if (!holdsBlock || paintsSurface(style)) {
+        // Nor does a surface that fills the screen, such as the page's own.
+        const fillsScreen =
+          Math.max(from.top, to.top) <= 0 &&
+          Math.min(from.bottom, to.bottom) >= window.innerHeight - TOLERANCE;
+        const showsNoBox =
+          element.matches("div:empty, span:empty") && !paintsSurface(style);
+        if (isOff && !isSame && !isAboveScreen && !showsNoBox) {
+          const isOnlyLayout =
+            holdsRoot ||
+            [...offsets.keys()].some(
+              (block) => block !== element && element.contains(block),
+            );
+          if (!isOnlyLayout || (paintsSurface(style) && !fillsScreen)) {
             warn(
               element,
-              `${nameOf(element)} moves ${delta.dy.toFixed(1)} px at the press, outside each registered block. Register it, or a block around it.`,
+              `${nameOf(element)} moves ${delta.dx.toFixed(1)} px across and ${delta.dy.toFixed(1)} px down at the press, outside each registered block. Register it, or a block around it.`,
             );
             return;
           }
@@ -248,7 +261,7 @@ export function beginFlowCheck(
       }
 
       for (const child of element.childNodes) {
-        if (child === root) continue;
+        if (child instanceof Element && roots.includes(child)) continue;
         if (child instanceof Element) {
           visit(child, offset, delta, staysOnScreen);
         } else if (child instanceof Text) {
@@ -290,7 +303,7 @@ export function beginFlowCheck(
         const at = open.get(box);
         if (
           at === undefined ||
-          root.contains(box) ||
+          roots.some((root) => root.contains(box)) ||
           element.contains(box) ||
           isOverAtRest(element, box) ||
           box.compareDocumentPosition(element) !==
@@ -314,8 +327,9 @@ export function beginFlowCheck(
       }
     }
 
+    if (scroller === null) return;
     for (
-      let node = root.parentElement;
+      let node = roots[0].parentElement;
       node !== null && node !== document.body;
       node = node.parentElement
     ) {
