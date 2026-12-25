@@ -11,11 +11,14 @@ export type ClosingOpening =
 
 export function SessionClosingText({
   closing,
+  lines,
 }: {
   closing: NonNullable<ClosingOpening>;
+  /** The most lines it shows. */
+  lines?: number;
 }) {
   return closing.kind === "text" ? (
-    <FirstSentence of={closing.opening} />
+    <FirstSentence of={closing.opening} lines={lines} />
   ) : (
     <CouldNotWorkText />
   );

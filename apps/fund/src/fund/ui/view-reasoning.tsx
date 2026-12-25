@@ -41,8 +41,8 @@ export function ViewReasoning({
         <PathRow path={path}>
           <span css={stack.item}>
             <ChainDrawing steps={steps} weakest={weakest} />
-            <Text as="span" look="body" lines={6}>
-              <TeamText>{weakestStep}</TeamText>
+            <Text as="span" look="body">
+              <TeamText lines={6}>{weakestStep}</TeamText>
             </Text>
           </span>
         </PathRow>

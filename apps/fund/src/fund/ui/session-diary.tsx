@@ -103,8 +103,8 @@ function SessionEntry({
           {t({ en: "No summary", zh: "没有留下小结" })}
         </Text>
       ) : (
-        <Text as="span" lines={4}>
-          <SessionClosingText closing={session.closing} />
+        <Text as="span">
+          <SessionClosingText closing={session.closing} lines={4} />
         </Text>
       )}
     </PathRow>

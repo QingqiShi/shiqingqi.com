@@ -93,8 +93,8 @@ export function NextCheckVoice({
         .replace("{n}", String(items.length))
         .replace("{year}", year)}
     >
-      <Text as="span" lines={4}>
-        <TeamText>{check.condition}</TeamText>
+      <Text as="span">
+        <TeamText lines={4}>{check.condition}</TeamText>
       </Text>
     </Voice>
   );

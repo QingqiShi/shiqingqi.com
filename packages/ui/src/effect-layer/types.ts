@@ -302,6 +302,13 @@ export interface EffectFrame {
     mode: ContentMode,
     parts?: readonly Element[],
   ) => boolean;
+  /**
+   * What the snapshot of `element` shows in this frame: a new object each time
+   * the layer draws the snapshot again, or `undefined` while the element has
+   * none. An effect that makes something of its own from the snapshot makes it
+   * again when this changes.
+   */
+  readonly contentImage: (element: EffectElementRecord) => object | undefined;
 }
 
 /**

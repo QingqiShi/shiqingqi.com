@@ -4,6 +4,7 @@ import { bindOnceAfter } from "./create-flow-mover.ts";
 import { createMotionValue } from "./create-motion-value.ts";
 import { MIN_MOVE } from "./play-layout.ts";
 import {
+  checkFlow,
   placedBlocks,
   planFlow,
   type FlowBlock,
@@ -13,55 +14,80 @@ import {
 const ownShare = (at: number) => at;
 
 function readBlocks(placed: readonly PlacedBlock[]) {
-  const rects = new Map<FlowBlock, DOMRect>();
-  for (const { block, element } of placed) {
-    block.place?.();
-    rects.set(block, element.getBoundingClientRect());
-  }
-  return rects;
+  for (const { block } of placed) block.place?.();
+  return new Map(
+    placed.map(({ block, element }) => [
+      block,
+      element.getBoundingClientRect(),
+    ]),
+  );
 }
 
-function createFlowChange() {
-  const running = new Set<() => void>();
-  let pending: Map<FlowBlock, DOMRect> | null = null;
+interface Before {
+  readonly rects: ReadonlyMap<FlowBlock, DOMRect>;
+  readonly roots: readonly Element[];
+  readonly check: ReturnType<typeof checkFlow>;
+}
 
-  /** Reads each block before the change. Returns false under reduced motion. */
-  function capture() {
+/**
+ * The page before the changes of the next commit. All changes in one commit
+ * share it, so a block moves one time, by their sum: the first to play moves
+ * the blocks for all.
+ */
+let pending: Before | null = null;
+
+/** @internal */
+export function createFlowChange() {
+  const running = new Set<() => void>();
+
+  /**
+   * Reads each block before the change. Returns false under reduced motion.
+   * With the element that changes as `root`, the development check runs too.
+   */
+  function capture(root?: Element) {
     const engine = flowEngine();
     if (engine.reducedMotion) return false;
-    pending = engine.measure(() => readBlocks(placedBlocks()));
+    const roots = [...(pending?.roots ?? []), ...(root ? [root] : [])];
+    pending = engine.measure(() => {
+      const rects = readBlocks(placedBlocks());
+      const check = roots.length === 0 ? null : checkFlow(roots, null);
+      check?.capture("closed");
+      return { rects, roots, check };
+    });
     return true;
   }
 
   /** Call it in the commit of the change. */
   function play() {
-    const before = pending;
+    if (pending === null) return;
+    const { rects: before, check } = pending;
     pending = null;
-    if (before === null) return;
     const engine = flowEngine();
     const placed = placedBlocks();
-    const after = engine.measure(() => {
-      const rects = readBlocks(placed);
+    const { moves, stretches } = engine.measure(() => {
+      const after = readBlocks(placed);
+      check?.capture("open");
       for (const { block } of placed) block.surface?.read();
-      return rects;
+      const plan = planFlow(
+        placed,
+        (index) => {
+          const { block } = placed[index];
+          const from = after.get(block);
+          const to = before.get(block);
+          return from === undefined || to === undefined ? null : { from, to };
+        },
+        (block, _element, from, to) => {
+          const share = block.isCentered ? 0.5 : 0;
+          return {
+            dx: to.left - from.left + (to.width - from.width) * share,
+            dy: to.top - from.top + (to.height - from.height) * share,
+          };
+        },
+        true,
+      );
+      check?.report(plan.offsets, true);
+      return plan;
     });
-    const { moves, stretches } = planFlow(
-      placed,
-      (index) => {
-        const { block } = placed[index];
-        const from = after.get(block);
-        const to = before.get(block);
-        return from === undefined || to === undefined ? null : { from, to };
-      },
-      (block, _element, from, to) => {
-        const share = block.isCentered ? 0.5 : 0;
-        return {
-          dx: to.left - from.left + (to.width - from.width) * share,
-          dy: to.top - from.top + (to.height - from.height) * share,
-        };
-      },
-      true,
-    );
     const most = Math.max(
       0,
       ...moves.map(({ own }) => Math.hypot(own.dx, own.dy)),

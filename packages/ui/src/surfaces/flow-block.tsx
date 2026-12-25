@@ -19,7 +19,7 @@ type FlowBlockProps = Omit<HTMLAttributes<HTMLElement>, "className" | "style"> &
      * @default "div"
      * @zh 要渲染的元素。
      */
-    as?: "div" | "section" | "li" | "hr" | "nav";
+    as?: "div" | "span" | "section" | "li" | "hr" | "nav";
     /**
      * StyleX styles of the element.
      *

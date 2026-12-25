@@ -262,8 +262,8 @@ export default async function Page({ params }: Props) {
                     })
               }
             >
-              <Text as="span" lines={4}>
-                <FirstSentence of={openingOf(bearCase)} />
+              <Text as="span">
+                <FirstSentence of={openingOf(bearCase)} lines={4} />
               </Text>
             </Voice>
           )}

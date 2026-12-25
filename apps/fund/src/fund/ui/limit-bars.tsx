@@ -3,6 +3,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { color } from "@tuja/ui/color.stylex";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Progress } from "@tuja/ui/components/progress";
 import { progressTokens } from "@tuja/ui/components/progress.stylex";
 import { Section } from "@tuja/ui/components/section";
@@ -10,7 +11,11 @@ import { Text } from "@tuja/ui/components/text";
 import { align, flex } from "@tuja/ui/primitives/flex.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
-import { useTeamTexts } from "#src/translation/use-team-texts.ts";
+import { TeamTextSwap } from "#src/translation/team-text.tsx";
+import {
+  useTeamText,
+  type TeamTextShown,
+} from "#src/translation/use-team-texts.ts";
 import type { LimitExposure } from "../orders/limit-exposures.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent } from "./format-percent.ts";
@@ -36,11 +41,10 @@ function isAbove({ name, pct, limitPct }: LimitExposure): boolean {
 }
 
 /** The name of a risk or a stock: the team wrote the risk's. */
-function useExposureName({ kind, name }: LimitExposure): string {
+function useExposureName({ kind, name }: LimitExposure): TeamTextShown {
   const unnamed = t({ en: "No main risk named", zh: "没有写明主要风险" });
-  const words = kind === "risk" && name !== null ? [keyWords(name)] : [];
-  const [shown] = useTeamTexts(words);
-  return words.length === 0 ? (name ?? unnamed) : shown.text;
+  const isTeams = kind === "risk" && name !== null;
+  return useTeamText(isTeams ? keyWords(name) : (name ?? unnamed), isTeams);
 }
 
 /** The exposure that has used most of its own limit, as the figure that the page is about. */
@@ -68,9 +72,12 @@ export function NearestLimit({ exposure }: { exposure: LimitExposure }) {
   if (name === null || pct === null) return null;
   return (
     <LeadFigure figure={formatPercent(pct)}>
-      {texts[isAbove(exposure) ? (`${kind}Above` as const) : kind]
-        .replace("{limit}", formatPercent(limitPct, { digits: 0 }))
-        .replace("{name}", label)}
+      <TeamTextSwap
+        text={texts[isAbove(exposure) ? (`${kind}Above` as const) : kind]
+          .replace("{limit}", formatPercent(limitPct, { digits: 0 }))
+          .replace("{name}", label.text)}
+        translating={label.translating}
+      />
     </LeadFigure>
   );
 }
@@ -91,45 +98,47 @@ function LimitBar({
   });
   const share = pct === null ? "—" : formatPercent(pct);
   return (
-    <li css={styles.bar}>
+    <FlowBlock as="li" css={styles.bar}>
       <div css={[flex.between, align.baseline, styles.head]}>
         <Text as="span" css={styles.name}>
-          {label}
+          <TeamTextSwap {...label} />
         </Text>
         <Text as="span" weight="semibold" numeric>
           {share}
         </Text>
       </div>
-      {name === null ? null : (
-        <Progress
-          size="lg"
-          label={label}
-          value={pct ?? 0}
-          max={limitPct}
-          aria-valuetext={ofLimit
-            .replace("{pct}", share)
-            .replace("{limit}", formatPercent(limitPct, { digits: 0 }))}
-          css={[styles.track, !isNearest && styles.quiet]}
-        />
-      )}
-      {kind === "risk" ? (
-        <Text
-          as="p"
-          look="bodySmall"
-          tone="muted"
-          measure="none"
-          numeric
-          css={styles.under}
-        >
-          {`${symbols.join(and)} · ${formatMoney(value)}`}
-        </Text>
-      ) : null}
-      {isAbove(exposure) ? (
-        <Text as="p" look="bodySmall" tone="warning" css={styles.under}>
-          {t({ en: "Above the limit: no buys", zh: "超过上限：不能再买" })}
-        </Text>
-      ) : null}
-    </li>
+      <FlowBlock>
+        {name === null ? null : (
+          <Progress
+            size="lg"
+            label={label.text}
+            value={pct ?? 0}
+            max={limitPct}
+            aria-valuetext={ofLimit
+              .replace("{pct}", share)
+              .replace("{limit}", formatPercent(limitPct, { digits: 0 }))}
+            css={[styles.track, !isNearest && styles.quiet]}
+          />
+        )}
+        {kind === "risk" ? (
+          <Text
+            as="p"
+            look="bodySmall"
+            tone="muted"
+            measure="none"
+            numeric
+            css={styles.under}
+          >
+            {`${symbols.join(and)} · ${formatMoney(value)}`}
+          </Text>
+        ) : null}
+        {isAbove(exposure) ? (
+          <Text as="p" look="bodySmall" tone="warning" css={styles.under}>
+            {t({ en: "Above the limit: no buys", zh: "超过上限：不能再买" })}
+          </Text>
+        ) : null}
+      </FlowBlock>
+    </FlowBlock>
   );
 }
 

@@ -160,6 +160,12 @@ const NO_SURFACE =
  */
 const WHOLE_TEXT = "overflow:visible;text-overflow:clip;";
 
+/** A box that cuts its text after some lines computes to `display: flow-root`, which cuts nothing in the copy. */
+const CUT_LINES = "display:-webkit-box;";
+
+const cutsLines = (style: CSSStyleDeclaration) =>
+  !["", "none"].includes(style.getPropertyValue("-webkit-line-clamp"));
+
 function fitsWhole(element: Element, style: CSSStyleDeclaration) {
   return (
     style.textOverflow !== "clip" &&
@@ -204,10 +210,11 @@ function copyWithStyles(
       inlineStyleOf(style) +
         (original.getAttribute(EFFECT_OMIT) === "surface" ? NO_SURFACE : "") +
         (fitsWhole(original, style) ? WHOLE_TEXT : "") +
+        (cutsLines(style) ? CUT_LINES : "") +
         (index === 0 ? extraStyle : ""),
     );
   });
-  keepLineBreaks(element, copy);
+  keepLines(element, copy);
   for (const target of omitted) {
     target.remove();
   }
@@ -215,11 +222,13 @@ function copyWithStyles(
 }
 
 /**
- * Puts a `<br>` in `copy` at each place where a line of text in `element`
+ * Keeps text that is on one line in `element` on one line in `copy`: a box
+ * that is as wide as its text has no room when the image lays the text out a
+ * little wider. Then puts a `<br>` in `copy` at each place where a line of text in `element`
  * wraps, for text whose `text-wrap-style` picks the breaks by looking at the
  * whole paragraph.
  */
-function keepLineBreaks(element: Element, copy: Element) {
+function keepLines(element: Element, copy: Element) {
   // WebKit ignores `text-wrap-style` in a box with `zoom`, and the image is
   // laid out with `zoom`. Without these breaks, the text would wrap in
   // different places when an effect draws it than on the page.
@@ -230,6 +239,14 @@ function keepLineBreaks(element: Element, copy: Element) {
     const parent = original.parentElement;
     const text = original.data;
     if (parent === null || text.trim() === "") return;
+    range.selectNodeContents(original);
+    if (parent.childNodes.length === 1 && range.getClientRects().length === 1) {
+      copies[index].parentElement?.style.setProperty(
+        "text-wrap-mode",
+        "nowrap",
+      );
+      return;
+    }
     const wrap = getComputedStyle(parent).getPropertyValue("text-wrap-style");
     if (wrap !== "pretty" && wrap !== "balance") return;
     const topAt = (at: number) => {

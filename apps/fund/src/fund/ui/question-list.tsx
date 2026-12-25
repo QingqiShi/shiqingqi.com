@@ -12,10 +12,12 @@ import { ListRow } from "@tuja/ui/components/list-row";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
+import { TextSwap } from "@tuja/ui/components/text-swap";
 import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { TeamMarkdown } from "#src/translation/team-markdown.tsx";
 import { TeamText } from "#src/translation/team-text.tsx";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import type {
   QuestionCounts,
   QuestionRow,
@@ -24,10 +26,10 @@ import type {
 } from "../views/load-questions-page.ts";
 import { marketToday } from "../views/market-today.ts";
 import { displayDate } from "./display-date.ts";
+import { keyWords } from "./key-words.ts";
 import { LinkRow } from "./link-row.tsx";
 import { stockPagePath } from "./stock-page-path.ts";
 import { viewPagePath } from "./view-page-path.ts";
-import { ViewTitle } from "./view-title.tsx";
 
 type Result = NonNullable<QuestionRow["closed"]>["result"];
 
@@ -47,27 +49,38 @@ export function useResultText(): (result: Result) => string {
   return (result) => texts[result];
 }
 
-/** The stock or the view that a question is about. */
-function Subject({ about }: { about: SubjectLabel }) {
-  const locale = useLocale();
+function SubjectLink({ path, children }: { path: string; children: string }) {
   return (
     <Anchor
       linkComponent={RouterLink}
-      href={getLocalePath(
-        about.kind === "stock"
-          ? stockPagePath(about.symbol)
-          : viewPagePath(about.name),
-        locale,
-      )}
+      href={getLocalePath(path, useLocale())}
       newTabLabel=""
       tone="muted"
     >
-      {about.kind === "stock" ? (
-        about.symbol
-      ) : (
-        <ViewTitle name={about.name} title={about.title} />
-      )}
+      {children}
     </Anchor>
+  );
+}
+
+function ViewLink({
+  about: { name, title },
+}: {
+  about: Extract<SubjectLabel, { kind: "view" }>;
+}) {
+  const { text, translating } = useTeamText(title ?? keyWords(name));
+  return (
+    <TextSwap as="span" text={text} pending={translating}>
+      {(words) => <SubjectLink path={viewPagePath(name)}>{words}</SubjectLink>}
+    </TextSwap>
+  );
+}
+
+/** The stock or the view that a question is about. */
+function Subject({ about }: { about: SubjectLabel }) {
+  return about.kind === "stock" ? (
+    <SubjectLink path={stockPagePath(about.symbol)}>{about.symbol}</SubjectLink>
+  ) : (
+    <ViewLink about={about} />
   );
 }
 
@@ -91,6 +104,7 @@ function Question({
       wrap
       extra={
         <MetaLine
+          moves
           facts={[
             hasSubject ? <Subject key="subject" about={about} /> : null,
             closed === null ? null : (

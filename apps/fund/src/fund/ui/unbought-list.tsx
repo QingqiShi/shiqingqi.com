@@ -51,9 +51,9 @@ function StockRow({ stock, today }: { stock: UnboughtRow; today: string }) {
   const { symbol, name, conclusion, opening } = stock;
   const why =
     conclusion !== null ? (
-      <TeamText>{conclusion}</TeamText>
+      <TeamText lines={3}>{conclusion}</TeamText>
     ) : opening !== null ? (
-      <FirstSentence of={opening} />
+      <FirstSentence of={opening} lines={3} />
     ) : null;
   return (
     <PathRow
@@ -66,7 +66,7 @@ function StockRow({ stock, today }: { stock: UnboughtRow; today: string }) {
       }
       detail={
         why && (
-          <Text as="span" look="body" lines={3}>
+          <Text as="span" look="body">
             {why}
           </Text>
         )

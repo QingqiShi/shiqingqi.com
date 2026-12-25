@@ -4,6 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { color } from "@tuja/ui/color.stylex";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { List } from "@tuja/ui/components/list";
 import { ListRow } from "@tuja/ui/components/list-row";
 import { Section } from "@tuja/ui/components/section";
@@ -164,7 +165,7 @@ export function CaseAgainst({
         {against}
       </Speech>
       {answer == null ? null : (
-        <div css={compact ? null : styles.band}>
+        <FlowBlock surface={!compact} css={compact ? null : styles.band}>
           <Speech
             by="manager"
             title={t({ en: "The manager's answer", zh: "经理的回应" })}
@@ -172,7 +173,7 @@ export function CaseAgainst({
           >
             {answer}
           </Speech>
-        </div>
+        </FlowBlock>
       )}
     </div>
   );

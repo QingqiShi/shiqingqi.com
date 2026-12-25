@@ -14,7 +14,7 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlSize } from "@tuja/ui/tokens.stylex";
 import { useState } from "react";
-import { useTeamText } from "#src/translation/use-team-texts.ts";
+import { TeamText } from "#src/translation/team-text.tsx";
 import {
   fileFolderSchema,
   type FileFolderView,
@@ -55,13 +55,14 @@ function FileRow({
 }) {
   const locale = useLocale();
   const authorName = useAuthorName(agentNames);
-  const reason = useTeamText(file.reason).text;
   return (
     <ListRow
       wrap
       linkComponent={RouterLink}
       href={getLocalePath(filePagePath(file.path), locale)}
-      detail={reason}
+      detail={
+        file.reason === "" ? undefined : <TeamText>{file.reason}</TeamText>
+      }
       extra={
         <MetaLine
           facts={[

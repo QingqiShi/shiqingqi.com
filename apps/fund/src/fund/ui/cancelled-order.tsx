@@ -4,6 +4,7 @@ import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { TeamTextSwap } from "#src/translation/team-text.tsx";
 import { useTeamText } from "#src/translation/use-team-texts.ts";
 import type { CancelledOrderView } from "../views/load-desk.ts";
 import { Denied } from "./denied.tsx";
@@ -15,13 +16,16 @@ import { useUserSave } from "./use-user-save.ts";
 
 /** Why the portfolio manager cancelled an order. */
 export function CancelReason({ reason }: { reason: string }) {
-  const { text } = useTeamText(reason);
+  const { text, translating } = useTeamText(reason);
   return (
     <Text as="p" look="bodySmall" tone="muted" verbatim>
-      {t({
-        en: "Why it was cancelled: {reason}",
-        zh: "撤单原因：{reason}",
-      }).replace("{reason}", () => text)}
+      <TeamTextSwap
+        text={t({
+          en: "Why it was cancelled: {reason}",
+          zh: "撤单原因：{reason}",
+        }).replace("{reason}", () => text)}
+        translating={translating}
+      />
     </Text>
   );
 }

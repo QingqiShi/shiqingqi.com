@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { color } from "@tuja/ui/color.stylex";
+import { animate } from "@tuja/ui/primitives/motion.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { font } from "@tuja/ui/tokens.stylex";
 import { BODY_BOX, AgentSprite } from "./agent-sprite.tsx";
@@ -189,10 +190,11 @@ export function AgentCaption({
   return (
     <>
       <FitText
+        key={agent.label}
         x={x}
         y={y}
         maxWidth={maxWidth}
-        css={[typeRole.caption, styles.name]}
+        css={[typeRole.caption, styles.name, animate.fadeIn]}
       >
         {agent.label}
       </FitText>

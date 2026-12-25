@@ -7,11 +7,14 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { RouterLink } from "@tuja/next-links/router-link";
 import { color } from "@tuja/ui/color.stylex";
 import { cardSurface } from "@tuja/ui/components/card.stylex";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { Text } from "@tuja/ui/components/text";
+import { useFlowBlock } from "@tuja/ui/hooks/use-flow-block";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
-import { useTeamTexts } from "#src/translation/use-team-texts.ts";
+import { TeamTextSwap } from "#src/translation/team-text.tsx";
+import { useTeamText } from "#src/translation/use-team-texts.ts";
 import { formatPrice } from "../orders/format-price.ts";
 import { plainText } from "./plain-text.ts";
 import { sessionPagePath } from "./session-page-path.ts";
@@ -103,21 +106,15 @@ export function DecisionCard({
     summary: t({ en: "Wrote the summary", zh: "写了小结" }),
     cancel: t({ en: "Cancelled an order", zh: "撤了一笔订单" }),
   };
-  const written = [
-    "text" in decision ? decision.text : "",
-    decision.kind === "view" ? decision.title : "",
-  ].filter((each) => each !== "");
-  const shown = useTeamTexts(written);
-  const translated = (text: string) =>
-    shown.at(written.indexOf(text))?.text ?? text;
-
+  const viewName = useTeamText(decision.kind === "view" ? decision.title : "");
+  const text = useTeamText("text" in decision ? decision.text : "");
   const title =
     decision.kind === "case"
       ? caseTitles[decision.decision].replace("{symbol}", decision.symbol)
       : decision.kind === "view"
         ? (decision.dropped ? droppedTitle : viewTitle).replace(
             "{title}",
-            translated(decision.title),
+            viewName.text,
           )
         : decision.kind === "order"
           ? orderTitle
@@ -130,19 +127,27 @@ export function DecisionCard({
         {time}
       </Text>
       <Text as="span" look="bodySmall" weight="semibold" measure="none">
-        {title}
+        <TeamTextSwap text={title} translating={viewName.translating} />
       </Text>
-      {"text" in decision && decision.text !== "" ? (
-        <Text as="span" look="bodySmall" tone="muted" lines={3} measure="none">
-          {plainText(translated(decision.text))}
-        </Text>
-      ) : null}
+      {text.text === "" ? null : (
+        <FlowBlock as="span">
+          <Text as="span" look="bodySmall" tone="muted" measure="none">
+            <TeamTextSwap
+              text={plainText(text.text)}
+              translating={text.translating}
+              lines={3}
+            />
+          </Text>
+        </FlowBlock>
+      )}
     </>
   );
   const path = pathOf(decision, teamSessionId);
+  const { ref, skin } = useFlowBlock({ surface: true });
   return path === null ? (
     <button
       type="button"
+      ref={ref}
       css={[
         buttonReset.base,
         cardSurface.base,
@@ -155,9 +160,11 @@ export function DecisionCard({
       }}
     >
       {words}
+      {skin}
     </button>
   ) : (
     <RouterLink
+      ref={ref}
       href={getLocalePath(path, locale)}
       {...stylex.props(
         cardSurface.base,
@@ -167,6 +174,7 @@ export function DecisionCard({
       )}
     >
       {words}
+      {skin}
     </RouterLink>
   );
 }

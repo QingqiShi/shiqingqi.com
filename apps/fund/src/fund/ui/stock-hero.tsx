@@ -2,6 +2,7 @@
 
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
+import { FlowBlock } from "@tuja/ui/components/flow-block";
 import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
@@ -194,7 +195,7 @@ export function StockHero({
   const read = reading === null ? null : readingText(reading);
   const now = usePriceNow(symbol, latestClose);
   return (
-    <div css={stack.item}>
+    <FlowBlock css={stack.item}>
       {position !== null ? (
         <HeldFigure position={position} read={read} />
       ) : passed !== null ? (
@@ -222,6 +223,6 @@ export function StockHero({
           />
         </Suspense>
       )}
-    </div>
+    </FlowBlock>
   );
 }
