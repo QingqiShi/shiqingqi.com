@@ -25,6 +25,23 @@ async function addVirtualAuthenticator(page: Page) {
   });
 }
 
+/**
+ * Saves a passkey on the sign-up page, and waits until the page has left it. A
+ * click before the page has hydrated does nothing, so the click repeats.
+ */
+async function savePasskey(page: Page) {
+  const isSignUp = (url: URL) => url.pathname.includes("/sign-up/");
+  await page.waitForURL(isSignUp);
+  await expect(async () => {
+    if (isSignUp(new URL(page.url()))) {
+      await page
+        .getByRole("button", { name: "Save a passkey" })
+        .click({ timeout: 2000 });
+    }
+    await page.waitForURL((url) => !isSignUp(url), { timeout: 5000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 async function signUpCode(email: string): Promise<string> {
   let code: string | undefined;
   await expect
@@ -59,6 +76,6 @@ export async function signUp(
     .getByRole("textbox", { name: "Code" })
     .fill(await signUpCode(email));
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Save a passkey" }).click();
+  await savePasskey(page);
   return email;
 }
