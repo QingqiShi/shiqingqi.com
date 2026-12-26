@@ -41,7 +41,7 @@
   "dependencies": {
     "@1771technologies/lytenyte-pro": "^2.2.1",
     "@ai-sdk/anthropic": "^4.0.127",
-    "@ai-sdk/react": "^4.0.213",
+    "@ai-sdk/react": "^4.0.214",
     "@phosphor-icons/react": "catalog:",
     "@serwist/next": "catalog:",
     "@stylexjs/stylex": "catalog:",
@@ -54,7 +54,7 @@
     "@tuja/tmdb-types": "workspace:*",
     "@tuja/ui": "workspace:*",
     "@upstash/redis": "^1.41.1",
-    "ai": "^7.1.17",
+    "ai": "^7.1.18",
     "esm-env": "catalog:",
     "next": "catalog:",
     "posthog-js": "^1.467.7",
