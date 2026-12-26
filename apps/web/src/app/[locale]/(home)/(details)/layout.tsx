@@ -1,12 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { rhythm, space } from "@tuja/ui/tokens.stylex";
 
-export default function Layout({
-  children,
-}: {
-  children: React.ReactNode;
-  params: Promise<{ locale: string }>;
-}) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div>
       <article data-prose css={styles.container}>
