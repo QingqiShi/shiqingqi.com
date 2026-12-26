@@ -1,4 +1,4 @@
-import type { PostHog } from "posthog-js";
+import type { PostHog } from "posthog-js/dist/module.slim";
 
 /**
  * The one posthog-js client, filled in by `initPostHog`. It lives here rather

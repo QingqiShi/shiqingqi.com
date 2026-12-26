@@ -1305,9 +1305,6 @@ importers:
       sharp:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.12)
-      twgl.js:
-        specifier: ^7.0.5
-        version: 7.0.5
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -8858,9 +8855,6 @@ packages:
   turbo@2.11.17:
     resolution: {integrity: sha512-ISA2d/v3zKaj1OCzV+KX6kAzjU44x0+1p6YrP+NYWzxm7L4CoXwxFAJhzpWEsMmTwOs8bFiV8ms8olpu8QTY0w==}
     hasBin: true
-
-  twgl.js@7.0.5:
-    resolution: {integrity: sha512-M3y6oxcVOSvUmOg5lkiLwY90lvoB4++sdi2SFryfrGxG1qCcQINFRImE9xVg+Vc3JwSn8ZxlLcBpcyxDy9VvSQ==}
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -16918,8 +16912,6 @@ snapshots:
       '@turbo/linux-arm64': 2.11.17
       '@turbo/windows-64': 2.11.17
       '@turbo/windows-arm64': 2.11.17
-
-  twgl.js@7.0.5: {}
 
   type-check@0.4.0:
     dependencies:

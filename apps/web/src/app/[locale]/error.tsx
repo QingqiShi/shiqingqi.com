@@ -1,8 +1,19 @@
 "use client";
 
-import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { useParams } from "next/navigation";
-import { ErrorScreen } from "#src/site-shell/error-screen.tsx";
+import { lazy, Suspense } from "react";
+import { BareErrorScreen } from "#src/site-shell/bare-error-screen.tsx";
+import { useReportError } from "#src/site-shell/use-report-error.ts";
+
+// Every page loads the code of this boundary, so the full screen loads only
+// when there is an error to show. The bare screen stands in while it loads, and
+// stays when the load fails, because a lost connection can cause both.
+const LocaleErrorScreen = lazy(() =>
+  import("#src/site-shell/locale-error-screen.tsx").then(
+    (module) => ({ default: module.LocaleErrorScreen }),
+    () => ({ default: BareErrorScreen }),
+  ),
+);
 
 /**
  * Catch-all error boundary for the [locale] segment. It renders directly below
@@ -20,10 +31,12 @@ export default function LocaleError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  const { locale } = useParams();
+  useReportError(error);
+  const params = useParams();
+  const locale = params.locale === "zh" ? "zh" : "en";
   return (
-    <NavigationStack label={locale === "zh" ? "页面出错" : "Page error"}>
-      <ErrorScreen error={error} onRetry={retry} />
-    </NavigationStack>
+    <Suspense fallback={<BareErrorScreen locale={locale} onRetry={retry} />}>
+      <LocaleErrorScreen locale={locale} onRetry={retry} />
+    </Suspense>
   );
 }

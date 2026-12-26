@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorScreen } from "#src/site-shell/error-screen.tsx";
+import { useReportError } from "#src/site-shell/use-report-error.ts";
 
 /**
  * Error boundary for the design system. It renders inside the section's
@@ -16,5 +17,6 @@ export default function DesignSystemError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  return <ErrorScreen error={error} onRetry={retry} />;
+  useReportError(error);
+  return <ErrorScreen onRetry={retry} />;
 }

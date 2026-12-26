@@ -39,6 +39,7 @@ export function EducationCard({
               src={logo.src}
               alt={logo.alt}
               title={logo.alt}
+              width={96}
               {...stylex.props(styles.img)}
             />
           ) : (

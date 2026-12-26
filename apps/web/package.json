@@ -67,7 +67,6 @@
     "remark-gfm": "^4.0.1",
     "serwist": "catalog:",
     "sharp": "^0.35.6",
-    "twgl.js": "^7.0.5",
     "zod": "catalog:"
   },
   "devDependencies": {

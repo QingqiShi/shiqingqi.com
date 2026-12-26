@@ -15,7 +15,7 @@ let initialised = false;
 // `body > script`, or a moved or removed theme script, moves the injection
 // point and can bring the bug back.
 //
-// posthog-js is imported dynamically so it stays out of every route's initial
+// PostHog is imported dynamically so it stays out of every route's initial
 // bundle (it reaches them all via the layout and the error boundaries) and is
 // never fetched at all in builds without the env vars.
 export async function initPostHog() {
@@ -23,8 +23,11 @@ export async function initPostHog() {
   if (!posthogEnabled || initialised || !POSTHOG_TOKEN || !POSTHOG_HOST) return;
   initialised = true;
 
-  const { default: posthog } = await import("posthog-js");
+  const {
+    slimPosthog: { posthog, extensionClasses },
+  } = await import("./slim-posthog");
   posthog.init(POSTHOG_TOKEN, {
+    extensionClasses,
     api_host: POSTHOG_HOST,
     // The host above is a reverse proxy, so links into PostHog need the real
     // dashboard URL. Without this the toolbar and its links go to the proxy.
