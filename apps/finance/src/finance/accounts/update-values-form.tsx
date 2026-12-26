@@ -5,6 +5,7 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { breakpoints } from "@tuja/ui/breakpoints.stylex";
+import { color } from "@tuja/ui/color.stylex";
 import { Button } from "@tuja/ui/components/button";
 import { Callout } from "@tuja/ui/components/callout";
 import { PageHeader } from "@tuja/ui/components/page-header";
@@ -370,6 +371,7 @@ export function UpdateValuesForm() {
         {reviewing ? (
           <Callout
             intent="warning"
+            css={styles.floatingCallout}
             title={t({
               en: "Some balances changed a lot",
               zh: "部分余额变动较大",
@@ -465,6 +467,12 @@ const styles = stylex.create({
   },
   remove: {
     gridArea: "remove",
+  },
+  // The warning tint is translucent, so the fields that scroll behind the
+  // callout would show through it.
+  floatingCallout: {
+    backgroundColor: color.background,
+    backgroundImage: `linear-gradient(${color.warningSubtle}, ${color.warningSubtle})`,
   },
   actions: {
     insetBlockStart: "auto",
