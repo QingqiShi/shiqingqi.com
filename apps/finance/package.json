@@ -59,7 +59,7 @@
     "@typesafe-ai/sdk": "0.7.0",
     "@upstash/redis": "^1.41.1",
     "@vercel/functions": "^4.0.7",
-    "ai": "^7.1.17",
+    "ai": "^7.1.18",
     "d3-array": "^3.2.5",
     "d3-scale": "^4.0.3",
     "d3-shape": "^3.2.1",

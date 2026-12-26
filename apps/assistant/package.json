@@ -43,7 +43,7 @@
     "@tuja/server-email": "workspace:*",
     "@tuja/ui": "workspace:*",
     "@vercel/functions": "^4.0.7",
-    "ai": "^7.1.17",
+    "ai": "^7.1.18",
     "drizzle-orm": "^0.45.4",
     "esm-env": "catalog:",
     "htmlparser2": "^12.0.0",
