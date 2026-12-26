@@ -62,7 +62,7 @@ export function quickAddState(
     household_accounts: household.accountList,
     [NEW_TRANSACTION.past]:
       past.length > 0
-        ? past.map((found) => describePast(found, household.pathOf))
+        ? past.map((found) => describePast(found, household))
         : "none found",
   };
 }
@@ -78,7 +78,7 @@ function accountOptions(
   return optionsOf(
     `${instructions} ${evidenceOf(NEW_TRANSACTION)}`,
     accounts.map((account) => ({
-      label: account.name,
+      label: household.accountLabels.get(account.id) ?? account.name,
       description: household.described.get(account.id) ?? null,
       value: account.id,
     })),

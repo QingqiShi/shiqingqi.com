@@ -1,5 +1,6 @@
 import { noul, type ContentValue, type NoulQuestion } from "@typesafe-ai/sdk";
 import type { FoundTransaction } from "../db/repositories/transaction-search-repository.ts";
+import { accountLabels } from "../domain/accounts/account-labels.ts";
 import { categoryAncestry } from "../domain/category-ancestry.ts";
 import { minorUnitsToDecimalString } from "../domain/money/to-minor-units.ts";
 import { payeeNameKey } from "../domain/payees/payee-name-key.ts";
@@ -44,6 +45,8 @@ export interface HouseholdQuestions {
   subject: Subject;
   pathOf: (categoryId: string) => string;
   accounts: ReadonlyMap<string, LabellingAccount>;
+  /** What every question and past Transaction calls each account, so that two accounts with one name stay apart. */
+  accountLabels: ReadonlyMap<string, string>;
   described: ReadonlyMap<string, Record<string, ContentValue>>;
   accountList: Record<string, ContentValue>[];
   payeeKeys: ReadonlyMap<string, string>;
@@ -59,14 +62,14 @@ export function amountOf(amountMinor: number, currency: string) {
 
 function describeAccounts(
   context: LabellingContext,
-  names: ReadonlyMap<string, string>,
+  labels: ReadonlyMap<string, string>,
 ) {
   const members = new Map(context.members.map((each) => [each.id, each.name]));
   return new Map(
     context.accounts.map((account): [string, Record<string, ContentValue>] => [
       account.id,
       {
-        name: account.name,
+        name: labels.get(account.id) ?? account.name,
         kind: account.kind,
         currency: account.currency,
         ...(account.institution ? { institution: account.institution } : {}),
@@ -76,7 +79,7 @@ function describeAccounts(
           : "not linked to a bank",
         ...(account.closed ? { closed: true } : {}),
         ...(account.defaultPaymentAccountId
-          ? { paid_from: names.get(account.defaultPaymentAccountId) ?? "?" }
+          ? { paid_from: labels.get(account.defaultPaymentAccountId) ?? "?" }
           : {}),
         ...(account.paymentDueDay === null
           ? {}
@@ -88,23 +91,23 @@ function describeAccounts(
 
 function listAccounts(
   context: LabellingContext,
-  names: ReadonlyMap<string, string>,
+  labels: ReadonlyMap<string, string>,
 ): Record<string, ContentValue>[] {
   return context.accounts
     .filter((each) => !each.isSystem)
     .map((each) => ({
-      name: each.name,
+      name: labels.get(each.id) ?? each.name,
       kind: each.kind,
       ...(each.institution ? { institution: each.institution } : {}),
       ...(each.defaultPaymentAccountId
-        ? { paid_from: names.get(each.defaultPaymentAccountId) ?? "?" }
+        ? { paid_from: labels.get(each.defaultPaymentAccountId) ?? "?" }
         : {}),
     }));
 }
 
 export function describePast(
   found: FoundTransaction,
-  pathOf: (id: string) => string,
+  { pathOf, accountLabels }: HouseholdQuestions,
 ): Record<string, ContentValue> {
   return {
     date: found.date,
@@ -112,7 +115,7 @@ export function describePast(
     kind: found.kind,
     entries: found.entries.map(
       (entry) =>
-        `${entry.accountName}: ${amountOf(entry.amountMinor, entry.currency)}`,
+        `${accountLabels.get(entry.accountId) ?? entry.accountName}: ${amountOf(entry.amountMinor, entry.currency)}`,
     ),
     labelled_by:
       found.labelledBy === "member"
@@ -195,16 +198,18 @@ export function householdQuestions(
     ]),
   );
   const pathOf = (categoryId: string) => paths.get(categoryId) ?? "?";
-  const accountNames = new Map(
-    context.accounts.map((each) => [each.id, each.name]),
+  const labels = accountLabels(
+    context.accounts,
+    new Map(context.members.map((each) => [each.id, each])),
   );
   return {
     context,
     subject,
     pathOf,
     accounts: new Map(context.accounts.map((each) => [each.id, each])),
-    described: describeAccounts(context, accountNames),
-    accountList: listAccounts(context, accountNames),
+    accountLabels: labels,
+    described: describeAccounts(context, labels),
+    accountList: listAccounts(context, labels),
     payeeKeys: new Map(
       context.payees.map((payee) => [payee.id, payeeNameKey(payee.name)]),
     ),

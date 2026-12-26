@@ -29,7 +29,7 @@ function searchWordsOf(row: SearchText) {
   return [...new Set(words)].slice(0, MAX_WORDS);
 }
 
-/** Past Transactions with the same key are repeats of each other. */
+/** Past Transactions with the same key are repeats of each other. The accounts of a transfer are its label, so they count. */
 function repeatKeyOf(transaction: FoundTransaction) {
   return JSON.stringify([
     transaction.bankTexts,
@@ -38,6 +38,9 @@ function repeatKeyOf(transaction: FoundTransaction) {
     transaction.payeeId,
     transaction.memberName,
     transaction.note,
+    transaction.kind === "transfer"
+      ? transaction.entries.map((entry) => entry.accountId).toSorted()
+      : null,
   ]);
 }
 

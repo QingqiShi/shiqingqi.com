@@ -1,3 +1,4 @@
+import { accountLabels } from "../domain/accounts/account-labels.ts";
 import type { ReplicaSnapshot } from "../replica/types.ts";
 import type { SystemAccountNames } from "../store/use-account-display-name.ts";
 import type {
@@ -21,55 +22,6 @@ export interface TransactionLookups {
   payeeById: ReadonlyMap<string, PayeeRow>;
   tagById: ReadonlyMap<string, TagRow>;
   memberById: ReadonlyMap<string, MemberRow>;
-}
-
-function accountLabels(
-  accounts: ReadonlyMap<string, AccountRow>,
-  members: ReadonlyMap<string, MemberRow>,
-) {
-  const live = [...accounts.values()].filter(
-    (row) => row.deletedAt === null && !row.isSystem,
-  );
-  const byName = new Map<string, AccountRow[]>();
-  for (const account of live) {
-    const key = account.name.trim().toLowerCase();
-    byName.set(key, [...(byName.get(key) ?? []), account]);
-  }
-  const labels = new Map<string, string>();
-  for (const account of accounts.values()) {
-    const sameName = account.isSystem
-      ? []
-      : (byName.get(account.name.trim().toLowerCase()) ?? []);
-    if (sameName.length <= 1) {
-      labels.set(account.id, account.name);
-      continue;
-    }
-    const owner = account.ownerMemberId
-      ? members.get(account.ownerMemberId)?.name
-      : undefined;
-    const institution = account.institution.trim();
-    const others = sameName.filter((other) => other.id !== account.id);
-    const institutionTells = others.every(
-      (other) => other.institution.trim() !== institution,
-    );
-    const ownerTells = others.every(
-      (other) => other.ownerMemberId !== account.ownerMemberId,
-    );
-    const nameHoldsInstitution = account.name
-      .toLocaleLowerCase()
-      .includes(institution.toLocaleLowerCase());
-    const parts = [account.name];
-    if (institution !== "" && institutionTells) {
-      parts.push(institution);
-    } else {
-      if (owner) parts.unshift(owner);
-      if (institution !== "" && !ownerTells && !nameHoldsInstitution) {
-        parts.push(institution);
-      }
-    }
-    labels.set(account.id, parts.join(" · "));
-  }
-  return labels;
 }
 
 function categoryTree(categories: ReadonlyMap<string, CategoryRow>) {
@@ -133,7 +85,7 @@ export function selectTransactionLookups(
   const tree = categoryTree(tables.categories);
   const result: TransactionLookups = {
     accountById: tables.accounts,
-    accountLabelById: accountLabels(tables.accounts, tables.members),
+    accountLabelById: accountLabels(tables.accounts.values(), tables.members),
     categoryById: tables.categories,
     categoryEmojiById: tree.emoji,
     categoryDescendantsById: tree.descendants,
