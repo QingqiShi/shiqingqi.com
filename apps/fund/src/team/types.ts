@@ -1,4 +1,5 @@
 import type { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
+import type { HarnessValues } from "@tuja/agent-harness/types";
 import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
 import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
@@ -91,6 +92,8 @@ export interface TeamOptions {
    * (`BUILT_IN_TOOLS`), such as a scenario's stand-ins.
    */
   web?: readonly AgentTool[];
+  /** The portfolio manager's words and choices. They stay the same for the whole runner process, because a tool list that changes between turns misses the prompt cache. */
+  values: HarnessValues;
 }
 
 /** One turn of an agent, from the moment the runner decides to start it. */

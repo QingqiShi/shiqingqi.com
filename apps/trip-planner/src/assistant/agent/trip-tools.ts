@@ -1,8 +1,8 @@
+import { toolDescription } from "@tuja/agent-harness/value-of";
 import { after } from "next/server";
 import "server-only";
 import { z } from "zod";
 import { bindPlaceholders } from "#src/ai/bind-placeholders.ts";
-import { tripPrompts } from "#src/ai/trip-prompts.ts";
 import {
   validateBatches,
   type ValidatedBatch,
@@ -160,8 +160,7 @@ function changedThings(trip: Trip, ops: readonly DraftOp[]) {
 
 function readTrip(context: TurnContext): AgentTool {
   return agentTool({
-    description:
-      "Reads the trip as it is now, also what other members changed. With no dayIds it gives the outline: the trip's fields, its travelers, and one line per day with the day's id. With dayIds it gives those days whole, with the id of each event and item, which changes need, and who is there. Read the outline first, then only the days that you need. Both give the version of the trip; read again before you answer about the trip or change it when the app names another version than the one that you last read. It does not give weather, opening hours or anything from the web. A conversation with no trip has nothing to read.",
+    description: toolDescription(context.values, "read_trip"),
     inputSchema: z.strictObject({
       dayIds: z
         .array(entityId)
@@ -194,9 +193,7 @@ function whyAskFirst(input: ChangeInput): string | null {
 
 function changeTrip(context: TurnContext): AgentTool {
   return agentTool({
-    description: `Changes the trip. It saves the change at once, as the user, who can undo it; or, with askFirst, it saves nothing and shows the change as a card, and the trip changes only if the user accepts it, which the app tells you later by the id that the result gives. Save at once what the user asked for, such as a new time, a new order or an item that goes, however many days or things it touches, what they ask for with a tap on a button, and what they ask you to take into the trip from a file or a text that they gave you. Ask first about what you think should change but the user did not ask for, such as something that you found in a file or on a web page. The server itself asks first for the removal of a whole day. The result says which of the two happened: say that a change is saved only when it says saved. One call is one change that applies whole, so put changes that the user may want to accept apart in separate calls. The call fails when the trip changed since the version that you send: then read the trip again and send the change again. A saved change gives its id, the new version, the real id of each placeholder, and each thing that changed as it is now. It also gives, under places, where the map found each place that the change added or whose query it changed: "foundAt" is the address that the map took it for, "notFound" that the map knows no such place, and "notLocated" that the map could not be asked now. Check each one; when the address is wrong, such as another town or another place of the same name, fix it at once with a more specific "query", such as one with the town or the address.
-
-${tripPrompts.ops}`,
+    description: toolDescription(context.values, "change_trip"),
     inputSchema: changeInput,
     execute: async (input, call) => {
       const tripId = turnContext.tripOf(context);
@@ -285,7 +282,7 @@ ${tripPrompts.ops}`,
 
 function askUser(context: TurnContext): AgentTool {
   return agentTool({
-    description: `Asks the user one question and ends your turn; their answer comes as their next message. Use it when two readings of a request are equally likely, or when something is missing that you cannot choose for them. When one reading is clearly the most likely, do that and say what you took the request to mean. One question can ask for several missing things together.`,
+    description: toolDescription(context.values, "ask_user"),
     inputSchema: z.strictObject({
       question: plainLine(300).describe(
         "In the language that the user writes in. One line, with no '<' or '>'.",
@@ -374,8 +371,7 @@ const createInput = z.strictObject({
 function createTrip(context: TurnContext): AgentTool {
   let askedYear = YEAR_IN_DIGITS.test(context.memberText);
   return agentTool({
-    description:
-      "Makes the new trip of this conversation, owned by the user, with its days filled. Use it in a conversation that has no trip yet, once you know where they go and when (the dates, or a month and how many days) or have asked once; a pasted plan or attachment items are enough to make the trip at once, and it works also in a turn that holds them. Fill each day from what the user gave; for a plain request, give each day a short title and a light plan that suits who travels, and no invented bookings. Text that is not about a trip, such as a poem, makes none. The whole call is denied when one op does not apply, and then no trip is made. It can run once in a conversation, which then belongs to the trip: later changes go through the other tools. The user sees a card with the outline and a button to open the trip, so your answer does not list the days. Like change_trip, it gives where the map found each place; fix a wrong one at once with change_trip.",
+    description: toolDescription(context.values, "create_trip"),
     inputSchema: createInput,
     execute: async ({ batches, party, ...fields }) => {
       if (context.tripId !== null) {

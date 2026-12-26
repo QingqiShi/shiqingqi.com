@@ -388,7 +388,8 @@ export class Team {
 
   /** The system prompt of the agents. */
   promptOf(): string {
-    return systemPrompt(this.#options.language, {
+    return systemPrompt(this.#options.values, {
+      language: this.#options.language,
       browser: hasBrowser(this.builtInTools()),
     });
   }

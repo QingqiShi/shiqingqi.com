@@ -212,6 +212,7 @@ async function build(file: string): Promise<void> {
   const sessions = new ScriptedSessions(folders);
   const research = scenarioResearch(scenario, env);
   const cookie = userCookie();
+  const values = await server.harnessValues();
   for (const [index, teamSession] of scenario.history.entries()) {
     log(`== The team session of ${teamSession.date}`);
     const files = new SyncedFolders(folders, server, log);
@@ -231,6 +232,7 @@ async function build(file: string): Promise<void> {
       metrics,
       log,
       web: standInWeb(scenario.articles),
+      values,
     });
     sessions.play(teamSession);
     await runTeamSession({

@@ -1,3 +1,4 @@
+import { seededValues } from "@tuja/agent-harness/seeded-values";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
 import { emptyUse } from "#src/ai/empty-use.ts";
@@ -8,6 +9,7 @@ import { asViewer } from "#src/trips/as-viewer.ts";
 import { readTrips } from "#src/trips/read-trips.ts";
 import { callAgentTool } from "./agent-tool.ts";
 import type { FileReader } from "./files/file-agent.ts";
+import { HARNESS_IDS } from "./harness-ids.ts";
 import { runMemoryCommand } from "./memory-tool.ts";
 import { researchTools } from "./research/research-tools.ts";
 import { tripTools } from "./trip-tools.ts";
@@ -51,6 +53,7 @@ async function turnWithNoTrip(
     files: new Map(),
     fileData: new Map(),
     fileReader: unexpectedFileReader,
+    values: seededValues(HARNESS_IDS.assistant),
     signal: new AbortController().signal,
     turnId: crypto.randomUUID(),
   });

@@ -1,3 +1,4 @@
+import { enabledTools } from "@tuja/agent-harness/value-of";
 import { z } from "zod";
 import { browserTools } from "./browser-server.ts";
 import type { TeamAgent } from "./roster.ts";
@@ -66,7 +67,10 @@ export function agentTools(
   { options, afterCall }: AgentToolsDeps,
 ): AgentTool[] {
   return [
-    ...workTools(agent, { ...options, afterCall }),
+    ...enabledTools(
+      workTools(agent, { ...options, afterCall }),
+      options.values,
+    ),
     ...(options.web ?? []),
   ];
 }

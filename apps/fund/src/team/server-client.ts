@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { harnessValuesAnswer } from "@tuja/agent-harness/harness-values-answer";
+import type { HarnessValues } from "@tuja/agent-harness/types";
 import { readNextDevEnv } from "@tuja/dev-tools/read-next-dev-env";
 import { z } from "zod";
 import { LOCAL_RUNNER_SECRET_FILE } from "#src/db/dev/local-runner-secret.ts";
@@ -17,6 +19,7 @@ const APP_PORT_OFFSET = 500;
 const UNREACHABLE = new Set([502, 503, 504]);
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 60_000;
+const VALUES_LIMIT_MS = 20_000;
 
 export type ServerAnswer =
   { ok: true; body: unknown } | { ok: false; status: number; body: unknown };
@@ -117,6 +120,26 @@ export class ServerClient {
     };
   }
 
+  /**
+   * The portfolio manager's words and choices. It waits for the server as
+   * `call` does, and throws when the server cannot give them: without them,
+   * no agent may work.
+   */
+  async harnessValues(): Promise<HarnessValues> {
+    const response = await this.#untilReached("harness-values", () =>
+      this.#fetch(`${this.#baseUrl}/api/runner/harness-values`, {
+        headers: { Authorization: `Bearer ${this.#secret}` },
+        signal: AbortSignal.timeout(VALUES_LIMIT_MS),
+      }),
+    );
+    if (!response.ok) {
+      throw new Error(
+        `The server could not give the agents' prompts, tools and skills (status ${String(response.status)}).`,
+      );
+    }
+    return harnessValuesAnswer.parse(await response.json()).values;
+  }
+
   /** Ends the waits that are in progress. From now on, a call that cannot reach the server fails at once instead of waiting. */
   stopWaiting(): void {
     this.#waitsStopped = true;
@@ -141,23 +164,34 @@ export class ServerClient {
       [RUNNER_HEADERS.request]: randomUUID(),
     };
     const body = JSON.stringify(input ?? {});
+    return this.#untilReached(tool, () => this.#send(tool, headers, body));
+  }
+
+  async #untilReached<T extends { ok: true } | { ok: boolean; status: number }>(
+    name: string,
+    send: () => Promise<T>,
+  ): Promise<T> {
     for (
       let pause = FIRST_PAUSE_MS;
       ;
       pause = Math.min(pause * 2, LONGEST_PAUSE_MS)
     ) {
-      let answer: ServerAnswer;
+      let answer: T;
       try {
-        answer = await this.#send(tool, headers, body);
+        answer = await send();
       } catch (error) {
         if (this.#waitsStopped) throw error;
-        await this.#wait(tool, pause, "a network error");
+        await this.#wait(name, pause, "a network error");
         continue;
       }
-      if (answer.ok || !UNREACHABLE.has(answer.status) || this.#waitsStopped) {
+      if (
+        !("status" in answer) ||
+        !UNREACHABLE.has(answer.status) ||
+        this.#waitsStopped
+      ) {
         return answer;
       }
-      await this.#wait(tool, pause, String(answer.status));
+      await this.#wait(name, pause, String(answer.status));
     }
   }
 
@@ -219,9 +253,9 @@ export class ServerClient {
       : { ok: false, status: response.status, body: parsed };
   }
 
-  async #wait(tool: RunnerToolName, ms: number, why: string): Promise<void> {
+  async #wait(name: string, ms: number, why: string): Promise<void> {
     this.#log(
-      `The server cannot be reached (${why} on ${tool}): sending it again in ${String(Math.round(ms / 1000))} s.`,
+      `The server cannot be reached (${why} on ${name}): sending it again in ${String(Math.round(ms / 1000))} s.`,
     );
     await Promise.race([this.#pause(ms), this.#stopWaits]);
   }

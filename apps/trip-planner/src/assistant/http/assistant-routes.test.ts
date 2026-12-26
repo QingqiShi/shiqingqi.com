@@ -120,7 +120,6 @@ const routes = makeAssistantRoutes({
   getDb: () => db,
   summaryModel: () => summaryModel,
   turnModel: () => turnModel(),
-  skills: () => Promise.resolve([]),
   afterResponse: (task) => {
     pending.push(task());
   },

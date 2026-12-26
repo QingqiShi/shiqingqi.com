@@ -39,6 +39,7 @@ module.exports = async (phase) => {
       lightningCssFeatures: { exclude: ["light-dark"] },
     },
     transpilePackages: [
+      "@tuja/agent-harness",
       "@tuja/analytics",
       "@tuja/auth-ui",
       "@tuja/concurrency",
@@ -54,9 +55,6 @@ module.exports = async (phase) => {
     // The app lives in a pnpm workspace; trace from the repo root so Next
     // bundles workspace dependencies correctly for serverless output.
     outputFileTracingRoot: path.resolve(__dirname, "../.."),
-    outputFileTracingIncludes: {
-      "/api/assistant/send": ["./src/assistant/skills/*/SKILL.md"],
-    },
     async headers() {
       const securityHeaders = [
         {

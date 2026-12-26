@@ -1,3 +1,4 @@
+import { toolDescription } from "@tuja/agent-harness/value-of";
 import "server-only";
 import { z } from "zod";
 import { changes } from "#src/assistant/store/changes.ts";
@@ -5,9 +6,9 @@ import { asViewer } from "#src/trips/as-viewer.ts";
 import { newId } from "#src/trips/ops/new-id.ts";
 import { agentTool, ToolDenied, type AgentTool } from "../agent-tool.ts";
 import { runSubAgent } from "../run-sub-agent.ts";
+import { RESEARCH_AGENT, tripAgentModels } from "../trip-agent-models.ts";
 import { tripView } from "../trip-view.ts";
 import { turnContext, type TurnContext } from "../turn-context.ts";
-import { RESEARCH_MODEL_ID } from "./research-agent.ts";
 import { memberLinks, researchBrief } from "./research-brief.ts";
 import { researchCards } from "./research-cards.ts";
 import {
@@ -44,7 +45,9 @@ async function listsOf(context: TurnContext) {
 function research(context: TurnContext): AgentTool {
   let calls = 0;
   return agentTool({
-    description: `Sends a sub-agent to the web for places: to eat, to stay, to see, or other places. It is the only way to the web. Use it when the user asks for such places, or asks you to read a link that they sent. The sub-agent sees only this brief, never the trip or the conversation, and the server gives it the links from the user's own message, so the brief names no user, booking or web address. It gives a short list of places, each with its id, area, one sentence quoted from its page, and the page's address. It does not give opening hours, prices, ratings, menus, routes, travel times, or rules such as visas and driving permits, unless the quoted sentence has them. It can take up to a minute and runs at most ${String(MAX_RESEARCH_CALLS)} times in one turn. The user sees the places only as cards, which you show by their ids.`,
+    description: toolDescription(context.values, RESEARCH_AGENT, {
+      maxCalls: MAX_RESEARCH_CALLS,
+    }),
     inputSchema: researchBrief,
     execute: async (brief) => {
       calls += 1;
@@ -55,7 +58,11 @@ function research(context: TurnContext): AgentTool {
       }
       const outcome = await runSubAgent(
         context,
-        { kind: "research", model: RESEARCH_MODEL_ID, ms: RESEARCH_MS },
+        {
+          kind: "research",
+          model: tripAgentModels(context.values).research,
+          ms: RESEARCH_MS,
+        },
         (signal) =>
           context.researcher(
             { brief, links: memberLinks(context.memberText) },
@@ -99,7 +106,7 @@ function research(context: TurnContext): AgentTool {
 
 function showCards(context: TurnContext): AgentTool {
   return agentTool({
-    description: `Shows places from this conversation's research lists to the user as cards. Use it after research, for the places that fit, and again when the user asks to see earlier ones. The server makes each card from the stored item: name, quote, source link and when it was read; for a place to stay, also a Booking.com search with the trip's dates. The user adds a card to a day, or saves it as a backup, with its own buttons, so you propose no change for it. Your answer does not repeat what the cards show. It needs a trip, so it does not work before the trip is made.`,
+    description: toolDescription(context.values, "show_cards"),
     inputSchema: z.strictObject({
       itemIds: z
         .array(z.string().min(1).max(40))

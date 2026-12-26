@@ -77,4 +77,12 @@ describe("ServerClient", () => {
       status: 500,
     });
   });
+
+  it("gives no values, not even empty ones, when the server cannot read them", async () => {
+    const client = new ServerClient("http://server.invalid", "secret", {
+      fetch: () => Promise.resolve(new Response("", { status: 500 })),
+      pause: () => Promise.reject(new Error("No wait is wanted.")),
+    });
+    await expect(client.harnessValues()).rejects.toThrow("status 500");
+  });
 });

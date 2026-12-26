@@ -1,0 +1,29 @@
+{
+  "name": "@tuja/agent-harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "How an app describes an AI agent (its prompt, tools, skills and sub-agents), and how it reads their words and values from the Agents app.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "codegen": "tsx codegen/generate-seeded-values.ts",
+    "build:tsc": "tsc --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "pretest": "pnpm run codegen",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@tuja/server-db": "workspace:*",
+    "@tuja/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "drizzle-orm": "^0.45.4",
+    "tsx": "catalog:",
+    "vitest": "catalog:"
+  }
+}

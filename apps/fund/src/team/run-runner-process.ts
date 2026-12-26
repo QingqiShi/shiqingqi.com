@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { HarnessValues } from "@tuja/agent-harness/types";
 import {
   reportLanguageFromEnv,
   sayIn,
@@ -9,7 +10,7 @@ import { readClaudeToken } from "./agent-env.ts";
 import { ExitGuard } from "./exit-guard.ts";
 import { findSubagentTranscript, findTranscript } from "./find-transcript.ts";
 import { LogsFolder } from "./logs-folder.ts";
-import { modelPreset } from "./model-presets.ts";
+import { modelPreset, presetName } from "./model-preset.ts";
 import {
   dailyStartInstant,
   outsideStartWindow,
@@ -30,6 +31,7 @@ import {
   ServerDenied,
   runnerSecret,
 } from "./server-client.ts";
+import { subagents } from "./subagents.ts";
 import { SyncedFolders } from "./synced-folders.ts";
 import { takeRunnerLock } from "./take-runner-lock.ts";
 import { makeTeamFolders, type TeamFolders } from "./team-folders.ts";
@@ -116,7 +118,7 @@ export async function runRunnerProcess({
     }
     solo = { agentId: values.agent, prompt: values.prompt };
   }
-  const preset = modelPreset(values.models);
+  const models = presetName(values.models);
   const usage = new UsageReport();
   const metrics = new ProcessMetricsLog();
   const roster = new Roster();
@@ -174,7 +176,8 @@ export async function runRunnerProcess({
       folders,
       FIXED_AGENTS.map((agent) => agent.id),
     );
-    writeSkillPlugin(folders.agentHome);
+    const harness = await server.harnessValues();
+    writeSkillPlugin(folders.agentHome, harness);
     if (!dryRun) await sendTeamExpenses(server, folders, pm.id, log);
     const transcripts = new TranscriptReporter({
       send: (agentId, segment) =>
@@ -197,7 +200,7 @@ export async function runRunnerProcess({
     });
     const guard = new ExitGuard({ log });
     try {
-      await runSession(transcripts, guard);
+      await runSession(transcripts, guard, harness);
     } catch (error) {
       if (!guard.stoppedBy(error)) throw error;
     } finally {
@@ -214,7 +217,9 @@ export async function runRunnerProcess({
   async function runSession(
     transcripts: TranscriptReporter,
     guard: ExitGuard,
+    harness: HarnessValues,
   ): Promise<void> {
+    const preset = modelPreset(models, harness);
     const files = new SyncedFolders(folders, server, log);
     const logs = new LogsFolder(server, folders, pm.id, roster.nameOf, log);
     const team = new Team({
@@ -227,6 +232,7 @@ export async function runRunnerProcess({
       sessions: new SdkAgentSessions({
         folders,
         preset,
+        values: harness,
         usage,
         metrics,
         log,
@@ -237,6 +243,7 @@ export async function runRunnerProcess({
       metrics,
       log,
       web,
+      values: harness,
     });
     const deps = {
       language,
@@ -276,7 +283,13 @@ export async function runRunnerProcess({
     });
 
     log(
-      `Models: pm ${preset.pm}, the researcher and bear-case sub-agents ${preset.subagent}, any other sub-agent ${preset.subagent}${preset.forceSubagent ? "" : " unless the call names another"}${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
+      `Models: pm ${preset.pm}, ${Object.entries(
+        subagents(harness, preset, { browser: false }),
+      )
+        .map(([id, { model }]) => `${id} ${String(model)}`)
+        .join(
+          ", ",
+        )}, any other sub-agent ${preset.subagent}${preset.forceSubagent ? "" : " unless the call names another"}${preset.effort === undefined ? "" : `; effort ${preset.effort}`}; sign-in: ${claudeToken === undefined ? "the keychain's login" : "the saved subscription token"}.`,
     );
 
     try {

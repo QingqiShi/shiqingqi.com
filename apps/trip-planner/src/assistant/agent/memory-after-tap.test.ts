@@ -122,7 +122,6 @@ async function newConversation() {
       text,
       model: scripted(steps),
       researcher,
-      skills: () => Promise.resolve([]),
     });
     if (started.status !== "started") throw new Error(started.status);
     expect(await started.finished).toBe(ending);

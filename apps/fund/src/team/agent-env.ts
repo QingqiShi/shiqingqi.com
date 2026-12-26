@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { ModelPreset } from "./model-presets.ts";
+import type { ModelPreset } from "./model-preset.ts";
 
 /** The file with the long-lived subscription token from `claude setup-token`, when the user has saved one. */
 export const CLAUDE_TOKEN_FILE = path.join(

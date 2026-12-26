@@ -1,3 +1,4 @@
+import { toolDescription } from "@tuja/agent-harness/value-of";
 import "server-only";
 import { z } from "zod";
 import {
@@ -13,10 +14,11 @@ import {
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { agentTool, ToolDenied, type AgentTool } from "../agent-tool.ts";
 import { runSubAgent } from "../run-sub-agent.ts";
+import { READING_AGENT, tripAgentModels } from "../trip-agent-models.ts";
 import type { TurnContext } from "../turn-context.ts";
 import { TURN_STOPPED } from "../turn-stop.ts";
 import { attachedFiles } from "./attached-files.ts";
-import { READER_MODEL_ID, type ReadPart } from "./file-agent.ts";
+import type { ReadPart } from "./file-agent.ts";
 import { fileLimits } from "./file-limits.ts";
 import { fileParts, readInput, type ReadInput } from "./file-parts.ts";
 
@@ -111,9 +113,15 @@ function fileReads(context: TurnContext) {
   };
 }
 
-function readFile(reads: ReturnType<typeof fileReads>): AgentTool {
+function readFile(
+  context: TurnContext,
+  reads: ReturnType<typeof fileReads>,
+): AgentTool {
   return agentTool({
-    description: `Reads a part of a file of this conversation: a file that the user attached, or a long text that they pasted. The app's message names each file and says how much of it the message already shows. Give pages for a PDF, at most ${String(fileLimits.maxReadPages)} in one call; offset and limit for a text, at most ${String(fileLimits.maxReadChars)} characters in one call; a region for an image, to see that part at full size when the copy in the message is too small to read. The result says which part it is and where the file goes on. It also reads a file of an earlier message again, such as after a summary.`,
+    description: toolDescription(context.values, "read_file", {
+      maxPages: fileLimits.maxReadPages,
+      maxCharacters: fileLimits.maxReadChars,
+    }),
     inputSchema: readInput,
     execute: (input) => reads.forAssistant(input),
     toModelOutput: (output) => {
@@ -134,7 +142,7 @@ function readingAgent(
   reads: ReturnType<typeof fileReads>,
 ): AgentTool {
   return agentTool({
-    description: `Sends a sub-agent to read files of this conversation whole and answer one task about them. Use it for a file that is too long to read yourself in this turn, such as a PDF of many dozens of pages: what the sub-agent reads stays out of this conversation, and you get only its answer. The sub-agent sees only the task and the files that you name, never the trip or the conversation, so the task says all that it needs: what to find, and how to give it, such as every booking with its dates, times, places and codes, in the order of the file. It can take a few minutes. Its answer can leave things out: send it again with a narrower task for what is missing, or read that part yourself with read_file.`,
+    description: toolDescription(context.values, READING_AGENT),
     inputSchema: z.strictObject({
       files: z
         .array(
@@ -159,7 +167,11 @@ function readingAgent(
       const names = new Set(infos.map((info) => info.name));
       const outcome = await runSubAgent(
         context,
-        { kind: "reader", model: READER_MODEL_ID, ms: READING_MS },
+        {
+          kind: "reader",
+          model: tripAgentModels(context.values).reading,
+          ms: READING_MS,
+        },
         (signal) =>
           context.fileReader(
             {
@@ -196,7 +208,7 @@ function readingAgent(
 export function fileTools(context: TurnContext) {
   const reads = fileReads(context);
   return {
-    read_file: readFile(reads),
+    read_file: readFile(context, reads),
     reading_agent: readingAgent(context, reads),
   };
 }
