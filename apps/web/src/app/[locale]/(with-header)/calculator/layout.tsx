@@ -45,12 +45,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   } satisfies Metadata;
 }
 
-export default function Layout({
-  children,
-}: {
-  children: React.ReactNode;
-  params: Promise<{ locale: string }>;
-}) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return <div css={styles.container}>{children}</div>;
 }
 
