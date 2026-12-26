@@ -9,6 +9,7 @@ import { isPickableAccount } from "../domain/accounts/is-pickable-account.ts";
 import { useReplica } from "../replica/use-replica.ts";
 import { liveRowSelectors } from "../store/live-row-selectors.ts";
 import { useCategoryDisplayName } from "../store/use-category-display-name.ts";
+import { useTransactionLookups } from "../transactions/use-transaction-lookups.ts";
 import { categoryTree } from "./category-tree.ts";
 
 /** The kind, Payee, accounts and Category of a Recurring rule's template. */
@@ -44,6 +45,7 @@ export function RecurringRuleTemplateFields({
   const payees = useReplica(liveRowSelectors.payees);
   const accounts = useReplica(liveRowSelectors.accounts);
   const categories = useReplica(liveRowSelectors.categories);
+  const { accountLabelById } = useTransactionLookups();
   const baseCurrency = useBaseCurrency();
 
   const open = accounts.filter(
@@ -51,10 +53,12 @@ export function RecurringRuleTemplateFields({
       isPickableAccount(account) &&
       (!baseCurrencyOnly || account.currency === baseCurrency),
   );
-  const accountLabel = (account: (typeof open)[number]) =>
-    account.currency === baseCurrency
-      ? account.name
-      : `${account.name} · ${account.currency}`;
+  const accountLabel = (account: (typeof open)[number]) => {
+    const label = accountLabelById.get(account.id) ?? account.name;
+    return account.currency === baseCurrency
+      ? label
+      : `${label} · ${account.currency}`;
+  };
   const from = open.find((account) => account.id === value.accountId);
   const needle = value.payeeText.trim().toLocaleLowerCase();
   const payeeOptions = payees
