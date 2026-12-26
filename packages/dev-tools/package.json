@@ -12,7 +12,7 @@
     "lint": "eslint --max-warnings 0 ."
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@next/env": "catalog:",
     "@tuja/tsconfig": "workspace:*",
     "@types/node": "catalog:",
