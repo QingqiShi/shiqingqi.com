@@ -1,7 +1,15 @@
 import type { AgentDefinition } from "@anthropic-ai/claude-agent-sdk";
+import { CLAUDE_OPTIONS } from "@tuja/agent-harness/claude-options";
+import {
+  editedChoice,
+  editedText,
+  NO_EDITS,
+} from "@tuja/agent-harness/edited-text";
+import { harnessKeys } from "@tuja/agent-harness/harness-keys";
+import type { HarnessEdits } from "@tuja/agent-harness/types";
 import { SERVER } from "./agent-tools.ts";
 import { BROWSER_NOTE, browserTools } from "./browser-server.ts";
-import type { ModelPreset } from "./model-presets.ts";
+import { AGENT_MODELS, type ModelPreset } from "./model-presets.ts";
 
 /** The fund's tools that a sub-agent may call: get_data, bash to compute on the files that get_data saves, and a scenario's stand-ins for the web tools. Every other tool of the fund refuses a sub-agent's call. The bear-case sub-agent must find its own evidence, so no sub-agent reads the portfolio manager's cases, views or orders. */
 export const SUBAGENT_FUND_TOOLS: ReadonlySet<string> = new Set<
@@ -64,27 +72,70 @@ ${BROWSER_NOTE}`,
   };
 }
 
-/** The sub-agents that the portfolio manager can start with the Agent tool. Each runs on the preset's sub-agent model and effort, with a browser when `browser` is true. */
-export function subagents(
+/** The definition with the user's words and, unless the preset forces its model, the user's model and effort. */
+function edited(
+  id: string,
+  definition: AgentDefinition,
   {
-    subagent: model,
-    subagentEffort: effort,
-  }: Pick<ModelPreset, "subagent" | "subagentEffort">,
-  browser = false,
-): Record<string, AgentDefinition> {
-  const runsOn = { model, ...(effort === undefined ? {} : { effort }) };
+    subagent,
+    subagentEffort,
+    forceSubagent,
+  }: Pick<ModelPreset, "subagent" | "subagentEffort" | "forceSubagent">,
+  edits: HarnessEdits,
+): AgentDefinition {
+  const chosen = forceSubagent ? NO_EDITS : edits;
+  const effort =
+    subagentEffort &&
+    editedChoice(
+      chosen,
+      harnessKeys.subagentEffort(id),
+      subagentEffort,
+      CLAUDE_OPTIONS.efforts,
+    );
   return {
+    ...definition,
+    model: editedChoice(
+      chosen,
+      harnessKeys.subagentModel(id),
+      subagent,
+      AGENT_MODELS,
+    ),
+    ...(effort && { effort }),
+    description: editedText(
+      edits,
+      harnessKeys.subagentDescription(id),
+      definition.description,
+    ),
+    prompt: editedText(
+      edits,
+      harnessKeys.subagentPrompt(id, "all"),
+      definition.prompt,
+    ),
+  };
+}
+
+/** The sub-agents that the portfolio manager can start with the Agent tool. Each has a browser when `browser` is true. */
+export function subagents(
+  preset: Pick<ModelPreset, "subagent" | "subagentEffort" | "forceSubagent">,
+  browser = false,
+  edits: HarnessEdits = NO_EDITS,
+): Record<string, AgentDefinition> {
+  const definitions: Record<string, AgentDefinition> = {
     researcher: {
       description:
         "Answers one research question with facts and their sources, estimates what nobody publishes, and says what it could not find. Give it the question and what you already know.",
       ...withBrowser(RESEARCHER, browser),
-      ...runsOn,
     },
     "bear-case": {
       description:
         "Investigates the case against buying one stock or against one of your views, and brings evidence that you do not have. Give it the claim only: for a stock, the symbol, the price and what you say the market believes, why it is wrong and what will show who is right; for a view, its claim, the steps of its chain and the step you think weakest. Leave out your evidence, so that it searches for its own. It has no veto.",
       ...withBrowser(BEAR_CASE, browser),
-      ...runsOn,
     },
   };
+  return Object.fromEntries(
+    Object.entries(definitions).map(([id, definition]) => [
+      id,
+      edited(id, definition, preset, edits),
+    ]),
+  );
 }

@@ -1,0 +1,32 @@
+import { editedPrompt } from "@tuja/agent-harness/edited-text";
+import { PageHeader } from "@tuja/ui/components/page-header";
+import { Text } from "@tuja/ui/components/text";
+import { partOfKey } from "#src/console/agent-path.ts";
+import { HarnessTextField } from "#src/console/harness-text-field.tsx";
+import { openAgent, orNotFound } from "#src/console/open-agent.ts";
+import { WHOLE_PROMPT } from "#src/console/page-titles.ts";
+
+export default async function Page({
+  params,
+}: PageProps<"/[locale]/agents/[agent]/prompt/[section]">) {
+  const opened = await openAgent(params);
+  const { agent, edits, locale } = opened;
+  const { section: id } = await params;
+  if (id === WHOLE_PROMPT.id) {
+    return (
+      <>
+        <PageHeader size="sm" title={WHOLE_PROMPT.title[locale]} />
+        <Text verbatim>{editedPrompt(agent.prompt, edits)}</Text>
+      </>
+    );
+  }
+  const section = orNotFound(
+    agent.prompt.find(({ key }) => partOfKey(key) === id),
+  );
+  return (
+    <>
+      <PageHeader size="sm" title={section.title[locale]} />
+      <HarnessTextField opened={opened} text={section} title={section.title} />
+    </>
+  );
+}

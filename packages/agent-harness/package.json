@@ -1,0 +1,23 @@
+{
+  "name": "@tuja/agent-harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "How an app describes an AI agent (its prompt, tools, skills and sub-agents), and how it applies the edits that the user made in the Agents app.",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build:tsc": "tsc --noEmit",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tuja/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

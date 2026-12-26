@@ -5,6 +5,7 @@ import {
   type McpSdkServerConfigWithInstance,
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
+import type { HarnessEdits } from "@tuja/agent-harness/types";
 import { z } from "zod";
 import { AgentBrowsers } from "./agent-browsers.ts";
 import { agentEnv } from "./agent-env.ts";
@@ -18,7 +19,7 @@ import { toolName } from "./normalize-line.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
 import { subagents } from "./subagents.ts";
 import { agentProcessDir, type TeamFolders } from "./team-folders.ts";
-import { skillPluginDir, TEAM_SKILLS } from "./team-skills.ts";
+import { skillNames, skillPluginDir } from "./team-skills.ts";
 import { SERVER, type AgentSessions, type AgentSessionCall } from "./team.ts";
 import type { TranscriptReporter } from "./transcript-reporter.ts";
 import { TurnInput } from "./turn-input.ts";
@@ -33,6 +34,8 @@ export interface SdkAgentSessionsOptions {
   folders: TeamFolders;
   /** The models of the portfolio manager and its sub-agents in this runner process, and the effort of the agent session. */
   preset: ModelPreset;
+  /** The user's edits of the portfolio manager and its sub-agents. */
+  edits?: HarnessEdits;
   usage: UsageReport;
   metrics: ProcessMetricsLog;
   log: (line: string) => void;
@@ -115,7 +118,7 @@ export class SdkAgentSessions implements AgentSessions {
   /** One attempt of a turn. When the agent session fails, it throws an `AgentSessionFailure`. */
   async #attempt(call: AgentSessionCall, prompt: string): Promise<string> {
     const { agent, systemPrompt, tools, builtInTools, allowedTools } = call;
-    const { folders, preset, transcripts, claudeToken } = this.#options;
+    const { folders, preset, edits, transcripts, claudeToken } = this.#options;
     const model = preset.pm;
     /** The sub-agent that made each call that is on its way to a tool of the runner, by the call's id. */
     const bySubagents = new Map<string, string>();
@@ -156,7 +159,7 @@ export class SdkAgentSessions implements AgentSessions {
       }
       return {};
     };
-    const skills = builtInTools.includes("Skill") ? TEAM_SKILLS : [];
+    const skills = builtInTools.includes("Skill") ? skillNames(edits) : [];
     const sessionId = this.#sessions.get(agent.id);
     let startedId: string | undefined;
     const failure = (reason: string) =>
@@ -223,7 +226,7 @@ export class SdkAgentSessions implements AgentSessions {
             ],
             SubagentStop: [{ hooks: [closeBrowser] }],
           },
-          agents: subagents(preset, browsers !== undefined),
+          agents: subagents(preset, browsers !== undefined, edits),
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),

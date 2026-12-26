@@ -1,3 +1,4 @@
+import { editedTools, NO_EDITS } from "@tuja/agent-harness/edited-text";
 import { z } from "zod";
 import { browserTools } from "./browser-server.ts";
 import type { TeamAgent } from "./roster.ts";
@@ -66,7 +67,10 @@ export function agentTools(
   { options, afterCall }: AgentToolsDeps,
 ): AgentTool[] {
   return [
-    ...workTools(agent, { ...options, afterCall }),
+    ...editedTools(
+      workTools(agent, { ...options, afterCall }),
+      options.edits ?? NO_EDITS,
+    ),
     ...(options.web ?? []),
   ];
 }

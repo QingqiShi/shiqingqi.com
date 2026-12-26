@@ -388,9 +388,11 @@ export class Team {
 
   /** The system prompt of the agents. */
   promptOf(): string {
-    return systemPrompt(this.#options.language, {
-      browser: hasBrowser(this.builtInTools()),
-    });
+    return systemPrompt(
+      this.#options.language,
+      { browser: hasBrowser(this.builtInTools()) },
+      this.#options.edits,
+    );
   }
 
   /** The built-in tools of the Claude Agent SDK that an agent session offers. None when the options give stand-in web tools. */

@@ -1,6 +1,8 @@
 import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
+import { editedSkills, NO_EDITS } from "@tuja/agent-harness/edited-text";
+import { readHarnessEdits } from "@tuja/agent-harness/read-harness-edits";
+import type { HarnessEdits } from "@tuja/agent-harness/types";
 import type { SupportedLocale } from "@tuja/i18n/types";
-import { claudeModelId } from "@tuja/server-clients/claude-model-id";
 import { getAnthropicProvider } from "@tuja/server-clients/get-anthropic-provider";
 import {
   hasToolCall,
@@ -43,15 +45,15 @@ import {
 import { attachedFiles, type AttachedFile } from "./files/attached-files.ts";
 import { fileAgent, type FileReader } from "./files/file-agent.ts";
 import { fileParts } from "./files/file-parts.ts";
+import { HARNESS_IDS } from "./harness-ids.ts";
 import { researchAgent, type Researcher } from "./research/research-agent.ts";
 import { memberLinks } from "./research/research-brief.ts";
+import { tripAgentModels } from "./trip-agent-models.ts";
 import { tripView } from "./trip-view.ts";
 import type { TurnContext } from "./turn-context.ts";
 import { TurnEvents, type TurnEvent, type TurnStatus } from "./turn-events.ts";
 import { TurnStop } from "./turn-stop.ts";
 import { turnTools } from "./turn-tools.ts";
-
-export const ASSISTANT_MODEL_ID = claudeModelId("claude-sonnet-5-6");
 
 /** The longest message, in characters, that a turn accepts. */
 export const MAX_MESSAGE_CHARS = 20_000;
@@ -65,16 +67,18 @@ const EARLIER_SUMMARIES = 3;
 /** How many recent conversations to search for those summaries: a short conversation may have none. */
 const RECENT_CONVERSATIONS = 20;
 
-const INSTRUCTIONS: SystemModelMessage = {
-  role: "system",
-  content: assistantPrompt.instructions,
-  // Tools come before the system prompt in the request, so this one
-  // breakpoint caches both. It lasts an hour because people often take
-  // minutes to answer.
-  providerOptions: {
-    anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } },
-  },
-};
+function instructions(edits: HarnessEdits): SystemModelMessage {
+  return {
+    role: "system",
+    content: assistantPrompt.instructions(edits),
+    // Tools come before the system prompt in the request, so this one
+    // breakpoint caches both. It lasts an hour because people often take
+    // minutes to answer.
+    providerOptions: {
+      anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } },
+    },
+  };
+}
 
 /** Puts a cache breakpoint on the last message of a step's history, so that the next step reads the earlier messages from the cache. */
 function withCacheBreakpoint(history: ModelMessage[]): ModelMessage[] {
@@ -113,11 +117,11 @@ export interface TurnRequest {
   text: string;
   /** For a test or a script. Default: the time of the call. */
   now?: Date;
-  /** For a test or a script. Default: `ASSISTANT_MODEL_ID`. */
+  /** For a test or a script. Default: the model of `tripAgentModels`. */
   model?: LanguageModel;
   /** For a test or a script. Default: 280 s, under the lock's time. */
   deadlineMs?: number;
-  /** For a test or a script. Default: the web research sub-agent on `claude-haiku-5-5`. */
+  /** For a test or a script. Default: the web research sub-agent. */
   researcher?: Researcher;
   /**
    * The files of the message, each with the kind that the server found from
@@ -125,10 +129,12 @@ export interface TurnRequest {
    * one in the message and reads a large one a part at a time.
    */
   attachments?: readonly AttachedFile[];
-  /** For a test or a script. Default: the reading sub-agent on `claude-haiku-5-5`. */
+  /** For a test or a script. Default: the reading sub-agent. */
   fileReader?: FileReader;
   /** For a test or a script. Default: the trip skills of the app. */
   skills?: () => Promise<readonly TripSkill[]>;
+  /** For a test or a script. Default: the user's edits from the Agents app. */
+  edits?: HarnessEdits;
   /** The language of the user's screen, for a message with no words that the user typed. */
   locale?: SupportedLocale;
 }
@@ -185,6 +191,8 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
   const opened = await Promise.all(sent.map((file) => fileParts.open(file)));
   if (opened.includes(null)) return { status: "attachment_unreadable" };
   const now = request.now ?? new Date();
+  const edits =
+    request.edits ?? (await readHarnessEdits(HARNESS_IDS.assistant));
 
   const taken = await asViewer(db, userId, async (tx) => {
     const conversation = await conversations.get(tx, conversationId);
@@ -222,10 +230,11 @@ export async function runTurn(request: TurnRequest): Promise<TurnStart> {
       events.push(event);
     },
     memberText: text,
-    researcher: request.researcher ?? researchAgent(),
+    researcher: request.researcher ?? researchAgent(edits),
     files,
     fileData,
-    fileReader: request.fileReader ?? fileAgent(),
+    fileReader: request.fileReader ?? fileAgent(edits),
+    edits,
     signal: AbortSignal.any([deadline, stop.signal]),
   };
 
@@ -400,6 +409,8 @@ async function drive({
   stop: TurnStop;
 }): Promise<TurnStatus> {
   const { db, userId, conversationId } = request;
+  const { edits = NO_EDITS } = context;
+  const models = tripAgentModels(edits);
   const started = performance.now();
   const use: ModelUse = emptyUse();
   let stored = 0;
@@ -429,10 +440,11 @@ async function drive({
   const signal = AbortSignal.any([deadline, stop.modelSignal]);
   let status: TurnStatus;
   try {
-    const tools = turnTools(context, await (request.skills ?? getTripSkills)());
+    const skills = await (request.skills ?? getTripSkills)();
+    const tools = turnTools(context, editedSkills(skills, edits));
     const result = streamText({
-      model: request.model ?? getAnthropicProvider().chat(ASSISTANT_MODEL_ID),
-      instructions: INSTRUCTIONS,
+      model: request.model ?? getAnthropicProvider().chat(models.assistant),
+      instructions: instructions(edits),
       messages: history,
       allowSystemInMessages: true,
       tools,
@@ -449,7 +461,7 @@ async function drive({
       providerOptions: {
         anthropic: {
           contextManagement: contextManagement(Object.keys(tools)),
-          effort: "medium",
+          effort: models.effort,
           thinking: {
             type: "adaptive",
             blockBinding: { prefixMismatchBehavior: "drop_block" },
@@ -555,7 +567,7 @@ async function drive({
     await logAiRun(db, userId, {
       tripId: context.tripId,
       kind: "assistant",
-      model: ASSISTANT_MODEL_ID,
+      model: models.assistant,
       status: status === "cut_off" || status === "stopped" ? "aborted" : status,
       use,
       durationMs: performance.now() - started,

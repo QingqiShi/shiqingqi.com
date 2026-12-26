@@ -43,6 +43,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@phosphor-icons/react": "catalog:",
     "@stylexjs/stylex": "catalog:",
+    "@tuja/agent-harness": "workspace:*",
     "@tuja/auth-ui": "workspace:*",
     "@tuja/concurrency": "workspace:*",
     "@tuja/i18n": "workspace:*",

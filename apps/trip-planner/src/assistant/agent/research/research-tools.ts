@@ -1,3 +1,4 @@
+import { NO_EDITS } from "@tuja/agent-harness/edited-text";
 import "server-only";
 import { z } from "zod";
 import { changes } from "#src/assistant/store/changes.ts";
@@ -5,9 +6,9 @@ import { asViewer } from "#src/trips/as-viewer.ts";
 import { newId } from "#src/trips/ops/new-id.ts";
 import { agentTool, ToolDenied, type AgentTool } from "../agent-tool.ts";
 import { runSubAgent } from "../run-sub-agent.ts";
+import { tripAgentModels } from "../trip-agent-models.ts";
 import { tripView } from "../trip-view.ts";
 import { turnContext, type TurnContext } from "../turn-context.ts";
-import { RESEARCH_MODEL_ID } from "./research-agent.ts";
 import { memberLinks, researchBrief } from "./research-brief.ts";
 import { researchCards } from "./research-cards.ts";
 import {
@@ -55,7 +56,11 @@ function research(context: TurnContext): AgentTool {
       }
       const outcome = await runSubAgent(
         context,
-        { kind: "research", model: RESEARCH_MODEL_ID, ms: RESEARCH_MS },
+        {
+          kind: "research",
+          model: tripAgentModels(context.edits ?? NO_EDITS).research,
+          ms: RESEARCH_MS,
+        },
         (signal) =>
           context.researcher(
             { brief, links: memberLinks(context.memberText) },
