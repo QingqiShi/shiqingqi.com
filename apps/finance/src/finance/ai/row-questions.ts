@@ -1,5 +1,6 @@
 import { type ContentValue, type Questions } from "@typesafe-ai/sdk";
 import type { FoundTransaction } from "../db/repositories/transaction-search-repository.ts";
+import { accountNameKey } from "../domain/accounts/account-labels.ts";
 import { weekdayOf } from "../domain/dates/start-of-week.ts";
 import { toEpochDay } from "../domain/dates/to-epoch-day.ts";
 import { payeeNameKey } from "../domain/payees/payee-name-key.ts";
@@ -16,7 +17,11 @@ import {
 } from "./household-questions.ts";
 import { optionsOf, type Option, type Options } from "./options-of.ts";
 import { payeeNameCandidates } from "./payee-name-candidates.ts";
-import type { LabellingContext, RowToLabel } from "./types.ts";
+import type {
+  LabellingAccount,
+  LabellingContext,
+  RowToLabel,
+} from "./types.ts";
 
 const MAX_KNOWN_PAYEES = 150;
 
@@ -94,7 +99,7 @@ export function rowState(
     household_accounts: household.accountList,
     past_transactions_with_similar_bank_text:
       past.length > 0
-        ? past.map((found) => describePast(found, household.pathOf))
+        ? past.map((found) => describePast(found, household))
         : "none found",
   };
 }
@@ -214,6 +219,35 @@ function pairsOf(
   });
 }
 
+/**
+ * The bank transaction that is the other side when Jev answers `account`. When Jev
+ * names another member's account, but a bank transaction with the same bank text
+ * arrived on the row owner's account with the same name, Jev confused the two
+ * accounts. Without this correction, that bank transaction would become a second
+ * transfer.
+ */
+function pairOnAccount(
+  household: HouseholdQuestions,
+  row: RowToLabel,
+  account: LabellingAccount,
+  pairs: readonly RowToLabel[],
+) {
+  const onAccount = pairs.filter((other) => other.accountId === account.id);
+  if (onAccount.length > 0) return onAccount.length === 1 ? onAccount[0] : null;
+  const ownerId = household.accounts.get(row.accountId)?.ownerMemberId ?? null;
+  if (ownerId === null || account.ownerMemberId === ownerId) return null;
+  const onOwnAccount = pairs.filter((other) => {
+    const own = household.accounts.get(other.accountId);
+    return (
+      own?.ownerMemberId === ownerId &&
+      accountNameKey(own.name) === accountNameKey(account.name) &&
+      other.merchant === row.merchant &&
+      other.description === row.description
+    );
+  });
+  return onOwnAccount.length === 1 ? onOwnAccount[0] : null;
+}
+
 function transferOptions(
   household: HouseholdQuestions,
   row: RowToLabel,
@@ -223,11 +257,12 @@ function transferOptions(
   const options: Option<TransferTarget>[] = pairs.map((other) => {
     const account = household.accounts.get(other.accountId);
     const currency = account?.currency ?? household.context.baseCurrency;
+    const name = household.accountLabels.get(other.accountId) ?? "?";
     return {
-      label: pairLabel(account?.name ?? "?", other.date),
+      label: pairLabel(name, other.date),
       description: {
         about: "A bank transaction that arrived with this one",
-        account: account?.name ?? "?",
+        account: name,
         date: other.date,
         amount: amountOf(other.amountMinor, currency),
         bank_text:
@@ -239,19 +274,18 @@ function transferOptions(
   });
   for (const account of household.context.accounts) {
     if (account.isSystem || account.id === row.accountId) continue;
-    const onAccount = pairs.filter((other) => other.accountId === account.id);
+    const pair = pairOnAccount(household, row, account, pairs);
     options.push({
-      label: account.name,
+      label: household.accountLabels.get(account.id) ?? account.name,
       description: {
         ...household.described.get(account.id),
         ...(account.defaultPaymentAccountId === row.accountId
           ? { note: "a card that this bank transaction's account pays off" }
           : {}),
       },
-      value:
-        onAccount.length === 1
-          ? { type: "pair", ref: onAccount[0].ref }
-          : { type: "account", accountId: account.id },
+      value: pair
+        ? { type: "pair", ref: pair.ref }
+        : { type: "account", accountId: account.id },
     });
   }
   options.push({
@@ -284,7 +318,7 @@ export function paysDownOptions(
     `Suppose ${household.subject.name} is an expense or an income. Does it also change the balance of one of these loan or receivable accounts? Choose an account only when the household's instructions say so or past transactions like it have an entry on it.`,
     [
       ...accounts.map((account) => ({
-        label: account.name,
+        label: household.accountLabels.get(account.id) ?? account.name,
         description: household.described.get(account.id) ?? null,
         value: account.id,
       })),

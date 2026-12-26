@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { FoundTransaction } from "../db/repositories/transaction-search-repository.ts";
 import { labelBankTransactions } from "./label-bank-transactions.ts";
 import { pairLabel } from "./row-questions.ts";
 import {
@@ -143,6 +144,21 @@ function labelsOf(
 
 const noSearch = () => Promise.resolve([]);
 
+/** Alex and Sam each have a Current and a Round-up account. */
+const sameNames: LabellingContext = {
+  ...context,
+  accounts: [ids.member, ids.partner].flatMap((owner) =>
+    ["Current", "Round-up"].map((name) => ({
+      ...account,
+      id: `${owner} ${name}`,
+      name,
+      kind: "cash",
+      currency: "GBP",
+      ownerMemberId: owner,
+    })),
+  ),
+};
+
 describe("labelBankTransactions", () => {
   it("reads a transfer to a known account, to the other side in the batch, or to an unknown account", async () => {
     const rows = [
@@ -184,6 +200,89 @@ describe("labelBankTransactions", () => {
       "Mortgage",
       "unknown account",
     ]);
+  });
+
+  it("tells one member's accounts from another member's accounts with the same names", async () => {
+    const pastRoundUp = (owner: string, date: string): FoundTransaction => ({
+      id: `${owner} ${date}`,
+      date,
+      kind: "transfer",
+      entries: [
+        { name: "Current", amountMinor: -10 },
+        { name: "Round-up", amountMinor: 10 },
+      ].map(({ name, amountMinor }) => ({
+        accountId: `${owner} ${name}`,
+        accountName: name,
+        amountMinor,
+        currency: "GBP",
+      })),
+      bankTexts: ["Round-up"],
+      labelledBy: "ai",
+      payeeId: null,
+      payeeName: null,
+      categoryId: null,
+      tagNames: [],
+      memberName: null,
+      note: "",
+    });
+    const model = createLabellingModel(() => ({
+      kind: "transfer",
+      transfer: "Sam · Round-up",
+    }));
+
+    const results = await labelBankTransactions(
+      model,
+      sameNames,
+      [row("1", -10, "ROUND-UP", `${ids.partner} Current`)],
+      () =>
+        Promise.resolve([
+          pastRoundUp(ids.member, "2026-10-04"),
+          pastRoundUp(ids.partner, "2026-10-01"),
+        ]),
+    );
+
+    expect(results.get("1")).toMatchObject({
+      label: {
+        transfer: { type: "account", accountId: `${ids.partner} Round-up` },
+      },
+    });
+    expect(
+      requestFor(model, "ROUND-UP").state
+        .past_transactions_with_similar_bank_text,
+    ).toMatchObject([
+      { entries: ["Alex · Current: -0.10 GBP", "Alex · Round-up: 0.10 GBP"] },
+      { entries: ["Sam · Current: -0.10 GBP", "Sam · Round-up: 0.10 GBP"] },
+    ]);
+  });
+
+  it("pairs the two sides on one member's accounts when Jev names another member's account", async () => {
+    const out = row("out", -10, "ROUND-UP", `${ids.partner} Current`);
+    const own = row("own", 10, "ROUND-UP", `${ids.partner} Round-up`);
+    const other = row("other", 10, "ROUND-UP", `${ids.member} Round-up`);
+    const unrelated = { ...own, description: "INTEREST" };
+    const transferOf = async (rows: RowToLabel[]) => {
+      const results = await labelBankTransactions(
+        createLabellingModel(() => ({
+          kind: "transfer",
+          transfer: "Alex · Round-up",
+        })),
+        sameNames,
+        rows,
+        noSearch,
+      );
+      const result = results.get("out");
+      return result?.ok ? result.label.transfer : result?.problem;
+    };
+
+    expect(await transferOf([out, own])).toEqual({ type: "pair", ref: "own" });
+    expect(await transferOf([out, own, other])).toEqual({
+      type: "pair",
+      ref: "other",
+    });
+    expect(await transferOf([out, unrelated])).toEqual({
+      type: "account",
+      accountId: `${ids.member} Round-up`,
+    });
   });
 
   it("puts a row in Review, with what Jev was unsure of, when an answer it uses is unlikely", async () => {

@@ -5,6 +5,7 @@ import {
   type LabelCase,
 } from "./eval/categorise-fixture.ts";
 import { meterFinanceModel } from "./eval/meter-finance-model.ts";
+import { sameNamedAccountsFixture } from "./eval/same-named-accounts-fixture.ts";
 import { labelBankTransactions } from "./label-bank-transactions.ts";
 
 const {
@@ -81,4 +82,36 @@ describe("Finance labelling (real model)", () => {
       });
     },
   );
+
+  it("keeps a transfer between one member's accounts when another member's accounts have the same names", async () => {
+    const { rows, search } = sameNamedAccountsFixture;
+    const accounts = new Map(
+      sameNamedAccountsFixture.context.accounts.map((each) => [each.id, each]),
+    );
+    const accountOf = new Map(rows.map((row) => [row.ref, row.accountId]));
+
+    const results = await labelBankTransactions(
+      meterFinanceModel().model,
+      sameNamedAccountsFixture.context,
+      rows,
+      search,
+    );
+
+    const crossed = rows.flatMap((row) => {
+      const result = results.get(row.ref);
+      const transfer = result?.ok ? result.label.transfer : null;
+      const otherId =
+        transfer?.type === "pair"
+          ? accountOf.get(transfer.ref)
+          : transfer?.type === "account"
+            ? transfer.accountId
+            : undefined;
+      const other = accounts.get(otherId ?? "");
+      const own = accounts.get(row.accountId);
+      return other?.ownerMemberId === own?.ownerMemberId
+        ? []
+        : [`${row.ref}: ${result?.ok ? result.label.reason : "no label"}`];
+    });
+    expect(crossed).toEqual([]);
+  });
 });
