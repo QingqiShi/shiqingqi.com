@@ -17,6 +17,7 @@ import { useReplica } from "../replica/use-replica.ts";
 import { useUndoableMutations } from "../shell/use-undoable-mutations.ts";
 import { liveRowSelectors } from "../store/live-row-selectors.ts";
 import type { AccountRow, BankLinkRow } from "../sync/row-schemas.ts";
+import { useTransactionLookups } from "../transactions/use-transaction-lookups.ts";
 import { LedgerEntryLink } from "./ledger-entry-link.tsx";
 import { useBalanceCheck, type BalanceCheckView } from "./use-balance-check.ts";
 import { useDescribeLedgerEntry } from "./use-describe-ledger-entry.ts";
@@ -38,6 +39,7 @@ export function BankBalanceSummary({
 }) {
   const locale = useLocale();
   const view = useBalanceCheck(link);
+  const { accountLabelById } = useTransactionLookups();
   const offLabel = t({
     en: "{amount} off the bank",
     zh: "与银行相差 {amount}",
@@ -53,7 +55,7 @@ export function BankBalanceSummary({
   if (view === null) return null;
   const count = view.unmatched?.length ?? 0;
   const parts = [
-    account.name,
+    accountLabelById.get(account.id) ?? account.name,
     offLabel.replace(
       "{amount}",
       formatMoney(Math.abs(view.check.ourExcessMinor), link.currency, locale),

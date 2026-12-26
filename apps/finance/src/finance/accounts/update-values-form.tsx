@@ -35,6 +35,7 @@ import { FloatingActions } from "../shell/floating-actions.tsx";
 import { useIsWideLayout } from "../shell/use-is-wide-layout.ts";
 import { useUndoableMutations } from "../shell/use-undoable-mutations.ts";
 import { selectBalanceSeriesByAccount } from "../store/select-balance-series-by-account.ts";
+import { useTransactionLookups } from "../transactions/use-transaction-lookups.ts";
 import { accountDetailLine } from "./account-detail-line.ts";
 import type { AccountLine } from "./build-balance-sheet.ts";
 import {
@@ -73,6 +74,7 @@ export function UpdateValuesForm() {
   const [day, setDay] = useState(today);
   const sheet = useReplica((snapshot) => selectBalanceSheet(snapshot, today));
   const seriesByAccount = useReplica(selectBalanceSeriesByAccount);
+  const { accountLabelById } = useTransactionLookups();
   const [extraIds, setExtraIds] = useStoredIds("finance:update-values-extra");
   const [inputs, setInputs] = useState<ReadonlyMap<string, string>>(
     () => new Map(),
@@ -119,8 +121,7 @@ export function UpdateValuesForm() {
   );
   const pending = buildValuationMutations(fields, inputs, day);
   const changed = pending.valuations.length;
-  const nameOf = (accountId: string) =>
-    listed.find((line) => line.account.id === accountId)?.account.name ?? "";
+  const nameOf = (accountId: string) => accountLabelById.get(accountId) ?? "";
 
   const notAmount = t({ en: "Enter an amount", zh: "请输入金额" });
   const savedOne = t({ en: "1 balance updated", zh: "1 个余额已更新" });
@@ -223,9 +224,8 @@ export function UpdateValuesForm() {
             const typed = inputs.get(account.id);
             const change = pending.changes.get(account.id);
             const isLiability = sideOfKind(account.kind) === "liability";
-            const label = isLiability
-              ? `${account.name} · ${owedLabel}`
-              : account.name;
+            const withOwed = (name: string) =>
+              isLiability ? `${name} · ${owedLabel}` : name;
             const facts = [
               line.lastValuationOn === null
                 ? ""
@@ -240,7 +240,7 @@ export function UpdateValuesForm() {
               <div key={account.id} css={styles.field}>
                 <div aria-hidden css={styles.fieldText}>
                   <Text as="span" weight="medium" css={styles.fieldName}>
-                    {label}
+                    {withOwed(account.name)}
                   </Text>
                   <Text
                     as="span"
@@ -257,7 +257,7 @@ export function UpdateValuesForm() {
                       if (element) fieldsRef.current.set(account.id, element);
                       else fieldsRef.current.delete(account.id);
                     }}
-                    label={label}
+                    label={withOwed(nameOf(account.id))}
                     labelHidden
                     error={invalid.has(account.id) ? notAmount : undefined}
                     inputMode="decimal"
@@ -330,7 +330,7 @@ export function UpdateValuesForm() {
                     size="sm"
                     look="ghost"
                     icon={<XIcon weight="bold" />}
-                    aria-label={`${removeLabel} ${account.name}`}
+                    aria-label={`${removeLabel} ${nameOf(account.id)}`}
                     css={styles.remove}
                     onClick={() => {
                       setExtraIds(extraIds.filter((id) => id !== account.id));
