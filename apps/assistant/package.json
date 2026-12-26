@@ -51,7 +51,7 @@
     "imapflow": "^2.15.1",
     "next": "catalog:",
     "pg": "^8.23.1",
-    "postal-mime": "^4.2.1",
+    "postal-mime": "^4.3.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "serwist": "catalog:",
