@@ -1,3 +1,4 @@
+import { NO_EDITS } from "@tuja/agent-harness/edited-text";
 import "server-only";
 import { z } from "zod";
 import {
@@ -13,10 +14,11 @@ import {
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { agentTool, ToolDenied, type AgentTool } from "../agent-tool.ts";
 import { runSubAgent } from "../run-sub-agent.ts";
+import { tripAgentModels } from "../trip-agent-models.ts";
 import type { TurnContext } from "../turn-context.ts";
 import { TURN_STOPPED } from "../turn-stop.ts";
 import { attachedFiles } from "./attached-files.ts";
-import { READER_MODEL_ID, type ReadPart } from "./file-agent.ts";
+import type { ReadPart } from "./file-agent.ts";
 import { fileLimits } from "./file-limits.ts";
 import { fileParts, readInput, type ReadInput } from "./file-parts.ts";
 
@@ -159,7 +161,11 @@ function readingAgent(
       const names = new Set(infos.map((info) => info.name));
       const outcome = await runSubAgent(
         context,
-        { kind: "reader", model: READER_MODEL_ID, ms: READING_MS },
+        {
+          kind: "reader",
+          model: tripAgentModels(context.edits ?? NO_EDITS).reading,
+          ms: READING_MS,
+        },
         (signal) =>
           context.fileReader(
             {

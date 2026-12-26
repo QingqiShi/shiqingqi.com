@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { HarnessEdits } from "@tuja/agent-harness/types";
 import {
   reportLanguageFromEnv,
   sayIn,
@@ -9,7 +10,7 @@ import { readClaudeToken } from "./agent-env.ts";
 import { ExitGuard } from "./exit-guard.ts";
 import { findSubagentTranscript, findTranscript } from "./find-transcript.ts";
 import { LogsFolder } from "./logs-folder.ts";
-import { modelPreset } from "./model-presets.ts";
+import { editedPreset, modelPreset } from "./model-presets.ts";
 import {
   dailyStartInstant,
   outsideStartWindow,
@@ -116,7 +117,7 @@ export async function runRunnerProcess({
     }
     solo = { agentId: values.agent, prompt: values.prompt };
   }
-  const preset = modelPreset(values.models);
+  const basePreset = modelPreset(values.models);
   const usage = new UsageReport();
   const metrics = new ProcessMetricsLog();
   const roster = new Roster();
@@ -174,7 +175,10 @@ export async function runRunnerProcess({
       folders,
       FIXED_AGENTS.map((agent) => agent.id),
     );
-    writeSkillPlugin(folders.agentHome);
+    const edits = await server.harnessEdits();
+    const edited = Object.keys(edits);
+    if (edited.length > 0) log(`The user edited: ${edited.join(", ")}.`);
+    writeSkillPlugin(folders.agentHome, edits);
     if (!dryRun) await sendTeamExpenses(server, folders, pm.id, log);
     const transcripts = new TranscriptReporter({
       send: (agentId, segment) =>
@@ -197,7 +201,7 @@ export async function runRunnerProcess({
     });
     const guard = new ExitGuard({ log });
     try {
-      await runSession(transcripts, guard);
+      await runSession(transcripts, guard, edits);
     } catch (error) {
       if (!guard.stoppedBy(error)) throw error;
     } finally {
@@ -214,7 +218,9 @@ export async function runRunnerProcess({
   async function runSession(
     transcripts: TranscriptReporter,
     guard: ExitGuard,
+    edits: HarnessEdits,
   ): Promise<void> {
+    const preset = editedPreset(basePreset, edits);
     const files = new SyncedFolders(folders, server, log);
     const logs = new LogsFolder(server, folders, pm.id, roster.nameOf, log);
     const team = new Team({
@@ -227,6 +233,7 @@ export async function runRunnerProcess({
       sessions: new SdkAgentSessions({
         folders,
         preset,
+        edits,
         usage,
         metrics,
         log,
@@ -237,6 +244,7 @@ export async function runRunnerProcess({
       metrics,
       log,
       web,
+      edits,
     });
     const deps = {
       language,

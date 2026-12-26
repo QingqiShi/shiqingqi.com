@@ -1,0 +1,41 @@
+import path from "node:path";
+import { runWithLocalDb } from "@tuja/dev-tools/run-with-local-db";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { schema } from "../schema.ts";
+import { LOCAL_DB_DIR } from "./local-db-dir.ts";
+import { DEV_USER_EMAIL, seedDevUser } from "./seed-dev-user.ts";
+import { startDevDb } from "./start-dev-db.ts";
+
+const APP_DIR = path.resolve(import.meta.dirname, "../../..");
+
+async function seed(connectionString: string) {
+  const pool = new Pool({ connectionString, max: 1 });
+  try {
+    if (await seedDevUser(drizzle({ client: pool, schema }))) {
+      console.log(`Agents: seeded the dev user ${DEV_USER_EMAIL}.`);
+    }
+    console.log(
+      "Agents: sign in with `pnpm --filter agents agents:session`, then open http://localhost (not a LAN host).",
+    );
+  } finally {
+    await pool.end();
+  }
+}
+
+runWithLocalDb({
+  label: "Agents",
+  appDir: APP_DIR,
+  urlName: "AGENTS_DATABASE_URL",
+  start: startDevDb,
+  dataDir: LOCAL_DB_DIR,
+  seed,
+  localEnv: {
+    // Not secrets: they protect only the local database of this machine.
+    AGENTS_AUTH_SECRET: "local-agents-auth-secret-for-dev-only",
+    AGENTS_READ_SECRET: "local-agents-read-secret-for-dev-only",
+  },
+}).catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

@@ -1,3 +1,7 @@
+import { editedPrompt, NO_EDITS } from "@tuja/agent-harness/edited-text";
+import { harnessKeys } from "@tuja/agent-harness/harness-keys";
+import type { HarnessEdits } from "@tuja/agent-harness/types";
+import type { PromptSection } from "@tuja/agent-harness/types";
 import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import { BROWSER_NOTE } from "./browser-server.ts";
 
@@ -59,6 +63,52 @@ function list(lines: readonly string[]): string {
   return lines.map((line) => `- ${line}`).join("\n");
 }
 
+const ROLE =
+  "You are the portfolio manager of a small, concentrated equity fund. You run it alone, with sub-agents for research and for bear cases. Do the job the way an experienced portfolio manager at such a fund would.";
+
+/** The sections of the portfolio manager's system prompt, in their order. */
+export function promptSections(
+  language: ReportLanguage,
+  { browser }: { browser: boolean },
+): PromptSection[] {
+  return [
+    {
+      key: harnessKeys.prompt("role"),
+      title: { en: "Role", zh: "角色" },
+      text: ROLE,
+    },
+    {
+      key: harnessKeys.prompt("how-the-fund-runs"),
+      title: { en: "How the fund runs", zh: "基金怎么运作" },
+      text: `## How the fund runs\n${list(browser ? [...HOW_THE_FUND_RUNS, BROWSER_NOTE] : HOW_THE_FUND_RUNS)}`,
+    },
+    {
+      key: harnessKeys.prompt("mandate"),
+      title: { en: "The fund's mandate", zh: "基金的授权范围" },
+      text: `## The fund's mandate\n${list(MANDATE)}`,
+    },
+    {
+      key: harnessKeys.prompt("principles"),
+      title: { en: "The principles", zh: "投资原则" },
+      text: `## The principles\n${PRINCIPLES.map((line, index) => `${String(index + 1)}. ${line}`).join("\n")}\n\n${ONLY_RULES}`,
+    },
+    {
+      key: harnessKeys.prompt("work"),
+      title: { en: "Your work", zh: "工作内容" },
+      text: `## Your work\n${list(WORK)}`,
+    },
+    ...(language === "zh"
+      ? [
+          {
+            key: harnessKeys.prompt("language"),
+            title: { en: "Language", zh: "语言" },
+            text: "Write everything in Chinese (中文).",
+          },
+        ]
+      : []),
+  ];
+}
+
 /**
  * The portfolio manager's system prompt. It says who the portfolio manager
  * is, how this fund runs, the investor's mandate and principles, and the
@@ -69,23 +119,7 @@ function list(lines: readonly string[]): string {
 export function systemPrompt(
   language: ReportLanguage,
   { browser }: { browser: boolean },
+  edits: HarnessEdits = NO_EDITS,
 ): string {
-  const prompt = `You are the portfolio manager of a small, concentrated equity fund. You run it alone, with sub-agents for research and for bear cases. Do the job the way an experienced portfolio manager at such a fund would.
-
-## How the fund runs
-${list(browser ? [...HOW_THE_FUND_RUNS, BROWSER_NOTE] : HOW_THE_FUND_RUNS)}
-
-## The fund's mandate
-${list(MANDATE)}
-
-## The principles
-${PRINCIPLES.map((line, index) => `${String(index + 1)}. ${line}`).join("\n")}
-
-${ONLY_RULES}
-
-## Your work
-${list(WORK)}`;
-  return language === "zh"
-    ? `${prompt}\n\nWrite everything in Chinese (中文).`
-    : prompt;
+  return editedPrompt(promptSections(language, { browser }), edits);
 }

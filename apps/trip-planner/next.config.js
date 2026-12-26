@@ -39,6 +39,7 @@ module.exports = async (phase) => {
       lightningCssFeatures: { exclude: ["light-dark"] },
     },
     transpilePackages: [
+      "@tuja/agent-harness",
       "@tuja/analytics",
       "@tuja/auth-ui",
       "@tuja/concurrency",

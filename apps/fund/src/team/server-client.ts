@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { NO_EDITS } from "@tuja/agent-harness/edited-text";
+import { harnessEditsAnswer } from "@tuja/agent-harness/read-harness-edits";
+import type { HarnessEdits } from "@tuja/agent-harness/types";
 import { readNextDevEnv } from "@tuja/dev-tools/read-next-dev-env";
 import { z } from "zod";
 import { LOCAL_RUNNER_SECRET_FILE } from "#src/db/dev/local-runner-secret.ts";
@@ -17,6 +20,7 @@ const APP_PORT_OFFSET = 500;
 const UNREACHABLE = new Set([502, 503, 504]);
 const FIRST_PAUSE_MS = 5_000;
 const LONGEST_PAUSE_MS = 60_000;
+const EDITS_LIMIT_MS = 20_000;
 
 export type ServerAnswer =
   { ok: true; body: unknown } | { ok: false; status: number; body: unknown };
@@ -115,6 +119,26 @@ export class ServerClient {
       baseUrl: this.#baseUrl,
       authorization: `Bearer ${this.#secret}`,
     };
+  }
+
+  /** The user's edits of the portfolio manager. When the server gives none, it logs why and returns none, so that the runner process still starts. */
+  async harnessEdits(): Promise<HarnessEdits> {
+    try {
+      const response = await this.#fetch(
+        `${this.#baseUrl}/api/runner/harness-edits`,
+        {
+          headers: { Authorization: `Bearer ${this.#secret}` },
+          signal: AbortSignal.timeout(EDITS_LIMIT_MS),
+        },
+      );
+      if (!response.ok) throw new Error(`status ${String(response.status)}`);
+      return harnessEditsAnswer.parse(await response.json()).edits;
+    } catch (error) {
+      this.#log(
+        `The user's edits of the agents could not be read, so the code's own texts apply: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return NO_EDITS;
+    }
   }
 
   /** Ends the waits that are in progress. From now on, a call that cannot reach the server fails at once instead of waiting. */

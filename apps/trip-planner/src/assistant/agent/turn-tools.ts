@@ -1,3 +1,9 @@
+import {
+  editedTools,
+  isEnabled,
+  NO_EDITS,
+} from "@tuja/agent-harness/edited-text";
+import { harnessKeys } from "@tuja/agent-harness/harness-keys";
 import { tool, type ToolSet } from "ai";
 import "server-only";
 import type { TripSkill } from "#src/assistant/skills/get-trip-skills.ts";
@@ -10,6 +16,21 @@ import { researchTools } from "./research/research-tools.ts";
 import { tripTools } from "./trip-tools.ts";
 import type { TurnContext } from "./turn-context.ts";
 import { hasStopped, TURN_STOPPED } from "./turn-stop.ts";
+
+export const MEMORY = "memory";
+
+/** The assistant's tools that this app defines, before the user's edits. */
+export function ownTools(
+  context: TurnContext,
+  skills: readonly TripSkill[],
+): ({ name: string } & AgentTool)[] {
+  return Object.entries({
+    ...tripTools(context),
+    ...researchTools(context),
+    ...fileTools(context),
+    ...(skills.length > 0 && { [LOAD_SKILL]: loadSkill(context, skills) }),
+  }).map(([name, each]) => ({ name, ...each }));
+}
 
 /** The same tools in the same order for every turn, so that the cached prefix stays the same. */
 export function turnTools(
@@ -47,15 +68,16 @@ export function turnTools(
       }),
     });
   };
+  const { edits = NO_EDITS } = context;
   return {
     ...Object.fromEntries(
-      Object.entries({
-        ...tripTools(context),
-        ...researchTools(context),
-        ...fileTools(context),
-        ...(skills.length > 0 && { [LOAD_SKILL]: loadSkill(context, skills) }),
-      }).map(([name, each]) => [name, wrap(name, each)]),
+      editedTools(ownTools(context, skills), edits).map(({ name, ...each }) => [
+        name,
+        wrap(name, each),
+      ]),
     ),
-    memory: memoryTool(context),
+    ...(isEnabled(edits, harnessKeys.toolEnabled(MEMORY)) && {
+      [MEMORY]: memoryTool(context),
+    }),
   };
 }

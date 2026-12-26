@@ -1,3 +1,4 @@
+import type { HarnessEdits } from "@tuja/agent-harness/types";
 import type { AttachmentFileInfo } from "#src/assistant/check-attachments.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { ToolDenied } from "./agent-tool.ts";
@@ -23,6 +24,8 @@ export interface TurnContext {
   /** The bytes of stored files as base64, by id, for the messages of this turn that name them. A tool adds what it stores. */
   fileData: Map<string, string>;
   fileReader: FileReader;
+  /** The user's edits of the assistant. They stay the same for the whole turn. */
+  edits?: HarnessEdits;
   /** Aborts when the turn runs out of time, or the user stops it. */
   signal: AbortSignal;
 }

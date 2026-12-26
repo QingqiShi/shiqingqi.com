@@ -60,6 +60,10 @@ apps/fund/.fund-db*/
 apps/fund/.fund-mail/
 apps/fund/.fund-blobs/
 
+# Agents local dev database (PGlite data directory) and email mail folder
+apps/agents/.agents-db*/
+apps/agents/.agents-mail/
+
 # Mail folders that local runs from before the rename left behind; they hold sign-in codes
 apps/finance/.finance-outbox/
 apps/assistant/.assistant-outbox/
@@ -72,6 +76,9 @@ apps/fund/.fund-outbox/
 
 # Generated component props documents
 **/src/_generated/props/
+
+# Generated descriptions of the agents
+apps/agents/src/_generated/harnesses.json
 
 # Generated effect-layer WGSL
 **/src/_generated/wgsl/

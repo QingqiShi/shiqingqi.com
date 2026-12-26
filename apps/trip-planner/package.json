@@ -35,6 +35,7 @@
     "@phosphor-icons/react": "catalog:",
     "@serwist/next": "catalog:",
     "@stylexjs/stylex": "catalog:",
+    "@tuja/agent-harness": "workspace:*",
     "@tuja/analytics": "workspace:*",
     "@tuja/auth-ui": "workspace:*",
     "@tuja/concurrency": "workspace:*",
