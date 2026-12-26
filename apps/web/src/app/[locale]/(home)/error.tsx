@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorScreen } from "#src/site-shell/error-screen.tsx";
+import { useReportError } from "#src/site-shell/use-report-error.ts";
 
 /**
  * Error boundary for the home surface. It renders inside the home layout's
@@ -15,5 +16,6 @@ export default function HomeError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  return <ErrorScreen error={error} onRetry={retry} />;
+  useReportError(error);
+  return <ErrorScreen onRetry={retry} />;
 }

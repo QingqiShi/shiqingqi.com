@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorScreen } from "#src/site-shell/error-screen.tsx";
+import { useReportError } from "#src/site-shell/use-report-error.ts";
 
 /**
  * Error boundary for the tool pages, and through a re-export for the movie
@@ -18,5 +19,6 @@ export default function WithHeaderError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
-  return <ErrorScreen error={error} onRetry={retry} />;
+  useReportError(error);
+  return <ErrorScreen onRetry={retry} />;
 }

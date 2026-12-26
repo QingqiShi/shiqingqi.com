@@ -1,12 +1,3 @@
-import type { ProgramInfo, Arrays, BufferInfo } from "twgl.js";
-import {
-  createProgramInfo,
-  createBufferInfoFromArrays,
-  setBuffersAndAttributes,
-  resizeCanvasToDisplaySize,
-  drawBufferInfo,
-  setUniforms,
-} from "twgl.js";
 import { createMesh } from "./create-mesh";
 
 /** Foreground hues for the gradient, as normalised RGB triples. */
@@ -24,18 +15,34 @@ export interface ColorOptions {
 }
 
 interface Context {
-  gl: WebGLRenderingContext;
-  programInfo: ProgramInfo;
+  gl: WebGL2RenderingContext;
+  program: WebGLProgram;
   canvas: HTMLCanvasElement;
 }
 
-function getWebGLContext(
-  canvas: HTMLCanvasElement,
-): WebGLRenderingContext | undefined {
-  const context = canvas.getContext("webgl2", {
-    premultipliedAlpha: false,
-  });
-  return context ?? undefined;
+function createProgram(
+  gl: WebGL2RenderingContext,
+  vertexShaderSrc: string,
+  fragmentShaderSrc: string,
+): WebGLProgram | undefined {
+  const program = gl.createProgram();
+  const sources = [
+    [gl.VERTEX_SHADER, vertexShaderSrc],
+    [gl.FRAGMENT_SHADER, fragmentShaderSrc],
+  ] as const;
+  for (const [type, source] of sources) {
+    const shader = gl.createShader(type);
+    if (!shader) return;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error("Flow gradient:", gl.getProgramInfoLog(program));
+    return;
+  }
+  return program;
 }
 
 function createPipeline(
@@ -43,36 +50,54 @@ function createPipeline(
   vertexShaderSrc: string,
   fragmentShaderSrc: string,
 ): Context | undefined {
-  const gl = getWebGLContext(canvas);
-  if (!gl) {
-    return;
-  }
+  const gl = canvas.getContext("webgl2", { premultipliedAlpha: false });
+  if (!gl) return;
+  const program = createProgram(gl, vertexShaderSrc, fragmentShaderSrc);
+  if (!program) return;
 
-  const programInfo = createProgramInfo(gl, [
-    vertexShaderSrc,
-    fragmentShaderSrc,
-  ]);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const position = gl.getAttribLocation(program, "a_position");
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
 
-  gl.useProgram(programInfo.program);
-
-  return { gl, programInfo, canvas };
+  return { gl, program, canvas };
 }
 
-function getBufferInfo(
-  { gl, programInfo }: Context,
-  width: number,
-  height: number,
+/** Fills the bound buffer with the mesh, and returns its number of vertices. */
+function uploadMesh(gl: WebGL2RenderingContext) {
+  const mesh = createMesh(gl.canvas.width, gl.canvas.height, 10);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh), gl.STATIC_DRAW);
+  return mesh.length / 2;
+}
+
+/** Sets each uniform, a number or a vector of two or three, by its name. */
+function createUniformSetter(
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
 ) {
-  const mesh = createMesh(width, height, 10);
-  const arrays: Arrays = {
-    a_position: {
-      numComponents: 2,
-      data: mesh,
-    },
+  const locations = new Map<string, WebGLUniformLocation | null>();
+  return (uniforms: Record<string, number | number[]>) => {
+    for (const [name, value] of Object.entries(uniforms)) {
+      let location = locations.get(name);
+      if (location === undefined) {
+        location = gl.getUniformLocation(program, name);
+        locations.set(name, location);
+      }
+      if (typeof value === "number") gl.uniform1f(location, value);
+      else if (value.length === 2) gl.uniform2fv(location, value);
+      else gl.uniform3fv(location, value);
+    }
   };
-  const bufferInfo = createBufferInfoFromArrays(gl, arrays);
-  setBuffersAndAttributes(gl, programInfo, bufferInfo);
-  return bufferInfo;
+}
+
+function resizeCanvasToDisplaySize(canvas: HTMLCanvasElement) {
+  const width = Math.floor(canvas.clientWidth * window.devicePixelRatio);
+  const height = Math.floor(canvas.clientHeight * window.devicePixelRatio);
+  if (canvas.width === width && canvas.height === height) return false;
+  canvas.width = width;
+  canvas.height = height;
+  return true;
 }
 
 function computeDPI(width: number): number {
@@ -193,18 +218,19 @@ function createAnimationLoop({
 }
 
 function startLoop(
-  { gl, programInfo, canvas }: Context,
+  { gl, program, canvas }: Context,
   colorsRef: { current: ColorOptions },
   { reducedMotion = false } = {},
 ) {
   const abortController = new AbortController();
+  const setUniforms = createUniformSetter(gl, program);
 
   const startTime = performance.now();
 
   // Resize canvas
   let resized = false;
   const observer = new ResizeObserver(() => {
-    resized = resizeCanvasToDisplaySize(canvas, window.devicePixelRatio);
+    resized = resizeCanvasToDisplaySize(canvas);
     gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
     render(performance.now() - startTime);
   });
@@ -220,19 +246,14 @@ function startLoop(
       } satisfies PointerState)
     : setupPointerEvents(abortController.signal);
 
-  let bufferInfo: BufferInfo | undefined;
+  let vertexCount: number | undefined;
   let lastTimestamp = 0;
   const render = (timestamp: number) => {
     const deltaTime = (timestamp - lastTimestamp) / 1000;
     lastTimestamp = timestamp;
 
-    // Re-create buffer info when canvas resized to re-create mesh
-    if (resized || !bufferInfo) {
-      bufferInfo = getBufferInfo(
-        { gl, programInfo, canvas },
-        gl.canvas.width,
-        gl.canvas.height,
-      );
+    if (resized || vertexCount === undefined) {
+      vertexCount = uploadMesh(gl);
       resized = false;
     }
 
@@ -259,7 +280,7 @@ function startLoop(
       colorBackground,
     } = colorsRef.current;
 
-    const uniforms = {
+    setUniforms({
       u_resolution: [gl.canvas.width, gl.canvas.height],
       u_dpi: computeDPI(gl.canvas.width),
       u_time: reducedMotion ? 0 : timestamp,
@@ -273,10 +294,9 @@ function startLoop(
       u_mouse: pointerState.mousePosition,
       u_rippleStrength: pointerState.rippleStrength,
       u_ripplePhase: pointerState.ripplePhase,
-    };
-    setUniforms(programInfo, uniforms);
+    });
 
-    drawBufferInfo(gl, bufferInfo);
+    gl.drawArrays(gl.TRIANGLES, 0, vertexCount);
   };
 
   let cancelAnimation: (() => void) | undefined;

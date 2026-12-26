@@ -1,7 +1,6 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
-import { captureException } from "@tuja/analytics/capture-exception";
 import { Button } from "@tuja/ui/components/button";
 import { Text } from "@tuja/ui/components/text";
 import { align, justify } from "@tuja/ui/primitives/flex.stylex";
@@ -9,38 +8,15 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
 import { useParams } from "next/navigation";
-import { useEffect } from "react";
-
-// An error boundary can render outside the providers, so
-// ClientTranslationsProvider may not sit above it. This screen therefore
-// stands alone: it reads the locale from the route params and holds its own
-// copy instead of calling `t()`, which would fail without that provider.
-const copy = {
-  en: {
-    heading: "Something went wrong",
-    description: "An unexpected error occurred. Please try again.",
-    retry: "Try again",
-  },
-  zh: {
-    heading: "出了点问题",
-    description: "发生了意外错误，请重试。",
-    retry: "重试",
-  },
-};
+import { errorCopy } from "./error-copy.ts";
 
 interface ErrorScreenProps {
-  error: Error & { digest?: string };
   onRetry: () => void;
 }
 
-export function ErrorScreen({ error, onRetry }: ErrorScreenProps) {
+export function ErrorScreen({ onRetry }: ErrorScreenProps) {
   const params = useParams();
-  const strings = params.locale === "zh" ? copy.zh : copy.en;
-
-  useEffect(() => {
-    console.error("Page error:", error);
-    captureException(error);
-  }, [error]);
+  const strings = params.locale === "zh" ? errorCopy.zh : errorCopy.en;
 
   return (
     <div

@@ -3,8 +3,8 @@ import { serwist } from "@serwist/next/config";
 export default await serwist({
   swSrc: "src/pwa/sw.ts",
   swDest: "public/sw.js",
-  // HTML pages are runtime-cached as users browse (RSC payloads for client-side nav)
-  // Precaching HTML has limited value since client-side navigation uses RSC, not HTML
+  // A precache downloads the code of every page of the site on the first visit
+  // to any page. The runtime caching in sw.ts keeps what a visit uses instead.
+  globPatterns: [],
   precachePrerendered: false,
-  globIgnores: ["**/pwa-*.png", "**/vercel.svg", "**/next.svg"],
 });
