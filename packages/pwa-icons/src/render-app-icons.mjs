@@ -40,6 +40,7 @@ const APPS = [
   },
   { name: "fund", color: "#443350", dir: "apps/fund/src/pwa" },
   { name: "buddy", color: "#7A4431", dir: "apps/buddy/src/pwa" },
+  { name: "agents", color: "#6A2A3C", dir: "apps/agents/src/pwa" },
 ];
 
 function shade(hex, factor) {
