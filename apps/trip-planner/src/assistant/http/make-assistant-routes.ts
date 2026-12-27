@@ -14,7 +14,6 @@ import { CARD_ACTIONS } from "#src/assistant/agent/research/research-cards.ts";
 import { runTurn } from "#src/assistant/agent/run-turn.ts";
 import { tripView } from "#src/assistant/agent/trip-view.ts";
 import { describeError } from "#src/assistant/describe-error.ts";
-import type { TripSkill } from "#src/assistant/skills/get-trip-skills.ts";
 import { changes } from "#src/assistant/store/changes.ts";
 import {
   conversations,
@@ -62,8 +61,6 @@ export interface AssistantRouteDeps {
   researcher?: () => Researcher | undefined;
   /** The reading sub-agent for files; undefined for the assistant's default one. */
   fileReader?: () => FileReader | undefined;
-  /** The skills for turns; undefined for the app's trip skills. */
-  skills?: () => Promise<readonly TripSkill[]>;
   /** Runs a task after the response is sent and keeps the server alive until it ends, like `after`. */
   afterResponse: (task: () => Promise<unknown>) => void;
   now: () => Date;
@@ -351,7 +348,6 @@ export function makeAssistantRoutes(deps: AssistantRouteDeps) {
       model: deps.turnModel(),
       researcher: deps.researcher?.(),
       fileReader: deps.fileReader?.(),
-      skills: deps.skills,
       locale,
       deadlineMs: SEND_BUDGET_MS - (performance.now() - started),
     });

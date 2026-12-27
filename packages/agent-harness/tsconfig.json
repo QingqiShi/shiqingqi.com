@@ -1,0 +1,4 @@
+{
+  "extends": "@tuja/tsconfig/library.json",
+  "include": ["codegen/**/*.ts", "src/**/*.ts"]
+}

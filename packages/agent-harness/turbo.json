@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "transit": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/agents/drizzle/**"]
+    },
+    "codegen": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/agents/drizzle/**"]
+    },
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/agents/drizzle/**"]
+    }
+  }
+}

@@ -1,18 +1,21 @@
 import { tool } from "@anthropic-ai/claude-agent-sdk";
+import type { HarnessValues } from "@tuja/agent-harness/types";
+import { toolDescription } from "@tuja/agent-harness/value-of";
 import { z } from "zod";
 import {
+  CONCLUSION_MAX_CHARACTERS,
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
 } from "#src/fund/runner/runner-tool-inputs.ts";
 import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
+import { SITE_MAP } from "#src/fund/ui/site-page.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { answer } from "./answer.ts";
 import { subagentOf } from "./caller-of.ts";
-import { GET_DATA_DESCRIPTION, GET_DATA_INPUT, getData } from "./get-data.ts";
+import { DATA_SET_LIST, GET_DATA_INPUT, getData } from "./get-data.ts";
 import type { LogsFolder } from "./logs-folder.ts";
 import {
-  LOOK_AT_PAGE_DESCRIPTION,
   LOOK_AT_PAGE_INPUT,
   lookAtPage,
   savedTextShown,
@@ -81,8 +84,6 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
 /** After one of these, the runner rewrites the orders and today's message log file. */
 const ORDER_ACTIONS = new Set<RunnerToolName>(["place_order", "cancel_order"]);
 
-const STATUS_NOTE = " get_orders gives the full text of each order.";
-
 /** The server tools for an agent with `role`. They are the same in every working turn. */
 export function serverToolsFor(role: TeamAgent["role"]): RunnerToolName[] {
   return [...EVERY_AGENT, ...BY_ROLE[role]];
@@ -93,19 +94,6 @@ function shapeOf(schema: z.ZodType): z.ZodRawShape {
     throw new Error("A tool input must be a zod object.");
   }
   return schema.shape;
-}
-
-/** The description of the bash tool: the folders the agent sees and the layout of the team folder. */
-function bashDescription(agent: TeamAgent, folders: TeamFolders): string {
-  return `Runs a shell command (bash; python3 is installed) and returns the exit code and output. Commands have internet access. The folders:
-- ${agentWorkspaceDir(folders, agent.id)}: your workspace, the working directory where every command starts, and your home folder (~). Put here what you can make again: Python virtual environments and installed packages, caches, downloads and intermediate output. Only you can read or write it. It stays on this machine from one session to the next, but the fund keeps no copy of it, so anything in it can be lost.
-- ${agentPrivateDir(folders, agent.id)}: your private folder, for your memory and anything you want to keep. Only you can read or write it. You remember nothing from earlier sessions except what is on file, so keep your notes and scripts here, by this full path. The fund saves every version of each document and script in it; a data file (.json, .csv, .parquet and the like) or a file over ${String(MAX_VERSIONED_BYTES / 1024)} kB stays in this folder only, with no saved copy.
-- ${folders.files}: the team folder. The fund saves every version of each file in it.
-- ${folders.logs} (read-only): sessions/ holds one file per session, with the session's own entries (when work began, was interrupted, resumed and ended), named by the session's date (a second session on a date adds -2, a third -3). metrics/ holds one file per session, with how long you worked, which tool calls failed, and token usage. orders.json holds every order, as get_orders gives it. trade-log.json is the trade log, with the corrections of closes.
-- ${folders.research} (read-only): where get_data saves the data it gives as files, where the fund saves each run of its screen (screen/), and where your browser saves downloads and pictures (browser/pm/).
-- ${subagentWorkspacesDir(folders)} (read-only): the folders of your sub-agents, each named by the sub-agent's id, with the notes, calculations and data that it saved. The fund deletes them before your next session.
-
-A sub-agent's commands do not have the folders above. Each command starts in a folder that belongs to that sub-agent alone, and it can write only there. The portfolio manager can read that folder, and no other sub-agent can. Of the folders above, a sub-agent's commands can read only the research folder. A sub-agent's browser saves its downloads and pictures in browser/sub-agents/ in the research folder.`;
 }
 
 function commandAnswer(run: SandboxRun, timeoutSeconds: number) {
@@ -125,11 +113,23 @@ function commandAnswer(run: SandboxRun, timeoutSeconds: number) {
 
 function bashTool(
   agent: TeamAgent,
-  { folders, files }: { folders: TeamFolders; files: FolderSync },
+  {
+    folders,
+    files,
+    values,
+  }: { folders: TeamFolders; files: FolderSync; values: HarnessValues },
 ): AgentTool {
   return tool(
     "bash",
-    bashDescription(agent, folders),
+    toolDescription(values, "bash", {
+      workspace: agentWorkspaceDir(folders, agent.id),
+      privateFolder: agentPrivateDir(folders, agent.id),
+      teamFolder: folders.files,
+      logsFolder: folders.logs,
+      researchFolder: folders.research,
+      subagentFolders: subagentWorkspacesDir(folders),
+      maxVersionedKb: MAX_VERSIONED_BYTES / 1024,
+    }),
     {
       command: z.string().min(1),
       stdin: z.string().optional(),
@@ -166,15 +166,17 @@ function getDataTool(
     folders,
     research,
     server,
+    values,
   }: {
     folders: TeamFolders;
     research: SourceProvider;
     server: ServerClient;
+    values: HarnessValues;
   },
 ): AgentTool {
   return tool(
     "get_data",
-    GET_DATA_DESCRIPTION,
+    toolDescription(values, "get_data", { datasets: DATA_SET_LIST }),
     GET_DATA_INPUT.shape,
     async (input) => {
       try {
@@ -254,20 +256,21 @@ function serverTool(
     folders,
     afterCall,
     site,
+    values,
   }: {
     server: ServerClient;
     logs: LogsFolder;
     folders: TeamFolders;
     afterCall?: AfterCall;
     site: SiteAccess;
+    values: HarnessValues;
   },
 ): AgentTool {
-  const spec = RUNNER_TOOL_INPUTS[name];
-  const description =
-    name === "get_status"
-      ? `${spec.description}${STATUS_NOTE}`
-      : spec.description;
-  return tool(name, description, shapeOf(spec.input), async (input) => {
+  const description = toolDescription(values, name, {
+    maxConclusionCharacters: CONCLUSION_MAX_CHARACTERS,
+  });
+  const shape = shapeOf(RUNNER_TOOL_INPUTS[name].input);
+  return tool(name, description, shape, async (input) => {
     const result = await server.call(name, input, agent.id);
     if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
     const checked = forAgent(name, result);
@@ -309,6 +312,7 @@ export function workTools(
     logs: LogsFolder;
     afterCall?: AfterCall;
     language: ReportLanguage;
+    values: HarnessValues;
     log: (line: string) => void;
   },
 ): AgentTool[] {
@@ -322,7 +326,7 @@ export function workTools(
     getDataTool(agent, deps),
     tool(
       "look_at_page",
-      LOOK_AT_PAGE_DESCRIPTION,
+      toolDescription(deps.values, "look_at_page", { pages: SITE_MAP }),
       LOOK_AT_PAGE_INPUT.shape,
       ({ path }) => lookAtPage(path, site),
     ),

@@ -1,21 +1,38 @@
+import { harnessKeys } from "@tuja/agent-harness/harness-keys";
+import {
+  enabledSkills,
+  enabledTools,
+  isEnabled,
+} from "@tuja/agent-harness/value-of";
 import { tool, type ToolSet } from "ai";
 import "server-only";
-import type { TripSkill } from "#src/assistant/skills/get-trip-skills.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { callAgentTool, ToolDenied, type AgentTool } from "./agent-tool.ts";
 import { fileTools } from "./files/file-tools.ts";
-import { LOAD_SKILL, loadSkill } from "./load-skill.ts";
+import { LOAD_SKILL, loadSkill, TRIP_SKILLS } from "./load-skill.ts";
 import { memoryTool } from "./memory-tool.ts";
 import { researchTools } from "./research/research-tools.ts";
 import { tripTools } from "./trip-tools.ts";
 import type { TurnContext } from "./turn-context.ts";
 import { hasStopped, TURN_STOPPED } from "./turn-stop.ts";
 
-/** The same tools in the same order for every turn, so that the cached prefix stays the same. */
-export function turnTools(
+export const MEMORY = "memory";
+
+/** The assistant's tools that this app defines, also those that the user turned off. */
+export function ownTools(
   context: TurnContext,
-  skills: readonly TripSkill[],
-): ToolSet {
+): ({ name: string } & AgentTool)[] {
+  const skills = enabledSkills(TRIP_SKILLS, context.values);
+  return Object.entries({
+    ...tripTools(context),
+    ...researchTools(context),
+    ...fileTools(context),
+    ...(skills.length > 0 && { [LOAD_SKILL]: loadSkill(context, skills) }),
+  }).map(([name, each]) => ({ name, ...each }));
+}
+
+/** The same tools in the same order for every turn, so that the cached prefix stays the same. */
+export function turnTools(context: TurnContext): ToolSet {
   const unlessStopped = (agentTool: AgentTool): AgentTool => ({
     ...agentTool,
     execute: async (input, call) => {
@@ -47,15 +64,16 @@ export function turnTools(
       }),
     });
   };
+  const { values } = context;
   return {
     ...Object.fromEntries(
-      Object.entries({
-        ...tripTools(context),
-        ...researchTools(context),
-        ...fileTools(context),
-        ...(skills.length > 0 && { [LOAD_SKILL]: loadSkill(context, skills) }),
-      }).map(([name, each]) => [name, wrap(name, each)]),
+      enabledTools(ownTools(context), values).map(({ name, ...each }) => [
+        name,
+        wrap(name, each),
+      ]),
     ),
-    memory: memoryTool(context),
+    ...(isEnabled(values, harnessKeys.toolEnabled(MEMORY)) && {
+      [MEMORY]: memoryTool(context),
+    }),
   };
 }

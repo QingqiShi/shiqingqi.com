@@ -14,6 +14,7 @@ apps/finance/drizzle/meta/
 apps/assistant/drizzle/meta/
 apps/buddy/drizzle/meta/
 apps/fund/drizzle/meta/
+apps/agents/drizzle/meta/
 
 # Vendored third-party code (preserve upstream formatting)
 packages/system-palette-codegen/src/vendor/

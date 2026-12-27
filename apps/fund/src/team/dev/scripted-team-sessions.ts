@@ -137,6 +137,7 @@ async function main() {
     slow: values.slow === true,
   };
   const play = scriptedPm({ folders, dates, answers, now: () => state });
+  const harness = await server.harnessValues();
   const usage = new UsageReport();
   const processesBefore = dates.map(
     (date) => metricsProcesses(folders, date).length,
@@ -165,6 +166,7 @@ async function main() {
       folders,
       roster,
       server,
+      values: harness,
       research: liveSourceProvider({}),
       sessions: {
         run: async (call) => {

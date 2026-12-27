@@ -105,7 +105,6 @@ const routes = makeAssistantRoutes({
   summaryModel: () => null,
   turnModel: scriptedModel,
   fileReader: () => fileReader,
-  skills: () => Promise.resolve([]),
   afterResponse: (task) => {
     pending.push(task());
   },

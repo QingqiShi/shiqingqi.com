@@ -129,7 +129,6 @@ async function newConversation() {
         },
       }),
       researcher,
-      skills: () => Promise.resolve([]),
     });
     if (started.status !== "started") throw new Error(started.status);
     for await (const event of started.events) await onEvent?.(event);

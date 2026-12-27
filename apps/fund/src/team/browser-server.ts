@@ -8,10 +8,6 @@ import type { TeamFolders } from "./team-folders.ts";
 /** The MCP server that the agents call for their browsers. Each agent has a browser of its own behind it (`AgentBrowsers`). */
 export const BROWSER = "browser";
 
-/** What an agent is told about its browser. How to use the tools is left to the agent. */
-export const BROWSER_NOTE =
-  "You have a browser, which is the main way to read web pages, and a WebFetch tool, which is for a site that refuses the browser.";
-
 /**
  * The tools of Playwright MCP that an agent may call. Of the others,
  * `browser_run_code_unsafe` runs code in the server's own process, which is

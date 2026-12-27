@@ -1,5 +1,7 @@
+import { seededValues } from "@tuja/agent-harness/seeded-values";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { HARNESS_IDS } from "#src/fund/runner/harness-ids.ts";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
@@ -7,6 +9,7 @@ import { browserTools } from "./browser-server.ts";
 import { failedChecks, pmUnavailableNote } from "./finish-day.ts";
 import type { OpeningFacts } from "./load-opening-facts.ts";
 import { LogsFolder } from "./logs-folder.ts";
+import { DEVELOPMENT_PRESET } from "./model-preset.ts";
 import { ProcessMetricsLog } from "./process-metrics-log.ts";
 import { sessionWorkNote, WORK_HEADING } from "./resume-line.ts";
 import { Roster } from "./roster.ts";
@@ -26,28 +29,15 @@ import {
 import { teamFolders } from "./team-folders.ts";
 import { Team } from "./team.ts";
 import { failureReason, RETRY_LINE } from "./with-retries.ts";
-
-/** The SDK takes zod 3 or zod 4 shapes; the agents' tools use zod 4 only. */
-function zodShape(shape: unknown): z.ZodRawShape {
-  if (typeof shape !== "object" || shape === null) {
-    throw new Error("A tool input is not a shape.");
-  }
-  const entries = Object.entries(shape).map(
-    ([key, value]: [string, unknown]) => {
-      if (!(value instanceof z.ZodType)) {
-        throw new Error(`${key} is not a zod 4 type.`);
-      }
-      return [key, value] as const;
-    },
-  );
-  return Object.fromEntries(entries);
-}
+import { zodShape } from "./zod-shape.ts";
 
 const roster = new Roster();
 const pm = roster.pm();
 const folders = teamFolders({});
 const server = new ServerClient("http://server.invalid", "not-a-secret");
+const values = seededValues(HARNESS_IDS.portfolioManager);
 const team = new Team({
+  values,
   folders,
   roster,
   server,
@@ -312,7 +302,7 @@ describe("what the portfolio manager sees", () => {
 });
 
 describe("the sub-agents", () => {
-  const defined = subagents({ subagent: "haiku" });
+  const defined = subagents(values, DEVELOPMENT_PRESET, { browser: false });
 
   it("are the researcher and the bear case, on the preset's sub-agent model", () => {
     expect(Object.keys(defined).toSorted()).toEqual([
@@ -343,7 +333,7 @@ describe("the sub-agents", () => {
 
   it("browse without the tools that run code or send files from outside the sandbox", () => {
     for (const { tools = [] } of Object.values(
-      subagents({ subagent: "haiku" }, true),
+      subagents(values, DEVELOPMENT_PRESET, { browser: true }),
     )) {
       expect(
         tools.filter((name) => name.includes("browser")).toSorted(),

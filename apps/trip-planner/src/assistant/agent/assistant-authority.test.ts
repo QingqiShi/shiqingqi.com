@@ -1,3 +1,4 @@
+import { seededValues } from "@tuja/agent-harness/seeded-values";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import { callAgentTool } from "./agent-tool.ts";
 import { changeService } from "./change-service.ts";
 import { conversationMessages } from "./conversation-messages.ts";
 import type { FileReader } from "./files/file-agent.ts";
+import { HARNESS_IDS } from "./harness-ids.ts";
 import { cardActions } from "./research/card-actions.ts";
 import type { ResearchRequest, Researcher } from "./research/research-agent.ts";
 import { researchTools } from "./research/research-tools.ts";
@@ -92,6 +94,7 @@ async function turnInSampleTrip(
     files: new Map(),
     fileData: new Map(),
     fileReader: unexpectedFileReader,
+    values: seededValues(HARNESS_IDS.assistant),
     signal: new AbortController().signal,
     turnId: crypto.randomUUID(),
   };

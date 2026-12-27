@@ -7,7 +7,7 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import sampleTrip from "#src/trips/sample-trip.json";
 import { conversationMessages } from "./conversation-messages.ts";
-import { runTurn } from "./run-turn.ts";
+import { runTurn, type TurnRequest } from "./run-turn.ts";
 
 type CallOptions = Parameters<MockLanguageModelV4["doStream"]>[0];
 type StreamPart =
@@ -64,11 +64,11 @@ function textStep(
   ];
 }
 
-/** Runs one turn on the sample trip with a model that answers as `answer` says. */
-async function runOn(
+/** A message on the sample trip, to a model that answers as `answer` says. */
+async function requestOn(
   answer: (options: CallOptions) => StreamPart[],
   deadlineMs?: number,
-) {
+): Promise<TurnRequest> {
   const userId = crypto.randomUUID();
   await db
     .insert(users)
@@ -83,7 +83,7 @@ async function runOn(
     if (!conversation) throw new Error("No conversation.");
     return conversation.id;
   });
-  const turn = await runTurn({
+  return {
     db,
     userId,
     askerName: "Ana",
@@ -96,8 +96,14 @@ async function runOn(
           stream: convertArrayToReadableStream(answer(options)),
         }),
     }),
-    skills: () => Promise.resolve([]),
-  });
+  };
+}
+
+/** Runs one turn on the sample trip. */
+async function runOn(...args: Parameters<typeof requestOn>) {
+  const request = await requestOn(...args);
+  const { userId, conversationId } = request;
+  const turn = await runTurn(request);
   if (turn.status !== "started") throw new Error(turn.status);
   const status = await turn.finished;
   const history = await asViewer(db, userId, async (tx) =>
@@ -150,4 +156,16 @@ it("keeps a whole refused turn out of the history, which would be refused again"
 
   expect(status).toBe("failed");
   expect(history).toEqual([]);
+});
+
+it("starts no turn while the assistant's words cannot be read, and the next message works", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubEnv("AGENTS_APP_URL", "http://127.0.0.1:1");
+  const request = await requestOn(() => textStep("Hello."));
+  expect(await runTurn(request)).toEqual({ status: "failed" });
+
+  vi.stubEnv("AGENTS_APP_URL", "");
+  const next = await runTurn(request);
+  if (next.status !== "started") throw new Error(next.status);
+  expect(await next.finished).toBe("ok");
 });
