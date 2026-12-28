@@ -1,6 +1,7 @@
 "use client";
 
 import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
+import * as stylex from "@stylexjs/stylex";
 import type { Label } from "@tuja/agent-harness/types";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
@@ -18,9 +19,11 @@ import {
 } from "@tuja/ui/components/navigation-split-view";
 import { sidebarEdge } from "@tuja/ui/components/navigation-split-view.stylex";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
-import { stack } from "@tuja/ui/primitives/stack.stylex";
+import { row, stack } from "@tuja/ui/primitives/stack.stylex";
+import { controlSize } from "@tuja/ui/tokens.stylex";
 import { useRouter, useSelectedLayoutSegments } from "next/navigation";
 import type { ReactNode } from "react";
+import { AgentsLogo } from "#src/pwa/agents-logo.tsx";
 import { agentPath } from "./agent-path.ts";
 import { PartSkeleton } from "./part-skeleton.tsx";
 import { ReviewButton } from "./review-button.tsx";
@@ -123,9 +126,12 @@ export function ConsoleFrame({
         footer: <nav aria-label={settings}>{settingsLinks}</nav>,
         node: (
           <nav aria-label={title} css={stack.item}>
-            <Heading level={1} look="h3" css={sidebarEdge.text}>
-              {title}
-            </Heading>
+            <div css={[row.tight, sidebarEdge.text]}>
+              <AgentsLogo css={styles.logo} />
+              <Heading level={1} look="h3">
+                {title}
+              </Heading>
+            </div>
             <NavList>
               <NavGroup>
                 <AgentLinks
@@ -178,3 +184,11 @@ export function ConsoleFrame({
     />
   );
 }
+
+const styles = stylex.create({
+  logo: {
+    flexShrink: 0,
+    inlineSize: controlSize._9,
+    blockSize: controlSize._9,
+  },
+});

@@ -1,4 +1,3 @@
-import { RobotIcon } from "@phosphor-icons/react/dist/ssr/Robot";
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
@@ -12,6 +11,7 @@ import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { controlSize, font, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
+import { AgentsLogo } from "#src/pwa/agents-logo.tsx";
 
 /** The narrow column of sign-in, sign-up and recovery, under the app's name, which links home. */
 export function AuthFrame({ children }: { children: ReactNode }) {
@@ -28,7 +28,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
             styles.brand,
           )}
         >
-          <RobotIcon weight="bold" css={styles.logo} />
+          <AgentsLogo css={styles.logo} />
           {brand}
         </Link>
         {children}

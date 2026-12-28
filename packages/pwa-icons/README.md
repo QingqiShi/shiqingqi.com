@@ -1,6 +1,6 @@
 # @tuja/pwa-icons
 
-`src/render-app-icons.mjs` renders the icons of Finance, Assistant, Trips, Paper Fund and Buddy. Each icon is one 3D object on a tile in the app's own colour. Run `pnpm --filter @tuja/pwa-icons icons` after you change an object, a colour or a size, and commit the files that it writes into the apps.
+`src/render-app-icons.mjs` renders the icons of Finance, Assistant, Trips, Paper Fund, Buddy and Agents. Each icon is one 3D object on a tile in the app's own colour. Run `pnpm --filter @tuja/pwa-icons icons` after you change an object, a colour or a size, and commit the files that it writes into the apps.
 
 To change a tile colour, edit `APPS` in the script. The objects have a transparent background, so they stay as they are.
 
