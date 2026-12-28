@@ -60,8 +60,8 @@ export interface SessionOpening {
     sp500Pct: number | null;
     stocks: CaseMove[];
   } | null;
-  /** The views held now, by name, each with its confidence. */
-  heldViews: { name: string; confidence: number }[];
+  /** The views held now, by name, each with its confidence and whether it has a map: a version written before views had one has a straight chain. */
+  heldViews: { name: string; confidence: number; hasMap: boolean }[];
   /** The open questions, the oldest first, each with the stock or the view that it is about, the day it was opened and the day its findings were last written. */
   openQuestions: {
     id: string;
@@ -337,7 +337,11 @@ export async function loadSessionOpening(
       .toSorted(),
     previousSessionBegan: since?.toISOString() ?? null,
     moves,
-    heldViews: heldViews.map(({ name, confidence }) => ({ name, confidence })),
+    heldViews: heldViews.map(({ name, confidence, reasoning }) => ({
+      name,
+      confidence,
+      hasMap: reasoning !== null,
+    })),
     openQuestions: questions.map((row) => ({
       id: row.id,
       symbol: row.symbol,

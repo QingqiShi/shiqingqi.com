@@ -204,6 +204,13 @@
       "when": 1798183671738,
       "tag": "0028_open_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798442181908,
+      "tag": "0029_view_reasoning",
+      "breakpoints": true
     }
   ]
 }

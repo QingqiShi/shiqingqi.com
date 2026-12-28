@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { CASH_VIEW_ABOVE_PCT } from "#src/fund/runner/runner-tool-inputs.ts";
+import {
+  CASH_VIEW_ABOVE_PCT,
+  MARKET_VIEW,
+} from "#src/fund/runner/runner-tool-inputs.ts";
 import type { ServerClient } from "./server-client.ts";
 import { signed } from "./signed.ts";
 import { usd } from "./usd.ts";
@@ -76,7 +79,13 @@ const openingSchema = z.object({
       ),
     })
     .nullable(),
-  heldViews: z.array(z.object({ name: z.string(), confidence: z.number() })),
+  heldViews: z.array(
+    z.object({
+      name: z.string(),
+      confidence: z.number(),
+      hasMap: z.boolean(),
+    }),
+  ),
   openQuestions: z.array(
     z.object({
       id: z.string(),
@@ -206,11 +215,24 @@ export function scoreboardLines(
   ];
 }
 
-/** The views held now, by name, each with its confidence. */
-export function viewsLine(facts: OpeningFacts): string {
-  return facts.heldViews.length === 0
-    ? "Views held (get_views): none yet."
-    : `Views held (get_views): ${facts.heldViews.map((view) => `${view.name} (confidence ${(view.confidence * 100).toFixed(0)}%)`).join(", ")}.`;
+/** The views held now, by name, each with its confidence; then whether the view of the whole market is missing, and which views have no map. */
+export function viewsLine({ heldViews }: OpeningFacts): string {
+  const unmapped = heldViews.filter((view) => !view.hasMap);
+  return [
+    heldViews.length === 0
+      ? "Views held (get_views): none yet."
+      : `Views held (get_views): ${heldViews.map((view) => `${view.name} (confidence ${(view.confidence * 100).toFixed(0)}%)`).join(", ")}.`,
+    ...(heldViews.some((view) => view.name === MARKET_VIEW)
+      ? []
+      : [
+          `No view of the whole market, named ${MARKET_VIEW}, is held: its place on the site is empty.`,
+        ]),
+    ...(unmapped.length === 0
+      ? []
+      : [
+          `Views from before a view had a map, which the site shows as one straight line: ${unmapped.map((view) => view.name).join(", ")}.`,
+        ]),
+  ].join("\n");
 }
 
 /** The questions that the portfolio manager opened and has not closed, the oldest first. */

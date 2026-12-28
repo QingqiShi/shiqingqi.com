@@ -133,7 +133,7 @@ const facts: OpeningFacts = {
     sp500Pct: 0.4,
     stocks: [{ symbol: "ACME", held: true, decision: "own", movePct: -6.2 }],
   },
-  heldViews: [{ name: "kiosk-demand", confidence: 0.6 }],
+  heldViews: [{ name: "kiosk-demand", confidence: 0.6, hasMap: false }],
   openQuestions: [
     {
       id: "00000000-0000-4000-8000-000000000001",

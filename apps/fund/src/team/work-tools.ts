@@ -5,6 +5,10 @@ import { z } from "zod";
 import {
   CONCLUSION_MAX_CHARACTERS,
   RUNNER_TOOL_INPUTS,
+  STEP_AREA_MAX_CHARACTERS,
+  STEP_LABEL_MAX_CHARACTERS,
+  VIEW_LINKS_MAX,
+  VIEW_STEPS_MAX,
   type RunnerToolName,
 } from "#src/fund/runner/runner-tool-inputs.ts";
 import { SITE_MAP } from "#src/fund/ui/site-page.ts";
@@ -267,6 +271,10 @@ function serverTool(
 ): AgentTool {
   const description = toolDescription(values, name, {
     maxConclusionCharacters: CONCLUSION_MAX_CHARACTERS,
+    maxSteps: VIEW_STEPS_MAX,
+    maxLinks: VIEW_LINKS_MAX,
+    maxStepLabelCharacters: STEP_LABEL_MAX_CHARACTERS,
+    maxStepAreaCharacters: STEP_AREA_MAX_CHARACTERS,
   });
   const shape = shapeOf(RUNNER_TOOL_INPUTS[name].input);
   return tool(name, description, shape, async (input) => {

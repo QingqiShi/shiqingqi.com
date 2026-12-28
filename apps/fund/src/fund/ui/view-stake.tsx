@@ -8,6 +8,7 @@ import { corner } from "@tuja/ui/primitives/corner.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { border, font, rhythm, space } from "@tuja/ui/tokens.stylex";
+import type { ReactNode } from "react";
 import { weightOf, type HeldStock } from "../views/stocks-on.ts";
 import { formatPercent } from "./format-percent.ts";
 import type { RepeatedHoldings } from "./repeated-holdings.ts";
@@ -113,12 +114,15 @@ export function ViewStake({
   holdings,
   confidence,
   repeated = null,
+  noStake,
 }: {
   /** The holdings whose current case rests on the view, the largest first. */
   holdings: readonly HeldStock[];
   /** From 0 to 1; null for a view that the manager dropped. */
   confidence: number | null;
   repeated?: RepeatedHoldings | null;
+  /** What stands in place of the share of the fund when no holding rests on the view. */
+  noStake?: ReactNode;
 }) {
   return (
     <span css={stack.tight}>
@@ -126,10 +130,11 @@ export function ViewStake({
       <span css={styles.line}>
         <Text as="span" look="bodySmall" tone="muted">
           {holdings.length === 0 ? (
+            (noStake ??
             t({
               en: "None of the fund is on it",
               zh: "基金没有押在上面",
-            })
+            }))
           ) : (
             <WithFigure
               text={t({

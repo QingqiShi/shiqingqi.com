@@ -245,19 +245,48 @@ export const seed = {
         claim: "[made-up] Bakeries switch to electric ovens by 2030.",
         marketBelieves:
           "[made-up] Oven makers trade as if orders stay flat for years.",
-        chain: [
-          {
-            step: "[made-up] Electric ovens cost less to run.",
-            evidence: "[made-up] A survey of bakery power bills.",
-            kind: "fact",
+        reasoning: {
+          steps: [
+            {
+              id: "running-costs",
+              label: "[made-up] Electric ovens run cheaper",
+              area: "Energy",
+              step: "[made-up] Electric ovens cost less to run.",
+              evidence: "[made-up] A survey of bakery power bills.",
+              kind: "fact",
+              push: "up",
+              view: null,
+            },
+            {
+              id: "replacement",
+              label: "[made-up] Bakeries replace ovens",
+              area: "Bakeries",
+              step: "[made-up] Bakeries replace ovens once running costs cross.",
+              evidence: "[made-up] The survey's payback times.",
+              kind: "judgement",
+              push: "up",
+              view: null,
+            },
+          ],
+          links: [
+            {
+              from: "running-costs",
+              to: "replacement",
+              how: "[made-up] The savings pay for a new oven.",
+            },
+            {
+              from: "replacement",
+              to: "conclusion",
+              how: "[made-up] Each new oven is electric.",
+            },
+          ],
+          weakest: {
+            step: "replacement",
+            from: null,
+            why: "[made-up] Ovens last a long time.",
           },
-          {
-            step: "[made-up] Bakeries replace ovens once running costs cross.",
-            evidence: "[made-up] The survey's payback times.",
-            kind: "judgement",
-          },
-        ],
-        weakestLink: { step: 2, why: "[made-up] Ovens last a long time." },
+          weighing: "[made-up] Nothing holds the savings back for long.",
+        },
         signals: [
           {
             signal: "[made-up] Oven orders fall two quarters running.",

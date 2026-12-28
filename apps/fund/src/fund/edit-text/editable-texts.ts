@@ -9,9 +9,11 @@ import {
   screenCriteria,
   type InvestmentCase,
   type InvestmentView,
+  type Reasoning,
   type ResearchQuestion,
 } from "../decisions/decisions-schema.ts";
 import { readConclusion } from "../decisions/read-conclusion.ts";
+import { readStepArea, readStepLabel } from "../decisions/read-reasoning.ts";
 import { riskKey } from "../decisions/risk-key.ts";
 import { teamSessions } from "../fund-schema.ts";
 import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
@@ -47,6 +49,8 @@ function textsOf<Row>(
     text: string | null,
     part: string | undefined,
     change: (text: string) => Partial<Row>,
+    /** Set when the main page of the subject shows the text too. */
+    onMainPage = false,
   ): EditableText[] =>
     text === null
       ? []
@@ -54,7 +58,7 @@ function textsOf<Row>(
           {
             name,
             text,
-            pages: [pageOf(part)],
+            pages: onMainPage ? [pageOf(), pageOf(part)] : [pageOf(part)],
             save: (words) => update(change(words)),
           },
         ];
@@ -126,6 +130,71 @@ async function caseTexts(
   ];
 }
 
+/** The texts of a view's map. A version with a former straight chain has none: the session that wrote it has ended. */
+function reasoningTexts(
+  reasoning: Reasoning | null,
+  text: ReturnType<typeof textsOf<InvestmentView>>,
+): EditableText[] {
+  if (reasoning === null) return [];
+  const { steps, links, weakest } = reasoning;
+  const stepTexts = steps.flatMap((step, index) => {
+    const field = (
+      name: string,
+      value: string | null,
+      read: (words: string) => Partial<typeof step>,
+      onMainPage = false,
+    ) =>
+      text(
+        `${name} of the step ${step.id}`,
+        value,
+        "chain",
+        (words) => ({
+          reasoning: {
+            ...reasoning,
+            steps: steps.with(index, { ...step, ...read(words) }),
+          },
+        }),
+        onMainPage,
+      );
+    return [
+      ...field(
+        "label",
+        step.label,
+        (words) => ({ label: readStepLabel(words, step.id) }),
+        true,
+      ),
+      ...field(
+        "area",
+        step.area,
+        (words) => ({ area: readStepArea(words, step.id) }),
+        true,
+      ),
+      ...field("text", step.step, (words) => ({ step: words })),
+      ...field("evidence", step.evidence, (words) => ({ evidence: words })),
+    ];
+  });
+  const linkTexts = links.flatMap((link, index) =>
+    text(
+      `how of the link from ${link.from} to ${link.to}`,
+      link.how,
+      "chain",
+      (how) => ({
+        reasoning: { ...reasoning, links: links.with(index, { ...link, how }) },
+      }),
+    ),
+  );
+  return [
+    ...stepTexts,
+    ...linkTexts,
+    ...text("weakest.why", weakest.why, "chain", (why) => ({
+      reasoning: { ...reasoning, weakest: { ...weakest, why } },
+    })),
+    ...text("weighing", reasoning.weighing, "weighing", (weighing) => ({
+      reasoning: { ...reasoning, weighing },
+    })),
+  ];
+}
+
 async function viewTexts(
   db: FundDb,
   name: string,
@@ -159,23 +228,10 @@ async function viewTexts(
     ...text("marketBelieves", row.marketBelieves, "market", (words) => ({
       marketBelieves: words,
     })),
-    ...row.chain.flatMap((link, index, chain) => [
-      ...text(
-        `step ${String(index + 1)} of the chain`,
-        link.step,
-        "chain",
-        (step) => ({ chain: chain.with(index, { ...link, step }) }),
-      ),
-      ...text(
-        `evidence for step ${String(index + 1)} of the chain`,
-        link.evidence,
-        "chain",
-        (evidence) => ({ chain: chain.with(index, { ...link, evidence }) }),
-      ),
-    ]),
-    ...text("weakestLink.why", row.weakestLink.why, "chain", (why) => ({
-      weakestLink: { ...row.weakestLink, why },
+    ...text("fundDoes", row.fundDoes, "fund", (fundDoes) => ({
+      fundDoes,
     })),
+    ...reasoningTexts(row.reasoning, text),
     ...row.signals.flatMap((item, index, signals) =>
       text(`signal ${String(index + 1)}`, item.signal, "signals", (signal) => ({
         signals: signals.with(index, { ...item, signal }),

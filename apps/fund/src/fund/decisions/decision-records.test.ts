@@ -103,6 +103,25 @@ function passCase(symbol: string, extra: Record<string, unknown> = {}) {
   };
 }
 
+function viewStep(id: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    label: `What ${id} does`,
+    area: "Ports",
+    step: `What ${id} does, in full.`,
+    evidence: "A made-up survey.",
+    kind: "fact",
+    push: "up",
+    ...extra,
+  };
+}
+
+const viewLink = (from: string, to: string) => ({
+  from,
+  to,
+  how: "Operators follow the running costs.",
+});
+
 function aView(name: string, extra: Record<string, unknown> = {}) {
   return {
     name,
@@ -111,19 +130,18 @@ function aView(name: string, extra: Record<string, unknown> = {}) {
     claim: "Ferry operators replace diesel boats with electric ones by 2030.",
     marketBelieves:
       "Boat builders trade at ten times earnings, as if orders stay flat.",
-    chain: [
-      {
-        step: "Battery packs for boats get cheaper each year.",
-        evidence: "A made-up price survey of marine packs.",
-        kind: "fact",
-      },
-      {
-        step: "Operators replace boats once the running costs cross.",
-        evidence: "Running costs cross by 2028 on the survey's prices.",
-        kind: "judgement",
-      },
+    steps: [
+      viewStep("battery-prices"),
+      viewStep("replacement", { kind: "judgement" }),
+      viewStep("grid-limits", { push: "down" }),
     ],
-    weakestLink: { step: 2, why: "Ports may not have the chargers." },
+    links: [
+      viewLink("battery-prices", "replacement"),
+      viewLink("replacement", "conclusion"),
+      viewLink("grid-limits", "conclusion"),
+    ],
+    weakest: { step: "replacement", why: "Ports may not have the chargers." },
+    weighing: "Fuel savings outweigh the wait for chargers.",
     signals: [
       {
         signal: "Fewer than ten electric ferries ordered",
@@ -387,6 +405,50 @@ describe("views", () => {
     expect(read.body).toMatchObject({
       held: [{ name: "electric-ferries", title: "Ferries go electric" }],
     });
+  });
+
+  it("keeps a map with branches and a loop, and names the step or link that breaks one", async () => {
+    const view = aView("electric-ferries");
+    const loop = viewLink("replacement", "battery-prices");
+    const written = await call("write_view", {
+      ...view,
+      links: [...view.links, loop],
+      weakest: {
+        step: loop.to,
+        from: loop.from,
+        why: "Makers may not cut prices.",
+      },
+    });
+    expect(written.body).toMatchObject({
+      reasoning: {
+        links: [...view.links, loop],
+        weakest: { from: "replacement", step: "battery-prices" },
+      },
+    });
+
+    const refused = async (change: Record<string, unknown>) =>
+      JSON.stringify((await call("write_view", { ...view, ...change })).body);
+    expect(await refused({ links: view.links.slice(0, 2) })).toContain(
+      "do not: grid-limits",
+    );
+    expect(
+      await refused({
+        links: [...view.links, viewLink("tides", "conclusion")],
+      }),
+    ).toContain("names tides");
+    expect(
+      await refused({
+        weakest: { from: "grid-limits", step: "replacement", why: "Unsure." },
+      }),
+    ).toContain("from grid-limits to replacement");
+    expect(
+      await refused({
+        steps: [
+          ...view.steps.slice(0, 2),
+          viewStep("grid-limits", { view: "no-such-view" }),
+        ],
+      }),
+    ).toContain("names the view no-such-view");
   });
 
   it("denies a case whose edge is a view when it names no view", async () => {
