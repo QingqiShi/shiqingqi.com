@@ -5,6 +5,8 @@ import { partOfKey } from "#src/console/agent-path.ts";
 import { HarnessTextField } from "#src/console/harness-text-field.tsx";
 import { openAgent, orNotFound } from "#src/console/open-agent.ts";
 import { WHOLE_PROMPT } from "#src/console/page-titles.ts";
+import { sectionNote } from "#src/console/section-note.ts";
+import { wholePromptNote } from "#src/console/whole-prompt-note.ts";
 
 export default async function Page({
   params,
@@ -15,7 +17,11 @@ export default async function Page({
   if (id === WHOLE_PROMPT.id) {
     return (
       <>
-        <PageHeader size="sm" title={WHOLE_PROMPT.title[locale]} />
+        <PageHeader
+          size="sm"
+          title={WHOLE_PROMPT.title[locale]}
+          description={wholePromptNote(opened)}
+        />
         <Text verbatim>
           {promptOf(
             agent.prompt,
@@ -31,7 +37,11 @@ export default async function Page({
   );
   return (
     <>
-      <PageHeader size="sm" title={section.title[locale]} />
+      <PageHeader
+        size="sm"
+        title={section.title[locale]}
+        description={sectionNote(section, opened)}
+      />
       <HarnessTextField opened={opened} text={section} title={section.title} />
     </>
   );

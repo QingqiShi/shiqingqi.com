@@ -6,6 +6,10 @@ import { promptOf, valueOf } from "@tuja/agent-harness/value-of";
 const BROWSER = {
   key: harnessKeys.prompt("browser"),
   title: { en: "Browser note", zh: "浏览器说明" },
+  condition: {
+    en: "Only when the agent has a browser. It has one in every real session, and none in a scenario test.",
+    zh: "智能体带浏览器时才有。正式开工都带，模拟测试不带。",
+  },
   insertedAs: { name: "browserNote", before: "\n- " },
 } satisfies PromptSection;
 
