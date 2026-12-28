@@ -13,8 +13,6 @@ import {
 } from "../message-log/unsolved-at-end.ts";
 import { orderNow } from "../orders/status-now.ts";
 import { requireText } from "../server-error.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
-import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import {
   loadOrderExtras,
   ofTeamSession,
@@ -63,18 +61,15 @@ export async function closeTeamSession(
     minutes = null,
     usage = null,
     unsolved = [],
-    language = "zh",
     now = new Date(),
   }: {
     /** The minutes that an older runner sent from the PM's minutes file. */
     minutes?: string | null;
     usage?: unknown;
     unsolved?: readonly UnsolvedAgent[];
-    language?: ReportLanguage;
     now?: Date;
   },
 ): Promise<ClosedTeamSession> {
-  const { say } = tradeLogText(language);
   const finalMinutes =
     minutes === null
       ? null
@@ -124,10 +119,7 @@ export async function closeTeamSession(
     await appendToMessageLog(tx, teamSessionId, {
       agent: SERVER_SPEAKER,
       kind: "closed",
-      body: say(
-        `The session ended. Open orders: ${String(result.live.length)}. Cancelled: ${String(result.cancelled.length)}.`,
-        `本次工作结束。开着的订单 ${String(result.live.length)} 笔；撤单 ${String(result.cancelled.length)} 笔。`,
-      ),
+      body: `The session ended. Open orders: ${String(result.live.length)}. Cancelled: ${String(result.cancelled.length)}.`,
     });
     return result;
   });

@@ -79,7 +79,6 @@ function call(
       db: () => db,
       provider: () => provider,
       blobs: () => localBlobStore(blobDir),
-      language: "en",
       now: () => inNewYork(FIRST_DAY),
     },
   );

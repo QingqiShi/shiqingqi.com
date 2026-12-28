@@ -8,7 +8,6 @@ import { statusNow } from "../orders/status-now.ts";
 import { termsNow } from "../orders/terms-now.ts";
 import { ServerError, requireText } from "../server-error.ts";
 import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order, Agent } from "../types.ts";
@@ -36,14 +35,12 @@ export async function cancelOrder(
     teamSessionId,
     orderId,
     reason,
-    language = "zh",
     now = new Date(),
   }: {
     pm: Pick<Agent, "id" | "role">;
     teamSessionId: string;
     orderId: string;
     reason: string;
-    language?: ReportLanguage;
     now?: Date;
   },
 ): Promise<Order> {
@@ -74,7 +71,7 @@ export async function cancelOrder(
       symbol: order.symbol,
       kind: "cancel_order",
       orderId: order.id,
-      summary: tradeLogText(language).cancelled(order),
+      summary: tradeLogText.cancelled(order),
       rationale: why,
     });
     return { ...row, ...terms };

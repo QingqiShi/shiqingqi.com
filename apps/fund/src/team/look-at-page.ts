@@ -1,6 +1,4 @@
-import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { z } from "zod";
-import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import { SITE_MAP, sitePage } from "#src/fund/ui/site-page.ts";
 import { answer, type ToolAnswer } from "./answer.ts";
 import {
@@ -20,8 +18,6 @@ export const LOOK_AT_PAGE_INPUT = z.strictObject({
 /** What the pictures of the pages need. */
 export interface SiteAccess {
   access: PageAccess;
-  /** The language that the team writes in. The pages in the other language show a translation. */
-  language: ReportLanguage;
   log: (line: string) => void;
 }
 
@@ -30,14 +26,14 @@ const LAYOUT =
 
 function photograph(
   paths: readonly string[],
-  { access, language }: SiteAccess,
+  { access }: SiteAccess,
 ): Promise<PagePictures[]> {
   return photographPages(
     access,
     paths.map((given) => {
       const page = sitePage(given);
       if (page === null) throw new Error(`${given} is not a page to open.`);
-      return { ...page, path: getLocalePath(page.path, language) };
+      return page;
     }),
   );
 }
@@ -64,18 +60,10 @@ function reasonOf(error: unknown): string {
 }
 
 /** The links of a page that the portfolio manager can open, one line each. */
-function linkLines(
-  links: PagePictures["links"],
-  language: ReportLanguage,
-): string[] {
-  const prefix = getLocalePath("/", language);
+function linkLines(links: PagePictures["links"]): string[] {
   const opened = new Map<string, string>();
   for (const { path, text } of links) {
-    const page = sitePage(
-      prefix !== "/" && (path === prefix || path.startsWith(`${prefix}/`))
-        ? path.slice(prefix.length) || "/"
-        : path,
-    );
+    const page = sitePage(path);
     if (page !== null && !opened.has(page.path)) opened.set(page.path, text);
   }
   return [...opened].map(([path, text]) => `${path}: ${text}`);
@@ -95,7 +83,7 @@ export async function lookAtPage(
   }
   try {
     const [shown] = await photograph([page.path], site);
-    const links = linkLines(shown.links, site.language);
+    const links = linkLines(shown.links);
     return {
       content: [
         { type: "text", text: LAYOUT },

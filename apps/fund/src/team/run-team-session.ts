@@ -4,7 +4,6 @@ import { privateOwner } from "#src/fund/files/check-file-path.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
-import { type ReportLanguage, sayIn } from "#src/fund/trade-log/say-in.ts";
 import {
   finishDay,
   PmUnavailableError,
@@ -80,8 +79,6 @@ export interface TeamSessionDeps {
   /** What this runner process did, for `logs/metrics/<key>.json`. */
   metrics: ProcessMetricsLog;
   log: (line: string) => void;
-  /** The language of what the runner writes in the message log. */
-  language: ReportLanguage;
 }
 
 const filesSchema = z.object({
@@ -430,13 +427,13 @@ export async function runTeamSession(
  * answers.
  */
 export async function interruptTeamSession(
-  deps: Pick<TeamSessionDeps, "server" | "logs" | "log" | "language"> &
+  deps: Pick<TeamSessionDeps, "server" | "logs" | "log"> &
     Partial<Pick<TeamSessionDeps, "metrics">>,
   pmId: string,
   error: unknown,
   unsolved: readonly { agentId: string; reason: string }[] = [],
 ): Promise<void> {
-  const { server, logs, metrics, log, language } = deps;
+  const { server, logs, metrics, log } = deps;
   if (server.teamSessionId === undefined) return;
   // Stop waiting for the server: a wait still pending would keep the runner process from exiting.
   server.stopWaiting();
@@ -447,11 +444,8 @@ export async function interruptTeamSession(
       {
         note:
           error instanceof PmUnavailableError
-            ? pmUnavailableNote(error.reason, language)
-            : sayIn(language)(
-                `This session's work was interrupted (${name}).`,
-                `这段工作被打断了（${name}）。`,
-              ),
+            ? pmUnavailableNote(error.reason)
+            : `This session's work was interrupted (${name}).`,
         unsolved,
       },
       pmId,

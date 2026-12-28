@@ -5,7 +5,7 @@ import rosterData from "./roster.json";
 export interface TeamAgent {
   id: string;
   role: "pm";
-  /** The name the agents see, in the team's working language. */
+  /** The name the agents see. */
   name: string;
   /** The name the server stores and the site shows. */
   displayName: string;

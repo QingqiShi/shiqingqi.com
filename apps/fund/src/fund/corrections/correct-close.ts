@@ -11,7 +11,6 @@ import {
 } from "../fund-schema.ts";
 import { storedPriceStarts } from "../market/book-symbols.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 
 export interface CorrectCloseInput {
@@ -19,7 +18,6 @@ export interface CorrectCloseInput {
   date: string;
   close: number;
   note: string;
-  language?: ReportLanguage;
 }
 
 /**
@@ -30,7 +28,7 @@ export interface CorrectCloseInput {
  */
 export async function correctClose(
   db: FundDb,
-  { symbol, date, close, note, language = "zh" }: CorrectCloseInput,
+  { symbol, date, close, note }: CorrectCloseInput,
 ): Promise<void> {
   const basis = note.trim();
   if (basis === "") {
@@ -63,7 +61,6 @@ export async function correctClose(
       ),
     );
   }
-  const text = tradeLogText(language);
   await runTransaction(db, async (tx) => {
     const cached = (
       await tx
@@ -104,7 +101,7 @@ export async function correctClose(
       kind: "correction",
       orderId: null,
       entryKey: key,
-      summary: text.closeCorrection(
+      summary: tradeLogText.closeCorrection(
         symbol,
         date,
         formatUsd(cached.close),

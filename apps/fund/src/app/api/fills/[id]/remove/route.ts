@@ -5,7 +5,6 @@ import { deskDenied } from "#src/fund/desk/desk-denied.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { NO_SUCH_FILL } from "#src/fund/desk/edit-fill.ts";
 import { removeFill } from "#src/fund/desk/remove-fill.ts";
-import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 /** The user deletes a recorded fill from the book. */
 export async function POST(
@@ -18,7 +17,6 @@ export async function POST(
       if (!id.success) throw new DeskError(404, NO_SUCH_FILL);
       await removeFill(getFundDb(), {
         fillId: id.data,
-        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
       });
     } catch (error) {
       if (error instanceof DeskError) return deskDenied(error);

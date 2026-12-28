@@ -7,7 +7,6 @@ import {
   RUNNER_TOOL_INPUTS,
   type RunnerToolName,
 } from "#src/fund/runner/runner-tool-inputs.ts";
-import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import { SITE_MAP } from "#src/fund/ui/site-page.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import type { SourceProvider } from "#src/research/types.ts";
@@ -311,14 +310,12 @@ export function workTools(
     server: ServerClient;
     logs: LogsFolder;
     afterCall?: AfterCall;
-    language: ReportLanguage;
     values: HarnessValues;
     log: (line: string) => void;
   },
 ): AgentTool[] {
   const site: SiteAccess = {
     access: deps.server.pageAccess(),
-    language: deps.language,
     log: deps.log,
   };
   return [

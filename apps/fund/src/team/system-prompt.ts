@@ -1,13 +1,6 @@
 import { harnessKeys } from "@tuja/agent-harness/harness-keys";
 import type { HarnessValues, PromptSection } from "@tuja/agent-harness/types";
 import { promptOf, valueOf } from "@tuja/agent-harness/value-of";
-import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
-
-/** Only a team that writes in Chinese gets it. */
-const LANGUAGE: PromptSection = {
-  key: harnessKeys.prompt("language"),
-  title: { en: "Language, for a Chinese team", zh: "语言（团队用中文时）" },
-};
 
 /** What an agent is told about its browser. */
 const BROWSER = {
@@ -35,7 +28,6 @@ export const PROMPT_SECTIONS: readonly PromptSection[] = [
     key: harnessKeys.prompt("work"),
     title: { en: "Your work", zh: "工作内容" },
   },
-  LANGUAGE,
   BROWSER,
 ];
 
@@ -60,13 +52,7 @@ export function browserNote(
  */
 export function systemPrompt(
   values: HarnessValues,
-  { language, browser }: { language: ReportLanguage; browser: boolean },
+  { browser }: { browser: boolean },
 ): string {
-  return promptOf(
-    PROMPT_SECTIONS.filter(
-      (section) => language === "zh" || section !== LANGUAGE,
-    ),
-    values,
-    browserNote(values, browser),
-  );
+  return promptOf(PROMPT_SECTIONS, values, browserNote(values, browser));
 }

@@ -16,8 +16,6 @@ import {
   SERVER_SPEAKER,
 } from "../message-log/append-to-message-log.ts";
 import { runnerRequests } from "../runner/runner-requests-schema.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
-import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { TeamSession } from "../types.ts";
 import { loadSessionKey } from "./session-keys.ts";
@@ -51,7 +49,6 @@ export interface AlreadyBegan {
 
 interface OpenOptions {
   roster: readonly RosterAgent[];
-  language?: ReportLanguage;
   /** Only the scheduled job gives this: its start time today. */
   dailyStartAt?: Date;
   now?: Date;
@@ -91,10 +88,9 @@ export async function openTeamSession(
 ): Promise<OpenedTeamSession | AlreadyBegan>;
 export async function openTeamSession(
   db: FundDb,
-  { roster, language = "zh", dailyStartAt, now = new Date() }: OpenOptions,
+  { roster, dailyStartAt, now = new Date() }: OpenOptions,
 ): Promise<OpenedTeamSession | AlreadyBegan> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
-  const { say } = tradeLogText(language);
   await upsertRoster(db, roster, now);
   await upsertInstruments(db);
   await db
@@ -142,10 +138,7 @@ export async function openTeamSession(
       await appendToMessageLog(tx, latest.id, {
         agent: SERVER_SPEAKER,
         kind: "closed",
-        body: say(
-          "This session ended here, interrupted: the next session began.",
-          "本次工作在中断处结束：下一次工作已经开始。",
-        ),
+        body: "This session ended here, interrupted: the next session began.",
       });
       endedInterrupted = await loadSessionKey(tx, latest);
     }
@@ -172,9 +165,7 @@ export async function openTeamSession(
     await appendToMessageLog(tx, teamSession.id, {
       agent: SERVER_SPEAKER,
       kind: resume ? "resumed" : "opened",
-      body: resume
-        ? say("Work resumed.", "工作继续。")
-        : say("Work began.", "工作开始。"),
+      body: resume ? "Work resumed." : "Work began.",
     });
 
     return {

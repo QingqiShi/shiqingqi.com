@@ -12,7 +12,6 @@ import { loadOrderBook } from "../orders/load-order-book.ts";
 import { loadPurchaseBook } from "../orders/load-purchase-book.ts";
 import { ServerError, requireDay, requireText } from "../server-error.ts";
 import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Instrument, Order, Agent } from "../types.ts";
@@ -29,7 +28,6 @@ export interface PlaceOrderInput {
   unfilledPlan: string;
   /** For a sell only: what the stock's case does not say. */
   reason?: string;
-  language?: ReportLanguage;
   /** Where a buy's price comes from. */
   provider: MarketProvider;
   now?: Date;
@@ -141,7 +139,6 @@ export async function placeFetchedOrder(
   instrument: Instrument | null,
 ): Promise<Order> {
   const { unfilledPlan, reason, now } = readOrder(input);
-  const words = tradeLogText(input.language ?? "zh");
   return runTransaction(db, async (tx) => {
     const teamSession = await lockOpenTeamSession(tx, input.teamSessionId);
     if (instrument !== null) {
@@ -173,8 +170,8 @@ export async function placeFetchedOrder(
       symbol: row.symbol,
       kind: row.side,
       orderId: row.id,
-      summary: words.placed(row),
-      rationale: [reason, `**${words.unfilledPlan}**\n\n${unfilledPlan}`]
+      summary: tradeLogText.placed(row),
+      rationale: [reason, `**${tradeLogText.unfilledPlan}**\n\n${unfilledPlan}`]
         .filter((part) => part !== null)
         .join("\n\n"),
     });

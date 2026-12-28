@@ -4,7 +4,6 @@ import type { FundDb } from "#src/db/types.ts";
 import { parseEntryKey } from "../desk/entry-key.ts";
 import { orderNotes, orders } from "../fund-schema.ts";
 import { getInstruments } from "../market/get-instruments.ts";
-import { reportLanguageFromEnv } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { getTradeLog } from "../trading/get-trade-log.ts";
 import type { Order, TradeLogEntry } from "../types.ts";
@@ -40,11 +39,9 @@ export type TradeLogItem = Pick<
 
 type OrderFacts = Pick<Order, "side" | "symbol" | "quantity" | "limitPrice">;
 
-/** One line, in the report language, that describes the order that a note is on. */
+/** One line that describes the order that a note is on. */
 function orderLine(order: OrderFacts): string {
-  return tradeLogText(
-    reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
-  ).placedShort(order);
+  return tradeLogText.placedShort(order);
 }
 
 async function loadOrderFacts(
@@ -128,7 +125,6 @@ export async function loadTradeLog(
       { symbol },
       {
         now,
-        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
         limit: limit + 1,
       },
     ),

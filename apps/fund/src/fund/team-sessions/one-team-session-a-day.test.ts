@@ -108,7 +108,7 @@ describe("a fund that worked when a day could have only one team session", () =>
       expect(ids(expired)).toEqual(
         ids(all.filter((order) => order.status === "expired")),
       );
-      const log = await getTradeLog(db, {}, { now, language: "en" });
+      const log = await getTradeLog(db, {}, { now });
       expect(
         log
           .filter((entry) => entry.orderId === expired[0]?.id)

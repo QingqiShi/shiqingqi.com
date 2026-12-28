@@ -49,7 +49,6 @@ export async function editSplit(
     cashUsd,
     notAtBroker = false,
     ratio,
-    language = "zh",
     now = new Date(),
   }: RecordSplitInput,
 ): Promise<void> {
@@ -74,7 +73,7 @@ export async function editSplit(
         ? await storeSplitAnswer(
             tx,
             await splitToAnswer(tx, { symbol, date, today }),
-            { cashUsd, notAtBroker, language, now },
+            { cashUsd, notAtBroker, now },
           )
         : (
             await storeOwnSplit(tx, {
@@ -82,7 +81,6 @@ export async function editSplit(
               date,
               ratio,
               cashUsd,
-              language,
               today,
               now,
             })
@@ -93,6 +91,6 @@ export async function editSplit(
       .where(eq(tradeLogEntries.entryKey, entryKey.split(symbol, date)));
     await settleOrdersOf(tx, symbol, { now });
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
   });
 }

@@ -60,7 +60,7 @@ it("gives each agent what the book shows it did in the session, including a remi
   await cancelReminder(db, {
     id: reminder.id,
     note: "No longer needed.",
-    by: { agentId: PM.id, teamSessionId: teamSession.id, language: "en" },
+    by: { agentId: PM.id, teamSessionId: teamSession.id },
   });
 
   await cancelOrder(db, {

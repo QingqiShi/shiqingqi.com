@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { CASH_VIEW_ABOVE_PCT } from "#src/fund/runner/runner-tool-inputs.ts";
-import { type ReportLanguage, sayIn } from "#src/fund/trade-log/say-in.ts";
 import type { TeamSessionDeps } from "./run-team-session.ts";
 
 const closedSchema = z
@@ -26,14 +25,8 @@ export class PmUnavailableError extends Error {
 }
 
 /** The note in the message log when the team session is interrupted because the portfolio manager could not work. */
-export function pmUnavailableNote(
-  reason: string,
-  language: ReportLanguage,
-): string {
-  return sayIn(language)(
-    `Work stopped because the portfolio manager could not work (${reason}).`,
-    `基金经理无法工作（${reason}），工作停了下来。`,
-  );
+export function pmUnavailableNote(reason: string): string {
+  return `Work stopped because the portfolio manager could not work (${reason}).`;
 }
 
 const checksSchema = z.object({

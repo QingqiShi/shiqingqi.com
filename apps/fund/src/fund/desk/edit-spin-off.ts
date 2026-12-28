@@ -51,7 +51,6 @@ export async function editSpinOff(
     date,
     newSymbol,
     provider,
-    language = "zh",
     now = new Date(),
   } = input;
   const today = exchangeDate(now, MARKET_TIME_ZONE);
@@ -94,7 +93,6 @@ export async function editSpinOff(
     });
     const { line, ...recorded } = await storeSpinOff(tx, input, {
       today,
-      language,
       now,
     });
     await tx
@@ -107,7 +105,7 @@ export async function editSpinOff(
       })
       .where(eq(tradeLogEntries.entryKey, oldKey));
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
     return recorded;
   });
 }

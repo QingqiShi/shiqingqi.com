@@ -20,7 +20,6 @@ import { exchangeDate } from "../market/exchange-date.ts";
 import { getCloses } from "../market/get-closes.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { SpinOff } from "../types.ts";
@@ -47,7 +46,6 @@ export interface RecordSpinOffInput {
   /** USD the broker paid for a fractional share, or zero when it paid none. */
   cashUsd: number;
   provider: MarketProvider;
-  language?: ReportLanguage;
   now?: Date;
 }
 
@@ -306,7 +304,6 @@ export type StoredSpinOff = Pick<
  * closes on or after the date (`loadSpinOffs`).
  */
 export function spinOffLine(
-  language: ReportLanguage,
   {
     parentSymbol,
     date,
@@ -319,27 +316,23 @@ export function spinOffLine(
   }: StoredSpinOff,
   parentShares: number,
 ): { summary: string; rationale: string } {
-  const text = tradeLogText(language);
   const priced = parentClose !== null && (shares === 0 || newClose !== null);
   const received = shares * (newClose ?? 0) + cashUsd;
   const parentValue = parentShares * (parentClose ?? 0);
   const pct = `${(costShare * 100).toFixed(2)}%`;
   return {
-    summary: text.spinOff(parentSymbol, date, newSymbol, shares, cashUsd),
+    summary: tradeLogText.spinOff(
+      parentSymbol,
+      date,
+      newSymbol,
+      shares,
+      cashUsd,
+    ),
     rationale: [
-      text.say(
-        `${String(parentShares)} shares of ${parentSymbol} held at the open of ${date}. The shares and cash from the spin-off are what the fund's brokerage account shows. The ${parentSymbol} shares do not change. Each lot of ${newSymbol} from the spin-off keeps the dates of the ${parentSymbol} lot that it came from. How and when to sell ${newSymbol} is the PM's decision.`,
-        `${date} 开盘时持有 ${parentSymbol} ${String(parentShares)} 股；分拆所得与基金的券商账户一致。${parentSymbol} 的股数不变。分拆得到的每批 ${newSymbol} 沿用它所来自的那批 ${parentSymbol} 的日期。${newSymbol} 怎么卖、什么时候卖，由基金经理决定。`,
-      ),
+      `${String(parentShares)} shares of ${parentSymbol} held at the open of ${date}. The shares and cash from the spin-off are what the fund's brokerage account shows. The ${parentSymbol} shares do not change. Each lot of ${newSymbol} from the spin-off keeps the dates of the ${parentSymbol} lot that it came from. How and when to sell ${newSymbol} is the PM's decision.`,
       priced
-        ? text.say(
-            `${pct} of the cost of ${parentSymbol} moved to the shares and cash from the spin-off. They are worth ${formatUsd(roundCents(received))} (${String(shares)} × ${formatPrice(newClose ?? 0)}${cashUsd > 0 ? ` + ${formatUsd(cashUsd)} in cash` : ""}), and the ${parentSymbol} shares are worth ${formatUsd(roundCents(parentValue))} (${String(parentShares)} × ${formatPrice(parentClose)}), both at the first closes on or after ${date}.`,
-            `${parentSymbol} 成本的 ${pct} 转给了分拆所得：所得 ${formatUsd(roundCents(received))}（${String(shares)} × ${formatPrice(newClose ?? 0)}${cashUsd > 0 ? ` + 现金 ${formatUsd(cashUsd)}` : ""}），${parentSymbol} 市值 ${formatUsd(roundCents(parentValue))}（${String(parentShares)} × ${formatPrice(parentClose)}），按 ${date} 当天或之后的第一个收盘价。`,
-          )
-        : text.say(
-            `When this line was written, no close of ${parentClose === null ? parentSymbol : newSymbol} on or after ${date} was stored. Until the first closes on or after ${date} are stored, ${newSymbol} is in the book at zero cost and ${parentSymbol} keeps all its cost. After they are stored, the fraction of the cost that moves is worked out from them.`,
-            `写下这一行时，还没有存下 ${parentClose === null ? parentSymbol : newSymbol} 在 ${date} 当天或之后的收盘价。在 ${date} 当天或之后的第一个收盘价存下之前，${newSymbol} 按零成本入账，${parentSymbol} 保留全部成本；存下之后，按这些收盘价算出转移的成本比例。`,
-          ),
+        ? `${pct} of the cost of ${parentSymbol} moved to the shares and cash from the spin-off. They are worth ${formatUsd(roundCents(received))} (${String(shares)} × ${formatPrice(newClose ?? 0)}${cashUsd > 0 ? ` + ${formatUsd(cashUsd)} in cash` : ""}), and the ${parentSymbol} shares are worth ${formatUsd(roundCents(parentValue))} (${String(parentShares)} × ${formatPrice(parentClose)}), both at the first closes on or after ${date}.`
+        : `When this line was written, no close of ${parentClose === null ? parentSymbol : newSymbol} on or after ${date} was stored. Until the first closes on or after ${date} are stored, ${newSymbol} is in the book at zero cost and ${parentSymbol} keeps all its cost. After they are stored, the fraction of the cost that moves is worked out from them.`,
     ].join("\n\n"),
   };
 }
@@ -358,11 +351,7 @@ export async function storeSpinOff(
     RecordSpinOffInput,
     "parentSymbol" | "date" | "newSymbol" | "shares" | "cashUsd"
   >,
-  {
-    today,
-    language,
-    now,
-  }: { today: string; language: ReportLanguage; now: Date },
+  { today, now }: { today: string; now: Date },
 ): Promise<RecordedSpinOff & { line: { summary: string; rationale: string } }> {
   const { parentSymbol, date, newSymbol, shares, cashUsd } = input;
   const { parentShares, unconfirmedSplit } = await checkSpinOff(
@@ -403,7 +392,7 @@ export async function storeSpinOff(
     .returning({ date: spinOffs.date });
   if (stored.length === 0) throw new DeskError(409, alreadyRecorded(input));
   if (unconfirmedSplit) {
-    await confirmNoSplit(tx, { split: unconfirmedSplit, language, now });
+    await confirmNoSplit(tx, { split: unconfirmedSplit, now });
   }
   if (cashUsd > 0) {
     await tx.insert(cashEntries).values({
@@ -415,7 +404,7 @@ export async function storeSpinOff(
       note: `Part of a share of ${newSymbol} from the spin-off of ${parentSymbol}`,
     });
   }
-  return { name, costShare, line: spinOffLine(language, row, parentShares) };
+  return { name, costShare, line: spinOffLine(row, parentShares) };
 }
 
 /**
@@ -436,14 +425,7 @@ export async function recordSpinOff(
   db: FundDb,
   input: RecordSpinOffInput,
 ): Promise<RecordedSpinOff> {
-  const {
-    parentSymbol,
-    date,
-    newSymbol,
-    provider,
-    language = "zh",
-    now = new Date(),
-  } = input;
+  const { parentSymbol, date, newSymbol, provider, now = new Date() } = input;
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   checkSpinOffValues(input, today);
   await checkSpinOff(db, input, today);
@@ -458,7 +440,6 @@ export async function recordSpinOff(
     await lockBook(tx);
     const { line, ...recorded } = await storeSpinOff(tx, input, {
       today,
-      language,
       now,
     });
     await tx.insert(tradeLogEntries).values({
@@ -471,7 +452,7 @@ export async function recordSpinOff(
       ...line,
     });
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
     return recorded;
   });
 }

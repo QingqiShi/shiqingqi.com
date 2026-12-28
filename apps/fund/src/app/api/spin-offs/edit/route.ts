@@ -5,7 +5,6 @@ import { deskDenied } from "#src/fund/desk/desk-denied.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { editSpinOff } from "#src/fund/desk/edit-spin-off.ts";
 import { yahooMarketProvider } from "#src/fund/market/yahoo-market-provider.ts";
-import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 const ticker = z
   .string()
@@ -36,7 +35,6 @@ export async function POST(request: Request) {
       const recorded = await editSpinOff(getFundDb(), {
         ...body,
         provider: yahooMarketProvider(),
-        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
       });
       return json({ ok: true, ...recorded });
     } catch (error) {

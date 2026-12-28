@@ -4,7 +4,6 @@ import { entryKey, parseEntryKey } from "../desk/entry-key.ts";
 import { fills, tradeLogEntries, orders } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { requireDay } from "../server-error.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { TradeLogEntry } from "../types.ts";
@@ -21,11 +20,9 @@ export type TradeLogEntryWithFee = TradeLogEntry & { fee: number | null };
 async function expiredLines(
   db: FundDb,
   today: string,
-  language: ReportLanguage,
   conditions: { symbol?: string; from?: string; before?: string },
   limit: number | undefined,
 ): Promise<TradeLogEntry[]> {
-  const text = tradeLogText(language);
   const where: SQL[] = [
     eq(orders.status, "open"),
     lt(orders.validUntil, today),
@@ -59,8 +56,8 @@ async function expiredLines(
       date: order.validUntil,
       symbol: order.symbol,
       kind: "expired",
-      summary: text.expired(order, order.filledQuantity),
-      rationale: `**${text.unfilledPlan}**\n\n${order.unfilledPlan}`,
+      summary: tradeLogText.expired(order, order.filledQuantity),
+      rationale: `**${tradeLogText.unfilledPlan}**\n\n${order.unfilledPlan}`,
       orderId: order.id,
       entryKey: null,
       createdAt: order.createdAt,
@@ -81,11 +78,7 @@ export async function getTradeLog(
     from,
     before,
   }: { symbol?: string; from?: string; before?: string } = {},
-  {
-    now = new Date(),
-    language = "zh",
-    limit,
-  }: { now?: Date; language?: ReportLanguage; limit?: number } = {},
+  { now = new Date(), limit }: { now?: Date; limit?: number } = {},
 ): Promise<TradeLogEntryWithFee[]> {
   const conditions: SQL[] = [];
   if (symbol !== undefined) conditions.push(eq(tradeLogEntries.symbol, symbol));
@@ -110,7 +103,6 @@ export async function getTradeLog(
   const derived = await expiredLines(
     db,
     exchangeDate(now, MARKET_TIME_ZONE),
-    language,
     { symbol, from, before },
     limit,
   );

@@ -17,7 +17,6 @@ import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { getSplits } from "../market/get-splits.ts";
 import { formatUsd } from "../orders/format-price.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Split } from "../types.ts";
@@ -45,7 +44,6 @@ export interface RecordSplitInput {
    * `denominator` old shares.
    */
   ratio?: SplitRatio;
-  language?: ReportLanguage;
   now?: Date;
 }
 
@@ -138,26 +136,16 @@ export interface SplitData {
 }
 
 function splitDataNote(
-  text: ReturnType<typeof tradeLogText>,
   symbol: string,
   { ratio, otherDates }: SplitData,
 ): string {
   if (ratio !== undefined) {
-    return text.say(
-      ` The market data shows ${String(ratio.numerator)} new for ${String(ratio.denominator)} old on this date.`,
-      `市场数据显示这一天是每 ${String(ratio.denominator)} 股旧股换 ${String(ratio.numerator)} 股新股。`,
-    );
+    return ` The market data shows ${String(ratio.numerator)} new for ${String(ratio.denominator)} old on this date.`;
   }
   const others = otherDates.join(", ");
   return otherDates.length === 0
-    ? text.say(
-        ` The market data shows no split of ${symbol} on this date.`,
-        `市场数据里没有 ${symbol} 在这一天的拆股。`,
-      )
-    : text.say(
-        ` The market data shows no split of ${symbol} on this date; it shows one on ${others}.`,
-        `市场数据里没有 ${symbol} 在这一天的拆股；它显示的是 ${others} 的拆股。`,
-      );
+    ? ` The market data shows no split of ${symbol} on this date.`
+    : ` The market data shows no split of ${symbol} on this date; it shows one on ${others}.`;
 }
 
 /**
@@ -167,7 +155,6 @@ function splitDataNote(
  * also states what the data shows (`data`).
  */
 export function splitLine(
-  language: ReportLanguage,
   {
     symbol,
     date,
@@ -187,28 +174,22 @@ export function splitLine(
   shares: SplitShares,
   data?: SplitData,
 ): { summary: string; rationale: string; cashNote: string } {
-  const text = tradeLogText(language);
   const ratio = { numerator, denominator };
-  const dataNote = data === undefined ? "" : splitDataNote(text, symbol, data);
+  const dataNote = data === undefined ? "" : splitDataNote(symbol, data);
   const cashNote = `${shares.fraction.toFixed(4)} of a share`;
   if (notAtBroker) {
     return {
-      summary: text.splitNotAtBroker(symbol, date, ratio),
-      rationale: text.say(
-        `${String(shares.before)} shares held at the open of ${date}. From this date the position is valued at its shares times the price, with no conversion.`,
-        `${date} 开盘时持有 ${String(shares.before)} 股。从这一天起，这笔持仓按股数乘以股价估值，不再折算。`,
-      ),
+      summary: tradeLogText.splitNotAtBroker(symbol, date, ratio),
+      rationale: `${String(shares.before)} shares held at the open of ${date}. From this date the position is valued at its shares times the price, with no conversion.`,
       cashNote,
     };
   }
   const withCash = shares.fraction > 0 || cashUsd > 0;
   return {
-    summary: text.splitConfirmed(symbol, date, ratio, shares, cashUsd),
+    summary: tradeLogText.splitConfirmed(symbol, date, ratio, shares, cashUsd),
     rationale:
-      text.say(
-        `${String(shares.before)} shares held at the open of ${date}, ${String(numerator)} new for ${String(denominator)} old, as the fund's brokerage account shows it${withCash ? `, with ${formatUsd(cashUsd)} for ${shares.fraction.toFixed(4)} of a share` : ""}.`,
-        `${date} 开盘时持有 ${String(shares.before)} 股，每 ${String(denominator)} 股旧股换 ${String(numerator)} 股新股，与基金的券商账户一致${withCash ? `，${shares.fraction.toFixed(4)} 股零股折现 ${formatUsd(cashUsd)}` : ""}。`,
-      ) + dataNote,
+      `${String(shares.before)} shares held at the open of ${date}, ${String(numerator)} new for ${String(denominator)} old, as the fund's brokerage account shows it${withCash ? `, with ${formatUsd(cashUsd)} for ${shares.fraction.toFixed(4)} of a share` : ""}.` +
+      dataNote,
     cashNote,
   };
 }
@@ -233,17 +214,14 @@ export async function storeSplitAnswer(
   {
     cashUsd,
     notAtBroker,
-    language,
     now,
   }: {
     cashUsd: number;
     notAtBroker: boolean;
-    language: ReportLanguage;
     now: Date;
   },
 ): Promise<{ summary: string; rationale: string }> {
   const line = splitLine(
-    language,
     { ...split, cashUsd: notAtBroker ? 0 : cashUsd, notAtBroker },
     unconfirmedShares(split),
   );
@@ -283,7 +261,6 @@ async function answerUnconfirmedSplit(
     date,
     cashUsd,
     notAtBroker,
-    language,
     today,
     now,
   }: {
@@ -291,7 +268,6 @@ async function answerUnconfirmedSplit(
     date: string;
     cashUsd: number;
     notAtBroker: boolean;
-    language: ReportLanguage;
     today: string;
     now: Date;
   },
@@ -303,7 +279,6 @@ async function answerUnconfirmedSplit(
   const { summary, rationale } = await storeSplitAnswer(tx, unconfirmed, {
     cashUsd,
     notAtBroker,
-    language,
     now,
   });
   return {
@@ -395,7 +370,6 @@ export async function storeOwnSplit(
     date,
     ratio,
     cashUsd,
-    language,
     today,
     now,
   }: {
@@ -403,7 +377,6 @@ export async function storeOwnSplit(
     date: string;
     ratio: SplitRatio;
     cashUsd: number;
-    language: ReportLanguage;
     today: string;
     now: Date;
   },
@@ -455,7 +428,6 @@ export async function storeOwnSplit(
   );
   const data = await splitData(tx, { symbol, date, today });
   const line = splitLine(
-    language,
     { symbol, date, ...ratio, cashUsd, notAtBroker: false },
     { before, after: whole, fraction },
     sameRatio(ratio, data.ratio) ? undefined : data,
@@ -499,7 +471,6 @@ export async function recordSplit(
     cashUsd,
     notAtBroker = false,
     ratio,
-    language = "zh",
     now = new Date(),
   }: RecordSplitInput,
 ): Promise<{ sharesAfter: number }> {
@@ -523,7 +494,6 @@ export async function recordSplit(
             date,
             cashUsd,
             notAtBroker,
-            language,
             today,
             now,
           })
@@ -532,7 +502,6 @@ export async function recordSplit(
             date,
             ratio,
             cashUsd,
-            language,
             today,
             now,
           });
@@ -547,7 +516,7 @@ export async function recordSplit(
     });
     await settleOrdersOf(tx, symbol, { now });
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
     return { sharesAfter };
   });
 }

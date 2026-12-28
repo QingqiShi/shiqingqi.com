@@ -1,10 +1,5 @@
 import { readFileSync } from "node:fs";
 import type { HarnessValues } from "@tuja/agent-harness/types";
-import {
-  reportLanguageFromEnv,
-  sayIn,
-  type ReportLanguage,
-} from "#src/fund/trade-log/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import { readClaudeToken } from "./agent-env.ts";
 import { ExitGuard } from "./exit-guard.ts";
@@ -123,7 +118,6 @@ export async function runRunnerProcess({
   const metrics = new ProcessMetricsLog();
   const roster = new Roster();
   const pm = roster.pm();
-  const language = reportLanguageFromEnv(env.FUND_REPORT_LANGUAGE);
   const secret =
     values["secret-file"] === undefined
       ? runnerSecret(env)
@@ -146,10 +140,7 @@ export async function runRunnerProcess({
       await reportStartFailure(
         server,
         pm.id,
-        sayIn(language)(
-          "Another runner process was already working in the team folder on your computer, so the start you asked for did not run.",
-          "你的电脑上已经有另一个运行进程在团队文件夹里工作，所以你要求的这次开工没有进行。",
-        ),
+        "Another runner process was already working in the team folder on your computer, so the start you asked for did not run.",
       );
     }
     return;
@@ -162,7 +153,7 @@ export async function runRunnerProcess({
       await reportStartFailure(
         server,
         pm.id,
-        startFailureReason(error, secrets, language),
+        startFailureReason(error, secrets),
       );
     }
     throw error;
@@ -239,14 +230,12 @@ export async function runRunnerProcess({
         transcripts,
         claudeToken,
       }),
-      language,
       metrics,
       log,
       web,
       values: harness,
     });
     const deps = {
-      language,
       agents: team,
       server,
       folders,
@@ -318,7 +307,7 @@ export async function runRunnerProcess({
         } finally {
           await team.closed("interrupted");
           await interruptTeamSession(
-            { server, logs, metrics, log, language },
+            { server, logs, metrics, log },
             pm.id,
             new Error("runner process for one agent"),
           );
@@ -338,25 +327,17 @@ export async function runRunnerProcess({
 
 const REASON_LENGTH = 1000;
 
-/** Why a runner process did not begin a team session, in the report language, with every secret removed. */
+/** Why a runner process did not begin a team session, with every secret removed. */
 export function startFailureReason(
   error: unknown,
   secrets: readonly string[],
-  language: ReportLanguage,
 ): string {
-  const say = sayIn(language);
   if (error instanceof ServerDenied && error.tool === "open_team_session") {
     const answer = `${String(error.status)}${error.code === undefined ? "" : ` ${error.code}`}`;
-    return say(
-      `The system denied the start of a team session (${answer}).`,
-      `系统拒绝开始工作（${answer}）。`,
-    );
+    return `The system denied the start of a team session (${answer}).`;
   }
   const text = error instanceof Error ? error.message : String(error);
-  return say(
-    "The runner process failed before a team session began: ",
-    "工作开始前运行就失败了：",
-  ).concat(withoutSecrets(text, secrets).slice(0, REASON_LENGTH));
+  return `The runner process failed before a team session began: ${withoutSecrets(text, secrets).slice(0, REASON_LENGTH)}`;
 }
 
 async function reportStartFailure(

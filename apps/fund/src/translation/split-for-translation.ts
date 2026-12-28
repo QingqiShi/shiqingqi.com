@@ -76,8 +76,8 @@ const PROSE_WORD = /\b(?![A-Z0-9]+\b)[A-Za-z][a-z]+\b/g;
 
 /**
  * Whether the text has no English prose to translate. A Chinese text with a
- * ticker or two needs none; a Chinese heading over an English paragraph,
- * as the server writes around an agent's reason, still does.
+ * ticker or two needs none; a Chinese heading over an English paragraph
+ * still does.
  */
 export function needsNoTranslation(text: string): boolean {
   const words = text.match(PROSE_WORD)?.length ?? 0;

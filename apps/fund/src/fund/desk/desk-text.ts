@@ -1,8 +1,9 @@
 import type { SupportedLocale } from "@tuja/i18n/types";
-import { sayIn, type Say } from "../trade-log/say-in.ts";
 import type { Order } from "../types.ts";
 import { displayDate } from "../ui/display-date.ts";
 import type { DeskText } from "./desk-error.ts";
+
+type Say = (en: string, zh: string) => string;
 
 /** The helpers for writing, in one language, a sentence that the user reads on the site. */
 export interface DeskWords {
@@ -16,7 +17,7 @@ export interface DeskWords {
 }
 
 function wordsIn(locale: SupportedLocale): DeskWords {
-  const say = sayIn(locale);
+  const say: Say = (en, zh) => (locale === "zh" ? zh : en);
   return {
     say,
     day: (date) => displayDate(date, locale, "dayYear"),

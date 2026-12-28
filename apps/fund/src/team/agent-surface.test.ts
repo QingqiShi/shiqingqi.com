@@ -52,7 +52,6 @@ const team = new Team({
     afterTurn: () => Promise.resolve(),
   },
   logs: new LogsFolder(server, folders, pm.id, roster.nameOf, () => {}),
-  language: "zh",
   metrics: new ProcessMetricsLog("2026-11-25-2"),
   log: () => {},
 });
@@ -222,8 +221,7 @@ const MESSAGES = [
   }),
   RETRY_LINE,
   failureReason("error_during_execution: spawn failed"),
-  pmUnavailableNote("error_during_execution: no answer", "en"),
-  pmUnavailableNote("error_during_execution: no answer", "zh"),
+  pmUnavailableNote("error_during_execution: no answer"),
 ].join("\n");
 
 const tools = team.toolsOf(pm.id);

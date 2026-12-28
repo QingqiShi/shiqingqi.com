@@ -7,7 +7,6 @@ import {
 } from "#src/fund/market/market-provider-for.ts";
 import { handleRunnerRequest } from "#src/fund/runner/handle-runner-request.ts";
 import { RUNNER_HEADERS } from "#src/fund/runner/runner-headers.ts";
-import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 // A tool can fetch market data before it answers, such as the prices that a
 // read tool reads or that `refresh_data` fetches.
@@ -33,7 +32,6 @@ export async function POST(
     db: getFundDb,
     provider: () => marketProviderFor(devLocalDbDir()),
     blobs: fundBlobStore,
-    language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
     now: devClock(request),
   });
 }

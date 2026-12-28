@@ -74,7 +74,6 @@ function serverClient(): ServerClient {
             throw new Error("No tool here reads market data.");
           },
           blobs: () => blobs,
-          language: "en",
           now: () => inNewYork(FIRST_DAY),
         },
       );

@@ -62,7 +62,6 @@ async function call(
       db: () => db,
       provider: () => fakeMarketProvider(),
       blobs: () => blobs,
-      language: "en",
       now: () => inNewYork(FIRST_DAY),
     },
   );
@@ -87,7 +86,6 @@ async function openSession(): Promise<string> {
       db: () => db,
       provider: () => fakeMarketProvider(),
       blobs: () => blobs,
-      language: "en",
       now: () => inNewYork(FIRST_DAY),
     },
   );

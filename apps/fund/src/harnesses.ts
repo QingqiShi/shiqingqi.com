@@ -60,7 +60,6 @@ function managerTools() {
       (id) => id,
       () => {},
     ),
-    language: "zh",
     values: seededValues(HARNESS_IDS.portfolioManager),
     log: () => {},
   }).map(({ name, inputSchema }) =>

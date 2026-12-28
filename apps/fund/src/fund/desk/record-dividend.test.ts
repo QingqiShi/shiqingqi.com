@@ -86,7 +86,6 @@ describe("recordDividend", () => {
         gross,
         tax: 0,
         receivedOn: "2026-06-12",
-        language: "en",
         now: NOW,
       });
     await expect(record("2026-06-01", 3)).rejects.toMatchObject({

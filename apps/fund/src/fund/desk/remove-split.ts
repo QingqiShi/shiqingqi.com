@@ -9,7 +9,6 @@ import {
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { DeskError } from "./desk-error.ts";
 import { noSuchSplitAnswer } from "./edit-split.ts";
@@ -28,9 +27,8 @@ export async function removeSplit(
   {
     symbol,
     date,
-    language = "zh",
     now = new Date(),
-  }: { symbol: string; date: string; language?: ReportLanguage; now?: Date },
+  }: { symbol: string; date: string; now?: Date },
 ): Promise<void> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   await runTransaction(db, async (tx) => {
@@ -52,6 +50,6 @@ export async function removeSplit(
       .where(eq(tradeLogEntries.entryKey, entryKey.split(symbol, date)));
     await settleOrdersOf(tx, symbol, { now });
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
   });
 }

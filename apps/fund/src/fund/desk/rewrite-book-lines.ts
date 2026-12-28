@@ -12,7 +12,6 @@ import { replayLedger } from "../ledger/replay-ledger.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { sharesHeldAtOpen } from "../ledger/waiting-dividends.ts";
 import { getSplits } from "../market/get-splits.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { entryKey } from "./entry-key.ts";
 import { dividendData, dividendLine } from "./record-dividend.ts";
 import { spinOffLine } from "./record-spin-off.ts";
@@ -33,7 +32,7 @@ import {
  */
 export async function rewriteBookLines(
   tx: FundDb,
-  { language, today }: { language: ReportLanguage; today: string },
+  { today }: { today: string },
 ): Promise<void> {
   const lines = await tx
     .select()
@@ -82,7 +81,6 @@ export async function rewriteBookLines(
       if (shares <= 0) continue;
       const tax = row.taxWithheldUsd ?? 0;
       const line = dividendLine(
-        language,
         {
           symbol,
           exDate,
@@ -122,7 +120,6 @@ export async function rewriteBookLines(
         (split) => split.symbol === symbol && split.date === date,
       );
       const line = splitLine(
-        language,
         {
           symbol,
           date,
@@ -162,7 +159,6 @@ export async function rewriteBookLines(
     await rewrite(
       entryKey.spinOff(spinOff.parentSymbol, spinOff.date, spinOff.newSymbol),
       spinOffLine(
-        language,
         spinOff,
         sharesHeldAtOpen(ledger, spinOff.parentSymbol, spinOff.date),
       ),

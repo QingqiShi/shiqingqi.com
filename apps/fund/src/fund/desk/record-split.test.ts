@@ -488,7 +488,6 @@ it("enters a split that the market data does not show at the user's ratio, count
       date: SPLIT_DAY,
       cashUsd: 0,
       ratio: { numerator: 2, denominator: 1 },
-      language: "en",
       now: NOW,
     });
   await expect(enter("MSFT")).rejects.toMatchObject({ status: 409 });

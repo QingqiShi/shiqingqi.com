@@ -39,7 +39,6 @@ export async function editDividend(
     gross,
     tax,
     receivedOn,
-    language = "zh",
     now = new Date(),
   }: RecordDividendInput,
 ): Promise<void> {
@@ -56,7 +55,6 @@ export async function editDividend(
       throw new DeskError(404, noSuchDividend(symbol, exDate));
     }
     const line = dividendLine(
-      language,
       { symbol, exDate, gross, tax, receivedOn },
       await dividendBasisOf(tx, {
         symbol,

@@ -5,7 +5,6 @@ import { cashEntries, tradeLogEntries, spinOffs } from "../fund-schema.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { removeNoSplitOfSpinOff } from "./confirm-no-split.ts";
 import { DeskError } from "./desk-error.ts";
@@ -28,9 +27,8 @@ export async function removeSpinOff(
     parentSymbol,
     date,
     newSymbol,
-    language = "zh",
     now = new Date(),
-  }: EditSpinOffInput["was"] & { language?: ReportLanguage; now?: Date },
+  }: EditSpinOffInput["was"] & { now?: Date },
 ): Promise<void> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   await runTransaction(db, async (tx) => {
@@ -73,6 +71,6 @@ export async function removeSpinOff(
         ),
       );
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
   });
 }
