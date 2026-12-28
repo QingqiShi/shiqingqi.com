@@ -37,6 +37,8 @@ import { mapTexts } from "#src/fund/views/map-texts.ts";
 import { marketToday } from "#src/fund/views/market-today.ts";
 import { heldOn } from "#src/fund/views/stocks-on.ts";
 import { PageStack } from "#src/shell/page-stack.tsx";
+import { loadMapTextSeed } from "#src/translation/load-team-text-seed.ts";
+import { MapTextSeed } from "#src/translation/map-text-seed.tsx";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 interface Props {
@@ -66,7 +68,7 @@ export default async function Page({ params }: Props) {
   const signals = viewConditions(view);
   const next = isDropped ? null : nextCheck(signals, today);
   const { reasoning, fundDoes } = view;
-  const { weighing } = reasoning;
+  const { weighing, lines } = reasoning;
   const layout = layOutMap(reasoning);
   const caused = new Set(
     layout.routes.flatMap(({ to, isLoop }) => (isLoop ? [] : [to])),
@@ -74,6 +76,8 @@ export default async function Page({ params }: Props) {
   const firstCauses = reasoning.steps.filter(({ id }) => !caused.has(id));
   const ofTheFund = t({ en: "of the fund", zh: "占基金" });
   const partPath = (part: string) => `${viewPagePath(view.name)}/${part}`;
+  const textsOfMap = mapTexts(reasoning);
+  const mapSeed = await loadMapTextSeed(locale, textsOfMap);
   const { seed, openingOf } = await loadOpenings(locale, {
     opened: [view.counterCase, weighing, fundDoes].filter(
       (text) => text !== null,
@@ -83,7 +87,6 @@ export default async function Page({ params }: Props) {
       next?.condition,
       view.dropReason,
       view.outcome?.note,
-      mapTexts(reasoning),
     ],
   });
   return (
@@ -102,12 +105,19 @@ export default async function Page({ params }: Props) {
                 holdings={holdings}
                 confidence={isDropped ? null : view.confidence}
                 noStake={
-                  view.name === MARKET_VIEW && firstCauses.length > 1
-                    ? t({
-                        en: "{n} causes that work through to shares",
-                        zh: "{n} 个起因，一层层传到股市",
-                      }).replace("{n}", String(firstCauses.length))
-                    : undefined
+                  view.name !== MARKET_VIEW || firstCauses.length < 2
+                    ? undefined
+                    : lines.length === 0
+                      ? t({
+                          en: "{n} causes that work through to shares",
+                          zh: "{n} 个起因，一层层传到股市",
+                        }).replace("{n}", String(firstCauses.length))
+                      : t({
+                          en: "{n} causes, {lines} lines, one conclusion",
+                          zh: "{n} 个起因，{lines} 条线，一个结论",
+                        })
+                          .replace("{n}", String(firstCauses.length))
+                          .replace("{lines}", String(lines.length))
                 }
               />
             )}
@@ -141,10 +151,15 @@ export default async function Page({ params }: Props) {
             {view.outcome.note}
           </LabelledProse>
         )}
-        <ReasoningMap
-          view={{ name: view.name, title: view.title, reasoning }}
-          layout={layout}
-        />
+        <MapTextSeed view={view.name} texts={textsOfMap} translations={mapSeed}>
+          <ReasoningMap
+            view={{ name: view.name, title: view.title, reasoning }}
+            layout={layout}
+            ifWrongLayout={
+              reasoning.ifWrong === null ? null : layOutMap(reasoning.ifWrong)
+            }
+          />
+        </MapTextSeed>
         {weighing === null && fundDoes === null ? null : (
           <List form="plain">
             {weighing === null ? null : (

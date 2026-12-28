@@ -5,7 +5,10 @@ import { color } from "@tuja/ui/color.stylex";
 import { transition } from "@tuja/ui/primitives/motion.stylex";
 import type { StyleProp } from "@tuja/ui/types";
 import type { ReactNode } from "react";
-import type { WeakestPoint } from "../decisions/decisions-schema.ts";
+import type {
+  ReasoningLink,
+  WeakestPoint,
+} from "../decisions/decisions-schema.ts";
 import type { MapLayout } from "./lay-out-map.ts";
 import { isWeakestLink } from "./links-of-step.ts";
 import { piecesOf, type MapArrow, type MapPiece } from "./pieces-of.ts";
@@ -73,6 +76,7 @@ const styles = stylex.create({
     borderTopRightRadius: radius,
   }),
   upright: (stroke: string) => ({ borderLeftWidth: stroke }),
+  across: (stroke: string) => ({ borderTopWidth: stroke }),
   // Lines that lead to the same step lie on each other, so their colours are opaque.
   line: {
     borderColor: `color-mix(in srgb, ${color.foreground} 48%, ${color.background})`,
@@ -140,7 +144,9 @@ function LinePiece({
         isWeak && styles.dashed,
         piece.corner === null
           ? styles.upright(width)
-          : styles[piece.corner](width, `${String(8 * scale)}px`),
+          : piece.corner === "across"
+            ? styles.across(width)
+            : styles[piece.corner](width, `${String(8 * scale)}px`),
         tone,
         styles.open,
       ]}
@@ -179,14 +185,14 @@ function LineArrow({
 export function MapGrid({
   layout,
   weakest,
-  traced = null,
+  isLit = null,
   scale = 1,
   children,
 }: {
   layout: MapLayout;
-  weakest: Pick<WeakestPoint, "from" | "step">;
-  /** The step whose links stand out; null when all lines look the same. */
-  traced?: string | null;
+  weakest: Pick<WeakestPoint, "from" | "step"> | null;
+  /** Whether a link stands out; null when all lines look the same. */
+  isLit?: ((link: Pick<ReasoningLink, "from" | "to">) => boolean) | null;
   /** The scale that the layout was made with. */
   scale?: number;
   children: ReactNode;
@@ -207,13 +213,13 @@ export function MapGrid({
     >
       {routes.map((route) => {
         const isWeak = isWeakestLink({ weakest }, route);
-        const isLit = traced === route.from || traced === route.to;
-        const stroke = scale === 1 && (isWeak || isLit) ? 2 : 1;
+        const stands = isLit?.(route) ?? false;
+        const stroke = scale === 1 && (isWeak || stands) ? 2 : 1;
         const tone = [
           styles.line,
-          isLit && styles.lit,
+          stands && styles.lit,
           isWeak && styles.weak,
-          traced !== null && !isLit && styles.faded,
+          isLit !== null && !stands && styles.faded,
         ];
         const { pieces, arrows } = piecesOf(route, {
           stroke,

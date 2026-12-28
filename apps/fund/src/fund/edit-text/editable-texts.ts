@@ -7,13 +7,19 @@ import {
   investmentViews,
   researchQuestions,
   screenCriteria,
+  type CauseMap,
   type InvestmentCase,
   type InvestmentView,
-  type Reasoning,
   type ResearchQuestion,
 } from "../decisions/decisions-schema.ts";
 import { readConclusion } from "../decisions/read-conclusion.ts";
-import { readStepArea, readStepLabel } from "../decisions/read-reasoning.ts";
+import {
+  readLineWords,
+  readStepArea,
+  readStepFigure,
+  readStepLabel,
+} from "../decisions/read-reasoning.ts";
+import { reasoningOf } from "../decisions/reasoning-of.ts";
 import { riskKey } from "../decisions/risk-key.ts";
 import { teamSessions } from "../fund-schema.ts";
 import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
@@ -130,31 +136,31 @@ async function caseTexts(
   ];
 }
 
-/** The texts of a view's map. A version with a former straight chain has none: the session that wrote it has ended. */
-function reasoningTexts(
-  reasoning: Reasoning | null,
+/** The texts of the steps and links of a map. `save` gives the change that stores the map with new words in it. */
+function mapTexts<M extends CauseMap>(
+  map: M,
+  save: (map: M) => Partial<InvestmentView>,
   text: ReturnType<typeof textsOf<InvestmentView>>,
+  isOnMainPage: boolean,
 ): EditableText[] {
-  if (reasoning === null) return [];
-  const { steps, links, weakest } = reasoning;
+  const { steps, links } = map;
   const stepTexts = steps.flatMap((step, index) => {
     const field = (
       name: string,
       value: string | null,
       read: (words: string) => Partial<typeof step>,
-      onMainPage = false,
+      isInCell = false,
     ) =>
       text(
         `${name} of the step ${step.id}`,
         value,
         "chain",
-        (words) => ({
-          reasoning: {
-            ...reasoning,
+        (words) =>
+          save({
+            ...map,
             steps: steps.with(index, { ...step, ...read(words) }),
-          },
-        }),
-        onMainPage,
+          }),
+        isInCell && isOnMainPage,
       );
     return [
       ...field(
@@ -169,6 +175,12 @@ function reasoningTexts(
         (words) => ({ area: readStepArea(words, step.id) }),
         true,
       ),
+      ...field(
+        "figure",
+        step.figure,
+        (words) => ({ figure: readStepFigure(words, step.id) }),
+        true,
+      ),
       ...field("text", step.step, (words) => ({ step: words })),
       ...field("evidence", step.evidence, (words) => ({ evidence: words })),
     ];
@@ -178,14 +190,66 @@ function reasoningTexts(
       `how of the link from ${link.from} to ${link.to}`,
       link.how,
       "chain",
-      (how) => ({
-        reasoning: { ...reasoning, links: links.with(index, { ...link, how }) },
-      }),
+      (how) => save({ ...map, links: links.with(index, { ...link, how }) }),
     ),
   );
+  return [...stepTexts, ...linkTexts];
+}
+
+/** The texts of a view's reasoning. A version with a former straight chain has none: the session that wrote it has ended. */
+function reasoningTexts(
+  row: InvestmentView,
+  text: ReturnType<typeof textsOf<InvestmentView>>,
+): EditableText[] {
+  if (row.reasoning === null) return [];
+  const reasoning = reasoningOf(row);
+  const { lines, ifWrong, weakest } = reasoning;
+  const lineTexts = lines.flatMap((line, index) => {
+    const of = `line ${String(index + 1)}`;
+    return (["name", "title", "story"] as const).flatMap((field) =>
+      text(
+        `${field} of ${of}`,
+        line[field],
+        "chain",
+        (words) => ({
+          reasoning: {
+            ...reasoning,
+            lines: lines.with(index, {
+              ...line,
+              [field]: readLineWords[field](words, of),
+            }),
+          },
+        }),
+        field === "name",
+      ),
+    );
+  });
+  const ifWrongTexts =
+    ifWrong === null
+      ? []
+      : [
+          ...(["title", "story"] as const).flatMap((field) =>
+            text(`${field} of ifWrong`, ifWrong[field], "chain", (words) => ({
+              reasoning: {
+                ...reasoning,
+                ifWrong: {
+                  ...ifWrong,
+                  [field]: readLineWords[field](words, "ifWrong"),
+                },
+              },
+            })),
+          ),
+          ...mapTexts(
+            ifWrong,
+            (map) => ({ reasoning: { ...reasoning, ifWrong: map } }),
+            text,
+            false,
+          ),
+        ];
   return [
-    ...stepTexts,
-    ...linkTexts,
+    ...lineTexts,
+    ...mapTexts(reasoning, (map) => ({ reasoning: map }), text, true),
+    ...ifWrongTexts,
     ...text("weakest.why", weakest.why, "chain", (why) => ({
       reasoning: { ...reasoning, weakest: { ...weakest, why } },
     })),
@@ -231,7 +295,7 @@ async function viewTexts(
     ...text("fundDoes", row.fundDoes, "fund", (fundDoes) => ({
       fundDoes,
     })),
-    ...reasoningTexts(row.reasoning, text),
+    ...reasoningTexts(row, text),
     ...row.signals.flatMap((item, index, signals) =>
       text(`signal ${String(index + 1)}`, item.signal, "signals", (signal) => ({
         signals: signals.with(index, { ...item, signal }),

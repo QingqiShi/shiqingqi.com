@@ -1,4 +1,5 @@
 import { t } from "@tuja/i18n";
+import type { SupportedLocale } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
@@ -12,7 +13,7 @@ import { CaseAgainst, ConditionList } from "#src/fund/ui/case-reason.tsx";
 import { viewConditions } from "#src/fund/ui/case-signals.ts";
 import { layOutMap } from "#src/fund/ui/lay-out-map.ts";
 import { QuestionList } from "#src/fund/ui/question-list.tsx";
-import { ReasoningSteps } from "#src/fund/ui/reasoning-steps.tsx";
+import { ReasoningInWords } from "#src/fund/ui/reasoning-in-words.tsx";
 import { TeamProse } from "#src/fund/ui/team-prose.tsx";
 import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
 import {
@@ -22,7 +23,11 @@ import {
 import { loadView } from "#src/fund/views/load-view.ts";
 import { mapTexts } from "#src/fund/views/map-texts.ts";
 import { PageStack } from "#src/shell/page-stack.tsx";
-import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
+import {
+  loadMapTextSeed,
+  loadTeamTextSeed,
+} from "#src/translation/load-team-text-seed.ts";
+import { MapTextSeed } from "#src/translation/map-text-seed.tsx";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 interface Props {
@@ -76,6 +81,7 @@ function proseOf(text: string | null) {
 async function contentOf(
   part: Part,
   view: ViewRecord,
+  locale: SupportedLocale,
 ): Promise<{ texts: unknown; content: ReactNode } | null> {
   switch (part) {
     case "claim":
@@ -83,19 +89,33 @@ async function contentOf(
         texts: view.claim,
         content: <TeamProse>{view.claim}</TeamProse>,
       };
-    case "chain":
+    case "chain": {
+      const { reasoning } = view;
+      const texts = mapTexts(reasoning);
+      const orderOf = (map: Parameters<typeof layOutMap>[0]) =>
+        layOutMap(map)
+          .rows.flat()
+          .filter((id) => id !== null);
       return {
-        texts: mapTexts(view.reasoning),
+        texts: null,
         content: (
-          <ReasoningSteps
-            viewName={view.name}
-            reasoning={view.reasoning}
-            order={layOutMap(view.reasoning)
-              .rows.flat()
-              .filter((id) => id !== null)}
-          />
+          <MapTextSeed
+            view={view.name}
+            texts={texts}
+            translations={await loadMapTextSeed(locale, texts)}
+          >
+            <ReasoningInWords
+              viewName={view.name}
+              reasoning={reasoning}
+              order={orderOf(reasoning)}
+              ifWrongOrder={
+                reasoning.ifWrong === null ? [] : orderOf(reasoning.ifWrong)
+              }
+            />
+          </MapTextSeed>
         ),
       };
+    }
     case "weighing":
       return proseOf(view.reasoning.weighing);
     case "fund":
@@ -144,7 +164,7 @@ export default async function Page({ params }: Props) {
   await openPage(locale, `${viewPagePath(name)}/${part}`);
   const view = await loadView(getFundDb(), name);
   if (view === null) notFound();
-  const shown = await contentOf(part, view);
+  const shown = await contentOf(part, view, locale);
   if (shown === null) notFound();
   const seed = await loadTeamTextSeed(locale, shown.texts);
   const title = partTitles()[part];

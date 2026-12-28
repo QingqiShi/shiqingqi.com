@@ -5,7 +5,12 @@ import { z } from "zod";
 import {
   CONCLUSION_MAX_CHARACTERS,
   RUNNER_TOOL_INPUTS,
+  IF_WRONG_MAX,
+  LINE_NAME_MAX_CHARACTERS,
+  LINE_STORY_MAX_CHARACTERS,
+  LINE_TITLE_MAX_CHARACTERS,
   STEP_AREA_MAX_CHARACTERS,
+  STEP_FIGURE_MAX_CHARACTERS,
   STEP_LABEL_MAX_CHARACTERS,
   VIEW_LINKS_MAX,
   VIEW_STEPS_MAX,
@@ -275,6 +280,11 @@ function serverTool(
     maxLinks: VIEW_LINKS_MAX,
     maxStepLabelCharacters: STEP_LABEL_MAX_CHARACTERS,
     maxStepAreaCharacters: STEP_AREA_MAX_CHARACTERS,
+    maxStepFigureCharacters: STEP_FIGURE_MAX_CHARACTERS,
+    maxLineNameCharacters: LINE_NAME_MAX_CHARACTERS,
+    maxLineTitleCharacters: LINE_TITLE_MAX_CHARACTERS,
+    maxLineStoryCharacters: LINE_STORY_MAX_CHARACTERS,
+    maxIfWrongSteps: IF_WRONG_MAX,
   });
   const shape = shapeOf(RUNNER_TOOL_INPUTS[name].input);
   return tool(name, description, shape, async (input) => {

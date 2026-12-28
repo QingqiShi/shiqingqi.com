@@ -33,14 +33,26 @@ export const CONCLUSION_MAX_CHARACTERS = 200;
 /** The name of the view of the whole market. The pages show it before the other views. */
 export const MARKET_VIEW = "market";
 
-/** The most steps that the map of a view can have. */
-export const VIEW_STEPS_MAX = 30;
-/** The most links that the map of a view can have. With more, the lines between the steps leave too little room for the words on a phone. */
-export const VIEW_LINKS_MAX = 60;
+/** The most steps that the map of a view can have. With more, a reader cannot follow it. */
+export const VIEW_STEPS_MAX = 15;
+/** The most links that the map of a view can have. */
+export const VIEW_LINKS_MAX = 20;
+/** The most lines that the reasoning of a view can have: what fits side by side on a phone, with the whole map and what would turn the conclusion round. */
+export const VIEW_LINES_MAX = 3;
+/** The most steps, and the most links, in the map of what would turn the conclusion of a view round. */
+export const IF_WRONG_MAX = 5;
 /** The most characters that the label of a step can have: what fits in a cell of the map, a third of a phone wide. */
-export const STEP_LABEL_MAX_CHARACTERS = 40;
-/** The most characters that the area of a step can have: what fits in one or two lines of a cell. */
-export const STEP_AREA_MAX_CHARACTERS = 20;
+export const STEP_LABEL_MAX_CHARACTERS = 28;
+/** The most characters that the area of a step can have: what fits in a line of a cell. */
+export const STEP_AREA_MAX_CHARACTERS = 14;
+/** The most characters that the figure of a step can have. */
+export const STEP_FIGURE_MAX_CHARACTERS = 10;
+/** The most characters that the name of a line can have: what fits on its button on a phone. */
+export const LINE_NAME_MAX_CHARACTERS = 8;
+/** The most characters that the title of a line can have. */
+export const LINE_TITLE_MAX_CHARACTERS = 80;
+/** The most characters that the story of a line can have: a few sentences, so that the map stays in sight. */
+export const LINE_STORY_MAX_CHARACTERS = 450;
 
 /** The figures that a condition of the fund's screen can name. Each name carries its unit. */
 export const SCREEN_MEASURES = [
@@ -120,6 +132,24 @@ export interface RunnerToolInput {
   description?: string;
   input: z.ZodObject;
 }
+
+const viewStep = z.strictObject({
+  id: z.string().min(1),
+  label: z.string(),
+  area: z.string(),
+  figure: z.string().optional(),
+  step: z.string(),
+  evidence: z.string(),
+  kind: z.enum(["fact", "judgement"]),
+  push: z.enum(["up", "down", "mixed"]),
+  view: z.string().optional(),
+});
+
+const viewLink = z.strictObject({
+  from: z.string(),
+  to: z.string(),
+  how: z.string(),
+});
 
 /**
  * The input schema of each tool of the runner interface. The route checks
@@ -420,26 +450,25 @@ export const RUNNER_TOOL_INPUTS = {
       status: z.enum(["held", "dropped"]),
       claim: z.string(),
       marketBelieves: z.string(),
-      steps: z
+      lines: z
         .array(
           z.strictObject({
-            id: z.string().min(1),
-            label: z.string(),
-            area: z.string(),
-            step: z.string(),
-            evidence: z.string(),
-            kind: z.enum(["fact", "judgement"]),
-            push: z.enum(["up", "down", "mixed"]),
-            view: z.string().optional(),
+            name: z.string(),
+            title: z.string(),
+            story: z.string(),
+            steps: z.array(z.string()).min(1),
           }),
         )
         .min(2)
-        .max(VIEW_STEPS_MAX),
-      links: z
-        .array(
-          z.strictObject({ from: z.string(), to: z.string(), how: z.string() }),
-        )
-        .max(VIEW_LINKS_MAX),
+        .max(VIEW_LINES_MAX),
+      steps: z.array(viewStep).min(2).max(VIEW_STEPS_MAX),
+      links: z.array(viewLink).max(VIEW_LINKS_MAX),
+      ifWrong: z.strictObject({
+        title: z.string(),
+        story: z.string(),
+        steps: z.array(viewStep).min(1).max(IF_WRONG_MAX),
+        links: z.array(viewLink).max(IF_WRONG_MAX),
+      }),
       weakest: z.strictObject({
         step: z.string(),
         from: z.string().optional(),

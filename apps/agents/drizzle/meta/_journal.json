@@ -15,6 +15,13 @@
       "when": 1798444455373,
       "tag": "0001_market_map",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798458119807,
+      "tag": "0002_map_lines",
+      "breakpoints": true
     }
   ]
 }

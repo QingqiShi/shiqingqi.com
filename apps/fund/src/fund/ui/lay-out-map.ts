@@ -58,6 +58,8 @@ const LAST_TRACK = 17;
 const EMPTY_CHANNEL = 26;
 /** Where a line leaves or enters the side of a step, from its top. */
 const SIDE = 26;
+/** The least space between two columns when a line goes straight across it, so that its arrow has a line in front of it. */
+const ACROSS_GAP = 20;
 /** The widths of the map between which nothing overlaps. */
 const WIDTHS = [300, 740];
 
@@ -82,6 +84,9 @@ interface Drawn extends MapLink {
   target: { row: number; column: number | null };
   lanes: Lane[];
 }
+
+/** Whether a link goes straight across, to the step beside its cause. */
+const isAcross = ({ source, target }: Drawn) => source.row === target.row;
 
 interface Track {
   net: string;
@@ -252,7 +257,8 @@ function spreadLanes(
 /** Where a line that comes from `from` enters its step, from the middle: a line of its own stands beside the others. */
 function portInto(link: Drawn, drawn: readonly Drawn[], from: number): number {
   const isAlone = drawn.every(
-    (other) => other === link || other.isLoop || other.to !== link.to,
+    (other) =>
+      other === link || other.isLoop || isAcross(other) || other.to !== link.to,
   );
   if (link.net === link.to || isAlone) return 0;
   return PORT * (from < (link.target.column ?? 0) ? -OWN_PORT : OWN_PORT);
@@ -260,7 +266,7 @@ function portInto(link: Drawn, drawn: readonly Drawn[], from: number): number {
 
 /** Where each line leaves its step and enters the next one. */
 function takePorts(drawn: readonly Drawn[], columns: number) {
-  const forward = drawn.filter((link) => !link.isLoop);
+  const forward = drawn.filter((link) => !link.isLoop && !isAcross(link));
   const enters = new Map<Drawn, Spot>();
   const leaves = new Map<Drawn, Spot>();
   const laneOf = (link: Drawn) => link.lanes.at(0);
@@ -385,8 +391,8 @@ function stackTracks(
 
 /**
  * Lays out a map of cause and effect: the steps in rows of up to three, every
- * step above what it causes, and the links as lines straight across and
- * straight down. The heights of the steps are not known, so a place down the
+ * step above what it causes or beside it, and the links as lines straight
+ * across and straight down. The heights of the steps are not known, so a place down the
  * map counts from a line of its grid. A link that closes a loop goes up.
  * `scale` makes every distance of the lines smaller.
  */
@@ -398,7 +404,7 @@ export function layOutMap(
   }: {
     steps: readonly { id: string }[];
     links: readonly MapLink[];
-    weakest: { step: string; from: string | null };
+    weakest?: { step: string; from: string | null };
   },
   scale = 1,
 ): MapLayout {
@@ -419,7 +425,7 @@ export function layOutMap(
       to === CONCLUSION ? { row: rows.length, column: null } : placeOf.get(to);
     if (source === undefined || target === undefined) return [];
     const isLoop = loops.has(link);
-    const isOwn = isLoop || (weakest.from === from && weakest.step === to);
+    const isOwn = isLoop || (weakest?.from === from && weakest.step === to);
     const net = isOwn ? `own ${String(index)}` : to;
     return [{ from, to, net, isLoop, source, target, lanes: [] }];
   });
@@ -428,7 +434,11 @@ export function layOutMap(
   const { enters, leaves } = takePorts(drawn, columns);
   const roomFor = (count: number) =>
     2 * LANE_SIDE + Math.max(0, count - 1) * LANE;
-  const gap = Math.max(...counts.slice(1, -1).map(roomFor), roomFor(0));
+  const gap = Math.max(
+    ...counts.slice(1, -1).map(roomFor),
+    roomFor(0),
+    drawn.some(isAcross) ? ACROSS_GAP : 0,
+  );
 
   const across = (spot: Spot): Across => {
     const isGap = "gap" in spot;
@@ -513,7 +523,15 @@ export function layOutMap(
     const first = link.lanes.at(0);
     const last = link.lanes.at(-1);
     const turns: Turn[] = [];
-    if (isLoop && first !== undefined && last !== undefined) {
+    if (isAcross(link)) {
+      const end = target.column ?? 0;
+      const beside = Math.max(source.column, end);
+      const y = sideOf(source.row, beside);
+      turns.push(
+        { x: edgeOf(source.column, beside), y },
+        { x: edgeOf(end, beside), y },
+      );
+    } else if (isLoop && first !== undefined && last !== undefined) {
       const start = "gap" in first.way ? first.way.gap : 0;
       const end = "gap" in last.way ? last.way.gap : 0;
       const low = sideOf(source.row, start);

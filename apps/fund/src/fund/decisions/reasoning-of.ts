@@ -15,7 +15,14 @@ export function reasoningOf({
   InvestmentView,
   "name" | "version" | "reasoning" | "chain" | "weakestLink"
 >): Reasoning {
-  if (reasoning !== null) return reasoning;
+  if (reasoning !== null) {
+    return {
+      ...reasoning,
+      steps: reasoning.steps.map((step) => ({ figure: null, ...step })),
+      lines: reasoning.lines ?? [],
+      ifWrong: reasoning.ifWrong ?? null,
+    };
+  }
   if (chain === null || weakestLink === null) {
     throw new Error(
       `Version ${String(version)} of the view ${name} has no reasoning.`,
@@ -28,6 +35,7 @@ export function reasoningOf({
       id: idAt(index),
       label: step,
       area: null,
+      figure: null,
       step,
       evidence,
       kind,
@@ -39,6 +47,8 @@ export function reasoningOf({
       to: idAt(index + 1),
       how: null,
     })),
+    lines: [],
+    ifWrong: null,
     weakest: {
       step: idAt(weakestLink.step - 1),
       from: null,

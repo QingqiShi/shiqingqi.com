@@ -32,7 +32,7 @@ export const SITE_MAP = `/ is the first page: what waits for the investor to do,
 /research/cash: your newest cash view.
 /research/screen: the screen's conditions and your reason for them.
 /research/dropped: the titles of the views you dropped.
-/research/views/<name>: a view, by its key, with its map. Its parts are /chain (every step and link in words), /weighing, /fund, /claim, /signals, /counter, /market and /questions after that path.
+/research/views/<name>: a view, by its key, with its map. Its parts are /chain (every line, step and link in words, and what would turn the conclusion round), /weighing, /fund, /claim, /signals, /counter, /market and /questions after that path.
 /stocks/<symbol>: a stock. Its parts are /reason, /signals, /bear, /versions and /questions after that path.
 /manager: how your latest summaries open.
 /manager/sessions: every session.

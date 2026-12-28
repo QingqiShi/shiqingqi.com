@@ -20,7 +20,9 @@ export interface MapPiece extends MapBox {
     | "top-left"
     | "top-right"
     /** Only the upright border. */
-    | null;
+    | null
+    /** Only the border across. */
+    | "across";
 }
 
 export interface MapArrow {
@@ -127,13 +129,23 @@ export function piecesOf(
   const pieces: MapPiece[] =
     path.length === 2
       ? [
-          {
-            ...box(
-              [moveBy(first.x, -half), moveBy(first.x, half)],
-              [first.y, second.y],
-            ),
-            corner: null,
-          },
+          points === "down"
+            ? {
+                ...box(
+                  [moveBy(first.x, -half), moveBy(first.x, half)],
+                  [first.y, second.y],
+                ),
+                corner: null,
+              }
+            : {
+                ...box(
+                  points === "right"
+                    ? [first.x, second.x]
+                    : [second.x, first.x],
+                  [moveBy(first.y, -half), moveBy(first.y, half)],
+                ),
+                corner: "across",
+              },
         ]
       : path
           .slice(1, -1)

@@ -10,21 +10,16 @@ import { fill } from "@tuja/ui/primitives/layout.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { TeamText } from "#src/translation/team-text.tsx";
-import type {
-  Reasoning,
-  ReasoningStep,
-} from "../decisions/decisions-schema.ts";
+import type { ReasoningStep } from "../decisions/decisions-schema.ts";
 import { LinkedStepText } from "./linked-step-text.tsx";
 import {
   isWeakestStep,
   linksOfStep,
   type LinkedStep,
+  type ShownMap,
 } from "./links-of-step.ts";
 import { StepBadges } from "./step-badges.tsx";
-import {
-  useReasoningWords,
-  type ReasoningWords,
-} from "./use-reasoning-words.ts";
+import type { ReasoningWords } from "./use-reasoning-words.ts";
 
 function LinkedSteps({
   title,
@@ -60,7 +55,7 @@ function StepInWords({
 }: {
   step: ReasoningStep;
   position: number;
-  reasoning: Reasoning;
+  reasoning: ShownMap;
   words: ReasoningWords;
 }) {
   const { causes, effects } = linksOfStep(reasoning, step.id);
@@ -98,7 +93,7 @@ function StepInWords({
               <Text>
                 <TeamText>{step.evidence}</TeamText>
               </Text>
-              {hasWeakest ? (
+              {hasWeakest && reasoning.weakest !== null ? (
                 <Section
                   level={4}
                   title={isWeakest ? words.mayBeWrong : words.weakestMayBeWrong}
@@ -124,18 +119,17 @@ function StepInWords({
   );
 }
 
-/** Every step of a view's map in words, in the order of the map's rows, each with its causes, its effects and its evidence. */
+/** Every step of a map in words, in the order of the map's rows, each with its causes, its effects and its evidence. */
 export function ReasoningSteps({
-  viewName,
   reasoning,
+  words,
   order,
 }: {
-  viewName: string;
-  reasoning: Reasoning;
+  reasoning: ShownMap;
+  words: ReasoningWords;
   /** The ids of the steps. */
   order: readonly string[];
 }) {
-  const words = useReasoningWords(viewName);
   return (
     <List form="plain">
       {order.flatMap((id, index) => {

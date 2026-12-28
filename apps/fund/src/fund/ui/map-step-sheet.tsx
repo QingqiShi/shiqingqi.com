@@ -9,16 +9,14 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useEffect, useRef } from "react";
 import { TeamText } from "#src/translation/team-text.tsx";
-import type {
-  Reasoning,
-  ReasoningStep,
-} from "../decisions/decisions-schema.ts";
+import type { ReasoningStep } from "../decisions/decisions-schema.ts";
 import { LinkRow } from "./link-row.tsx";
 import { LinkedStepText } from "./linked-step-text.tsx";
 import {
   isWeakestStep,
   linksOfStep,
   type LinkedStep,
+  type ShownMap,
 } from "./links-of-step.ts";
 import { scrollerOf } from "./scroller-of.ts";
 import { StepBadges } from "./step-badges.tsx";
@@ -70,7 +68,7 @@ function StepContent({
   onOpen,
 }: {
   step: ReasoningStep;
-  reasoning: Reasoning;
+  reasoning: ShownMap;
   words: ReasoningWords;
   onOpen: (id: string) => void;
 }) {
@@ -100,7 +98,7 @@ function StepContent({
         words={words}
         onOpen={onOpen}
       />
-      {hasWeakest ? (
+      {hasWeakest && reasoning.weakest !== null ? (
         <Section
           level={3}
           title={isWeakest ? words.mayBeWrong : words.weakestMayBeWrong}
@@ -140,7 +138,7 @@ export function MapStepSheet({
 }: {
   /** The step that shows; null closes the sheet. */
   step: ReasoningStep | null;
-  reasoning: Reasoning;
+  reasoning: ShownMap;
   words: ReasoningWords;
   onOpen: (id: string) => void;
   onClose: () => void;

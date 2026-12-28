@@ -110,7 +110,7 @@ export function scriptedPm({
       steps: [
         {
           id: "research",
-          label: "[scripted] More research spending",
+          label: "[scripted] More research",
           area: "Companies",
           step: "[scripted] The companies spend more on research each year.",
           evidence: "[scripted] Their annual reports, research spending line.",
@@ -119,7 +119,7 @@ export function scriptedPm({
         },
         {
           id: "new-buyers",
-          label: "[scripted] Products reach new buyers",
+          label: "[scripted] New buyers",
           area: "Customers",
           step: "[scripted] The new products reach buyers that the old ones never did.",
           evidence: "[scripted] Early orders from new kinds of customers.",
@@ -128,7 +128,7 @@ export function scriptedPm({
         },
         {
           id: "margins",
-          label: "[scripted] New sales earn less",
+          label: "[scripted] Lower prices",
           area: "Profits",
           step: "[scripted] The new products start at lower prices than the old ones.",
           evidence: "[scripted] Past launches started below the old prices.",
@@ -158,6 +158,45 @@ export function scriptedPm({
           how: "[scripted] Lower prices slow the growth of the revenue.",
         },
       ],
+      lines: [
+        {
+          name: "Research",
+          title: "[scripted] Research finds buyers the companies never had",
+          story:
+            "[scripted] The companies spend more on research each year. The spending goes to products for other uses, and those reach new buyers.",
+          steps: ["research", "new-buyers"],
+        },
+        {
+          name: "Prices",
+          title: "[scripted] New products start cheap",
+          story:
+            "[scripted] The products are sold early, before costs fall, so each sale earns less at first.",
+          steps: ["research", "margins"],
+        },
+      ],
+      ifWrong: {
+        title: "[scripted] The old products stay the whole business",
+        story:
+          "[scripted] If the companies cut their research, no new product comes, and the claim fails.",
+        steps: [
+          {
+            id: "research-cut",
+            label: "[scripted] Budgets are cut",
+            area: "Companies",
+            step: "[scripted] The companies cut research to protect profits.",
+            evidence: "[scripted] They did so in the last downturn.",
+            kind: "judgement",
+            push: "down",
+          },
+        ],
+        links: [
+          {
+            from: "research-cut",
+            to: "conclusion",
+            how: "[scripted] Without research there is nothing new to sell.",
+          },
+        ],
+      },
       weakest: {
         step: "margins",
         why: "[scripted] New markets often start at lower prices.",

@@ -81,6 +81,9 @@ function lieOnEachOther(a: Part, b: Part): boolean {
   return along("x", "y") || along("y", "x");
 }
 
+const columnOf = ({ rows }: MapLayout, id: string) =>
+  Math.max(...rows.map((row) => row.indexOf(id)));
+
 function expectReadable(graph: Graph) {
   const layout = layOutMap(graph);
   const rowOf = new Map(
@@ -95,7 +98,12 @@ function expectReadable(graph: Graph) {
   expect(layout.routes).toHaveLength(graph.links.length);
   for (const { from, to, isLoop } of layout.routes) {
     const down = (rowOf.get(to) ?? layout.rows.length) - (rowOf.get(from) ?? 0);
-    expect(isLoop ? down < 0 : down > 0, `${from}>${to}`).toBe(true);
+    const isBeside =
+      down === 0 &&
+      Math.abs(columnOf(layout, from) - columnOf(layout, to)) === 1;
+    expect(isLoop ? down < 0 : down > 0 || isBeside, `${from}>${to}`).toBe(
+      true,
+    );
   }
   const { weakest } = graph;
   const mayMerge = (a: MapLayout["routes"][number], b: typeof a) =>

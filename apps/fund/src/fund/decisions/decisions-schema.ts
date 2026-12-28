@@ -45,6 +45,8 @@ export interface ReasoningStep {
   label: string;
   /** Who does it or where it happens, such as the bond market. Null on a step of a former straight chain. */
   area: string | null;
+  /** The one figure that says how much, such as `5.0%`. Null when the step has none. */
+  figure: string | null;
   /** What happens, in full. */
   step: string;
   /** The evidence. A fact's evidence gives its sources. */
@@ -72,14 +74,45 @@ export interface WeakestPoint {
   why: string;
 }
 
-/** The map of cause and effect that a view rests on. Its links may branch, meet and form loops, and every step leads to its one conclusion, which the view's title states. */
-export interface Reasoning {
+/** Steps and the links between them. Every step leads to the one end, `CONCLUSION`. */
+export interface CauseMap {
   steps: ReasoningStep[];
   links: ReasoningLink[];
+}
+
+/** One line of the reasoning: some steps of the map that lead to the conclusion, told as one short story. */
+export interface ReasoningLine {
+  /** What the line is about, in a word or two. */
+  name: string;
+  /** What the line comes to, in one sentence. */
+  title: string;
+  story: string;
+  /** The ids of its steps. */
+  steps: string[];
+}
+
+/** What has not happened and would turn the conclusion round: a map of its own, which ends in `title`. */
+export interface IfWrong extends CauseMap {
+  /** What happens instead of the conclusion. */
+  title: string;
+  story: string;
+}
+
+/** The map of cause and effect that a view rests on. Its links may branch, meet and form loops, and every step leads to its one conclusion, which the view's title states. */
+export interface Reasoning extends CauseMap {
+  /** The two or three lines that decide the conclusion, the most important first. Empty on a version written before maps had them. */
+  lines: ReasoningLine[];
+  /** Null on a version written before maps had it. */
+  ifWrong: IfWrong | null;
   weakest: WeakestPoint;
   /** Why the steps, taken together, lead to this conclusion and not to its opposite. Null on a former straight chain. */
   weighing: string | null;
 }
+
+/** A map as its row keeps it. One written before maps had lines has no `lines`, `ifWrong` or `figure`. */
+export type StoredReasoning = Omit<Reasoning, "steps" | "lines" | "ifWrong"> & {
+  steps: (Omit<ReasoningStep, "figure"> & { figure?: string | null })[];
+} & Partial<Pick<Reasoning, "lines" | "ifWrong">>;
 
 /** An early sign to watch for a view, with the reading that would show the view wrong, and the date to check it. */
 export interface ViewSignal {
@@ -305,7 +338,7 @@ export const investmentViews = pgTable(
     claim: text("claim").notNull(),
     marketBelieves: text("market_believes").notNull(),
     /** The map that the view rests on. Null on versions written before views had one: read every version through `reasoningOf`. */
-    reasoning: jsonb("reasoning").$type<Reasoning>(),
+    reasoning: jsonb("reasoning").$type<StoredReasoning>(),
     /** The straight chain of a version written before views had a map, and its weakest step. */
     chain: jsonb("chain").$type<ChainStep[]>(),
     weakestLink: jsonb("weakest_link").$type<ChainWeakestLink>(),
