@@ -18,6 +18,7 @@ import {
 import { displayDate } from "#src/fund/ui/display-date.ts";
 import { keyWords } from "#src/fund/ui/key-words.ts";
 import { LinkRow } from "#src/fund/ui/link-row.tsx";
+import { MarketViewLink } from "#src/fund/ui/market-view-link.tsx";
 import { PassedChart } from "#src/fund/ui/passed-chart.tsx";
 import { QuestionsRow } from "#src/fund/ui/question-list.tsx";
 import { UnboughtList } from "#src/fund/ui/unbought-list.tsx";
@@ -67,11 +68,13 @@ export default async function Page({ params }: PageProps) {
     }),
     countQuestions(db),
   ]);
-  const { today, views, unbought, passed } = page;
+  const { today, market, views, unbought, passed } = page;
   const { seed, openingOf } = await loadOpenings(locale, {
     opened: unbought.flatMap(({ reason }) => (reason === null ? [] : [reason])),
     shown: [
-      views.map((view) => view.title ?? keyWords(view.name)),
+      (market === null ? views : [market, ...views]).map(
+        (view) => view.title ?? keyWords(view.name),
+      ),
       unbought.map(({ conclusion }) => conclusion),
     ],
     enough: PAGE_LEAD,
@@ -81,7 +84,8 @@ export default async function Page({ params }: PageProps) {
     <TeamTextSeed translations={seed}>
       <NavigationStack label={title} css={pageColumn.settings}>
         <PageHeader title={title} />
-        {views.length + unbought.length + passed.length === 0 ? (
+        {market === null &&
+        views.length + unbought.length + passed.length === 0 ? (
           <EmptyState
             icon={<BinocularsIcon weight="bold" />}
             title={t({ en: "No research yet", zh: "还没有研究" })}
@@ -91,7 +95,18 @@ export default async function Page({ params }: PageProps) {
             })}
           />
         ) : null}
-        {views.length === 0 ? null : <ViewBets views={views} />}
+        {market === null ? null : <MarketViewLink view={market} />}
+        {views.length === 0 ? null : market === null ? (
+          <ViewBets views={views} />
+        ) : (
+          <Section
+            level={2}
+            look="heading"
+            title={t({ en: "The other views", zh: "其他大判断" })}
+          >
+            <ViewBets views={views} />
+          </Section>
+        )}
         {unbought.length === 0 ? null : (
           <Section
             level={2}

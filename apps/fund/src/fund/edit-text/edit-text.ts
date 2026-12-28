@@ -63,9 +63,11 @@ export async function editText(
       `No text behind ${page.path} can change now. A text changes only until the session that wrote it ends, on the same day, and only through its own page: a list of several stocks, views or sessions is not one. To say something new after that, write a new version.`,
     );
   }
-  const places = texts.flatMap((text) =>
+  const found = texts.flatMap((text) =>
     positionsOf(oldText, text.text).map((at) => ({ ...text, at })),
   );
+  const whole = found.filter(({ text }) => text === oldText);
+  const places = whole.length === 1 ? whole : found;
   if (places.length === 0) {
     throw new ServerError(
       404,

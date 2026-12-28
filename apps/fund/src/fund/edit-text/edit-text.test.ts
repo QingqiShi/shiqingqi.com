@@ -125,6 +125,17 @@ it("changes one passage of a case and keeps its version, its price and every oth
   });
 });
 
+it("changes the text that oldText is the whole of, when a longer text also holds it", async () => {
+  await done("write_own_case", ownCase("Growth ends. The market sees it."));
+  expect(
+    await done("edit_text", {
+      path: "/stocks/ACME",
+      oldText: "Growth ends.",
+      newText: "Growth stops.",
+    }),
+  ).toMatchObject({ edited: "marketBelieves" });
+});
+
 it("refuses a passage that is missing or in two places, and gives the stored texts when it is missing", async () => {
   await done("write_own_case", ownCase("Growth lasts."));
 

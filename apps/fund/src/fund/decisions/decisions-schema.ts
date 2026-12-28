@@ -21,17 +21,64 @@ export interface CaseCondition {
   checkBy: string | null;
 }
 
-/** One step in the chain of cause and effect of a view, with its evidence. A fact step's evidence gives its sources. */
-export interface ViewStep {
+/** One step in the straight chain of cause and effect that a view had before views had a reasoning map. */
+export interface ChainStep {
   step: string;
   evidence: string;
   kind: "fact" | "judgement";
 }
 
-/** The step of a view's chain that is most likely to be wrong: its position in the chain, from 1, and why. */
-export interface WeakestLink {
+/** The step of a straight chain that is most likely to be wrong: its position in the chain, from 1, and why. */
+export interface ChainWeakestLink {
   step: number;
   why: string;
+}
+
+/** The id that a link gives as its `to` when it leads to the conclusion of the map. No step can have it. */
+export const CONCLUSION = "conclusion";
+
+/** One thing that happens, in the map of cause and effect that a view rests on. */
+export interface ReasoningStep {
+  /** A key that the links use, such as `long-rates`. */
+  id: string;
+  /** What happens, in a few words, as the map shows it. */
+  label: string;
+  /** Who does it or where it happens, such as the bond market. Null on a step of a former straight chain. */
+  area: string | null;
+  /** What happens, in full. */
+  step: string;
+  /** The evidence. A fact's evidence gives its sources. */
+  evidence: string;
+  kind: "fact" | "judgement";
+  /** In the view of the whole market, whether the step lifts or presses on share prices; in any other view, whether it speaks for or against the conclusion. `mixed` when it does both. Null on a step of a former straight chain. */
+  push: "up" | "down" | "mixed" | null;
+  /** The name of the view that works out this step; null when none does. */
+  view: string | null;
+}
+
+/** One step causes another, or the conclusion. */
+export interface ReasoningLink {
+  from: string;
+  /** The id of a step, or `CONCLUSION`. */
+  to: string;
+  /** How the one causes the other. Null on a link of a former straight chain. */
+  how: string | null;
+}
+
+/** What is most likely to be wrong in a map: a step, or the link that leads from the step `from` to `step`. `step` is `CONCLUSION` only with a `from`. */
+export interface WeakestPoint {
+  step: string;
+  from: string | null;
+  why: string;
+}
+
+/** The map of cause and effect that a view rests on. Its links may branch, meet and form loops, and every step leads to its one conclusion, which the view's title states. */
+export interface Reasoning {
+  steps: ReasoningStep[];
+  links: ReasoningLink[];
+  weakest: WeakestPoint;
+  /** Why the steps, taken together, lead to this conclusion and not to its opposite. Null on a former straight chain. */
+  weighing: string | null;
 }
 
 /** An early sign to watch for a view, with the reading that would show the view wrong, and the date to check it. */
@@ -231,9 +278,9 @@ export const investmentCases = pgTable(
 );
 
 /**
- * One version of a view: a judgement of how businesses or an industry will
- * change over the coming years, which decides which of them win. It is a
- * chain of cause and effect with the evidence for each step, the step most
+ * One version of a view: a judgement of how the whole market, an industry or
+ * a group of businesses will change over the coming years. It is a map of
+ * cause and effect with the evidence for each step, the step or link most
  * likely to be wrong, the earliest signals that would show it wrong, what
  * today's prices imply, and the strongest case against it with the answer.
  * The newest version of a name is the current view, and the session that
@@ -257,8 +304,13 @@ export const investmentViews = pgTable(
     writtenBy: text("written_by").notNull(),
     claim: text("claim").notNull(),
     marketBelieves: text("market_believes").notNull(),
-    chain: jsonb("chain").$type<ViewStep[]>().notNull(),
-    weakestLink: jsonb("weakest_link").$type<WeakestLink>().notNull(),
+    /** The map that the view rests on. Null on versions written before views had one: read every version through `reasoningOf`. */
+    reasoning: jsonb("reasoning").$type<Reasoning>(),
+    /** The straight chain of a version written before views had a map, and its weakest step. */
+    chain: jsonb("chain").$type<ChainStep[]>(),
+    weakestLink: jsonb("weakest_link").$type<ChainWeakestLink>(),
+    /** What the fund does because of the view. The view of the whole market has it. */
+    fundDoes: text("fund_does"),
     signals: jsonb("signals").$type<ViewSignal[]>().notNull(),
     checkOn: day("check_on").notNull(),
     /** The writer's probability that the claim comes true. */
@@ -280,13 +332,10 @@ export const investmentViews = pgTable(
       sql`${t.title} is null or btrim(${t.title}) <> ''`,
     ),
     check(
-      "investment_views_chain_check",
-      sql`jsonb_typeof(${t.chain}) = 'array' and jsonb_array_length(${t.chain}) between 2 and 8`,
+      "investment_views_reasoning_check",
+      sql`(${t.reasoning} is null) = (${t.chain} is not null) and (${t.chain} is null) = (${t.weakestLink} is null) and (${t.reasoning} is null or (jsonb_typeof(${t.reasoning} -> 'steps') = 'array' and jsonb_typeof(${t.reasoning} -> 'links') = 'array'))`,
     ),
-    check(
-      "investment_views_weakest_link_check",
-      sql`jsonb_typeof(${t.weakestLink} -> 'step') = 'number' and (${t.weakestLink} ->> 'step')::int between 1 and jsonb_array_length(${t.chain})`,
-    ),
+    check("investment_views_fund_does_check", sql`btrim(${t.fundDoes}) <> ''`),
     check(
       "investment_views_signals_check",
       sql`jsonb_typeof(${t.signals}) = 'array' and jsonb_array_length(${t.signals}) between 1 and 3`,

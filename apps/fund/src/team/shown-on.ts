@@ -22,6 +22,7 @@ const viewBody = z.object({
   name: z.string(),
   status: z.enum(["held", "dropped"]),
   counterCase: z.string().nullish(),
+  fundDoes: z.string().nullish(),
 });
 const questionBody = z.object({
   symbol: z.string().nullable(),
@@ -49,11 +50,15 @@ function caseShownOn(body: unknown): ShownOn {
 }
 
 function viewShownOn(body: unknown): ShownOn {
-  const { name, status, counterCase } = viewBody.parse(body);
+  const { name, status, counterCase, fundDoes } = viewBody.parse(body);
   const path = viewPagePath(name);
   return {
     seen: [path, `${path}/chain`],
     also: [
+      `${path}/weighing: why the steps lead to this conclusion`,
+      ...(fundDoes == null
+        ? []
+        : [`${path}/fund: what the fund does because of it`]),
       `${path}/claim: the claim`,
       `${path}/signals: the signals`,
       ...(counterCase == null
@@ -61,7 +66,7 @@ function viewShownOn(body: unknown): ShownOn {
         : [`${path}/counter: the counter-case and your answer`]),
       `${path}/market: what the market believes`,
       status === "held"
-        ? "/research: the title"
+        ? "/research: the title, and the map in small for the view of the whole market"
         : "/research/dropped: the title",
       "The page of each stock whose case rests on the view: the title",
     ],

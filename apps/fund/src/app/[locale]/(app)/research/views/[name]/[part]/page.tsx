@@ -10,15 +10,17 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import type { ViewRecord } from "#src/fund/decisions/load-current-views.ts";
 import { CaseAgainst, ConditionList } from "#src/fund/ui/case-reason.tsx";
 import { viewConditions } from "#src/fund/ui/case-signals.ts";
+import { layOutMap } from "#src/fund/ui/lay-out-map.ts";
 import { QuestionList } from "#src/fund/ui/question-list.tsx";
+import { ReasoningSteps } from "#src/fund/ui/reasoning-steps.tsx";
 import { TeamProse } from "#src/fund/ui/team-prose.tsx";
-import { ViewChain } from "#src/fund/ui/view-chain.tsx";
 import { viewPagePath } from "#src/fund/ui/view-page-path.ts";
 import {
   loadQuestionsPage,
   questionTexts,
 } from "#src/fund/views/load-questions-page.ts";
 import { loadView } from "#src/fund/views/load-view.ts";
+import { mapTexts } from "#src/fund/views/map-texts.ts";
 import { PageStack } from "#src/shell/page-stack.tsx";
 import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
 import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
@@ -30,6 +32,8 @@ interface Props {
 const PARTS = [
   "claim",
   "chain",
+  "weighing",
+  "fund",
   "signals",
   "counter",
   "market",
@@ -46,7 +50,9 @@ function partOf(raw: string): Part {
 function partTitles(): Record<Part, string> {
   return {
     claim: t({ en: "The full view", zh: "完整判断" }),
-    chain: t({ en: "The reasoning, step by step", zh: "一步步推下来" }),
+    chain: t({ en: "Every step in words", zh: "每一步的文字" }),
+    weighing: t({ en: "Why this side wins", zh: "为什么这边赢" }),
+    fund: t({ en: "What the fund does", zh: "所以基金怎么做" }),
     signals: t({ en: "What would show it wrong", zh: "什么信号说明错了" }),
     counter: t({ en: "What the other side says", zh: "反方怎么说" }),
     market: t({ en: "What the market thinks", zh: "市场怎么看" }),
@@ -58,6 +64,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, part } = await params;
   validateLocale(locale);
   return { title: partTitles()[partOf(part)] };
+}
+
+function proseOf(text: string | null) {
+  return text === null
+    ? null
+    : { texts: text, content: <TeamProse>{text}</TeamProse> };
 }
 
 /** What a part of the view shows, and the texts of the team in it; null when the view has no such part. */
@@ -73,11 +85,21 @@ async function contentOf(
       };
     case "chain":
       return {
-        texts: [view.chain, view.weakestLink],
+        texts: mapTexts(view.reasoning),
         content: (
-          <ViewChain chain={view.chain} weakestLink={view.weakestLink} />
+          <ReasoningSteps
+            viewName={view.name}
+            reasoning={view.reasoning}
+            order={layOutMap(view.reasoning)
+              .rows.flat()
+              .filter((id) => id !== null)}
+          />
         ),
       };
+    case "weighing":
+      return proseOf(view.reasoning.weighing);
+    case "fund":
+      return proseOf(view.fundDoes);
     case "signals":
       return {
         texts: view.signals,

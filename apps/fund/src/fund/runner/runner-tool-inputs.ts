@@ -30,6 +30,18 @@ export const CASH_VIEW_ABOVE_PCT = 10;
 /** The most characters that the conclusion of a case can have: room for one English sentence. */
 export const CONCLUSION_MAX_CHARACTERS = 200;
 
+/** The name of the view of the whole market. The pages show it before the other views. */
+export const MARKET_VIEW = "market";
+
+/** The most steps that the map of a view can have. */
+export const VIEW_STEPS_MAX = 30;
+/** The most links that the map of a view can have. With more, the lines between the steps leave too little room for the words on a phone. */
+export const VIEW_LINKS_MAX = 60;
+/** The most characters that the label of a step can have: what fits in a cell of the map, a third of a phone wide. */
+export const STEP_LABEL_MAX_CHARACTERS = 40;
+/** The most characters that the area of a step can have: what fits in one or two lines of a cell. */
+export const STEP_AREA_MAX_CHARACTERS = 20;
+
 /** The figures that a condition of the fund's screen can name. Each name carries its unit. */
 export const SCREEN_MEASURES = [
   "market_value_usd",
@@ -408,17 +420,33 @@ export const RUNNER_TOOL_INPUTS = {
       status: z.enum(["held", "dropped"]),
       claim: z.string(),
       marketBelieves: z.string(),
-      chain: z
+      steps: z
         .array(
           z.strictObject({
+            id: z.string().min(1),
+            label: z.string(),
+            area: z.string(),
             step: z.string(),
             evidence: z.string(),
             kind: z.enum(["fact", "judgement"]),
+            push: z.enum(["up", "down", "mixed"]),
+            view: z.string().optional(),
           }),
         )
         .min(2)
-        .max(8),
-      weakestLink: z.strictObject({ step: z.number().int(), why: z.string() }),
+        .max(VIEW_STEPS_MAX),
+      links: z
+        .array(
+          z.strictObject({ from: z.string(), to: z.string(), how: z.string() }),
+        )
+        .max(VIEW_LINKS_MAX),
+      weakest: z.strictObject({
+        step: z.string(),
+        from: z.string().optional(),
+        why: z.string(),
+      }),
+      weighing: z.string(),
+      fundDoes: z.string().optional(),
       signals: z
         .array(z.strictObject({ signal: z.string(), checkBy: day }))
         .min(1)

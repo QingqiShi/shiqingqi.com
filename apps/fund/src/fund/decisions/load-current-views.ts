@@ -1,6 +1,7 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { investmentViews, type InvestmentView } from "./decisions-schema.ts";
+import { reasoningOf } from "./reasoning-of.ts";
 import { riskKey } from "./risk-key.ts";
 
 /** The earliest date among the signals of a held view; null for a dropped view, whose signals no one watches. */
@@ -26,8 +27,8 @@ export function viewRecord(row: InvestmentView) {
     teamSessionId: row.teamSessionId,
     claim: row.claim,
     marketBelieves: row.marketBelieves,
-    chain: row.chain,
-    weakestLink: row.weakestLink,
+    reasoning: reasoningOf(row),
+    fundDoes: row.fundDoes,
     signals: row.signals,
     nextSignalBy: nextSignalBy(row),
     checkOn: row.checkOn,

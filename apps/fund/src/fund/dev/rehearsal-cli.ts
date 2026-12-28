@@ -285,19 +285,43 @@ async function main() {
         status: "held",
         claim: `${MARK} New products bring a quarter of revenue within three years.`,
         marketBelieves: `${MARK} Prices imply growth at the rate of the economy.`,
-        chain: [
+        steps: [
           {
+            id: "research",
+            label: "[no model] Research spending rises",
+            area: "Companies",
             step: `${MARK} Research spending rises each year.`,
             evidence: `${MARK} The annual reports.`,
             kind: "fact",
+            push: "up",
           },
           {
+            id: "new-buyers",
+            label: "[no model] New buyers order",
+            area: "Customers",
             step: `${MARK} The new products reach new buyers.`,
             evidence: `${MARK} Early orders.`,
             kind: "judgement",
+            push: "up",
           },
         ],
-        weakestLink: { step: 2, why: `${MARK} New buyers may not come.` },
+        links: [
+          {
+            from: "research",
+            to: "new-buyers",
+            how: `${MARK} The spending goes to products for other uses.`,
+          },
+          {
+            from: "new-buyers",
+            to: "conclusion",
+            how: `${MARK} Their orders are new revenue.`,
+          },
+        ],
+        weakest: {
+          step: "new-buyers",
+          why: `${MARK} New buyers may not come.`,
+        },
+        weighing: `${MARK} Nothing keeps the new products from selling.`,
         signals: [
           {
             signal: `${MARK} New product revenue below 5% next year`,

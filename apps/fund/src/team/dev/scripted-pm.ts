@@ -107,27 +107,63 @@ export function scriptedPm({
         "[scripted] Within three years, the large companies earn a quarter of their revenue from products they do not sell today.",
       marketBelieves:
         "[scripted] Prices imply growth at the rate of the economy: the consensus estimates show no new revenue.",
-      chain: [
+      steps: [
         {
+          id: "research",
+          label: "[scripted] More research spending",
+          area: "Companies",
           step: "[scripted] The companies spend more on research each year.",
           evidence: "[scripted] Their annual reports, research spending line.",
           kind: "fact",
+          push: "up",
         },
         {
+          id: "new-buyers",
+          label: "[scripted] Products reach new buyers",
+          area: "Customers",
           step: "[scripted] The new products reach buyers that the old ones never did.",
           evidence: "[scripted] Early orders from new kinds of customers.",
           kind: "judgement",
+          push: "up",
         },
         {
-          step: "[scripted] The new revenue comes at the old margins.",
-          evidence: "[scripted] Past launches kept their margins.",
+          id: "margins",
+          label: "[scripted] New sales earn less",
+          area: "Profits",
+          step: "[scripted] The new products start at lower prices than the old ones.",
+          evidence: "[scripted] Past launches started below the old prices.",
           kind: "judgement",
+          push: "down",
         },
       ],
-      weakestLink: {
-        step: 3,
+      links: [
+        {
+          from: "research",
+          to: "new-buyers",
+          how: "[scripted] The spending goes to products for other uses.",
+        },
+        {
+          from: "research",
+          to: "margins",
+          how: "[scripted] The products are sold early, before costs fall.",
+        },
+        {
+          from: "new-buyers",
+          to: "conclusion",
+          how: "[scripted] Their orders are revenue that did not exist before.",
+        },
+        {
+          from: "margins",
+          to: "conclusion",
+          how: "[scripted] Lower prices slow the growth of the revenue.",
+        },
+      ],
+      weakest: {
+        step: "margins",
         why: "[scripted] New markets often start at lower prices.",
       },
+      weighing:
+        "[scripted] The new buyers add more revenue than the lower prices take away.",
       signals: [
         {
           signal:
@@ -158,7 +194,7 @@ export function scriptedPm({
       conclusion: `[scripted] The fund owns ${symbol} because its new products reach buyers it never had, and most investors have not noticed yet.`,
       marketBelieves: `[scripted] The market believes ${symbol}'s growth has peaked.`,
       whyWrong:
-        "[scripted] The market gets step 2 of the view wrong: its new products are not in the forecasts yet.",
+        "[scripted] The market gets the step new-buyers of the view wrong: its new products are not in the forecasts yet.",
       edgeKind: "view",
       views,
       proof: "[scripted] The next quarterly report shows the new revenue.",
