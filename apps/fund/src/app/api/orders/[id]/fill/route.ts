@@ -10,7 +10,6 @@ import {
   marketProviderFor,
 } from "#src/fund/market/market-provider-for.ts";
 import { refreshMarketData } from "#src/fund/market/refresh-market-data.ts";
-import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 const bodySchema = z.object({
   quantity: z.number().int().positive(),
@@ -50,7 +49,6 @@ export async function POST(
         filledOn: body.filledOn,
         note: body.note,
         seen: body.seen,
-        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
       });
     } catch (error) {
       if (error instanceof DeskError) return deskDenied(error);

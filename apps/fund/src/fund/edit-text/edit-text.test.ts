@@ -44,7 +44,6 @@ async function call(tool: string, input: unknown, now = EVENING) {
       secret: SECRET,
       db: () => db,
       provider: () => provider,
-      language: "en",
       now: () => now,
     },
   );

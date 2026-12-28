@@ -15,7 +15,6 @@ import {
 } from "../ledger/waiting-dividends.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import { formatPrice, formatUsd } from "../orders/format-price.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { DeskError } from "./desk-error.ts";
@@ -30,7 +29,6 @@ export interface RecordDividendInput {
   /** USD of US tax the broker withheld. */
   tax: number;
   receivedOn: string;
-  language?: ReportLanguage;
   now?: Date;
 }
 
@@ -165,7 +163,6 @@ export function dividendData(
  * amount.
  */
 export function dividendLine(
-  language: ReportLanguage,
   {
     symbol,
     exDate,
@@ -178,7 +175,6 @@ export function dividendLine(
   >,
   { shares, data }: DividendBasisOf,
 ): { summary: string; rationale: string; note: string } {
-  const text = tradeLogText(language);
   const dataGross =
     data.perShare === undefined
       ? undefined
@@ -191,31 +187,20 @@ export function dividendLine(
   const dataNote =
     dataGross === undefined
       ? data.otherExDates.length === 0
-        ? text.say(
-            ` The market data shows no dividend of ${symbol} with this ex-date.`,
-            `市场数据里没有 ${symbol} 在这个除息日的股息。`,
-          )
-        : text.say(
-            ` The market data shows no dividend of ${symbol} with this ex-date; it shows one with the ex-date ${others}.`,
-            `市场数据里没有 ${symbol} 在这个除息日的股息；它显示的是除息日为 ${others} 的股息。`,
-          )
+        ? ` The market data shows no dividend of ${symbol} with this ex-date.`
+        : ` The market data shows no dividend of ${symbol} with this ex-date; it shows one with the ex-date ${others}.`
       : dataGross === gross
         ? ""
-        : text.say(
-            ` The market data gives ${formatPrice(data.perShare ?? 0)} per share, ${formatUsd(dataGross)} before tax on these shares.`,
-            `市场数据给出的是每股 ${formatPrice(data.perShare ?? 0)}，这些股份税前合计 ${formatUsd(dataGross)}。`,
-          );
+        : ` The market data gives ${formatPrice(data.perShare ?? 0)} per share, ${formatUsd(dataGross)} before tax on these shares.`;
   return {
-    summary: text.dividend(symbol, exDate, {
+    summary: tradeLogText.dividend(symbol, exDate, {
       gross,
       tax,
       net: roundCents(gross - tax),
     }),
     rationale:
-      text.say(
-        `${String(shares)} shares held at the open of ${exDate}, ${formatPrice(perShare)} per share. Received on ${receivedOn}.`,
-        `除息日 ${exDate} 开盘时持有 ${String(shares)} 股，每股 ${formatPrice(perShare)}。到账日期 ${receivedOn}。`,
-      ) + dataNote,
+      `${String(shares)} shares held at the open of ${exDate}, ${formatPrice(perShare)} per share. Received on ${receivedOn}.` +
+      dataNote,
     note: `${String(shares)} × ${formatPrice(perShare)}`,
   };
 }
@@ -235,7 +220,6 @@ export async function recordDividend(
     gross,
     tax,
     receivedOn,
-    language = "zh",
     now = new Date(),
   }: RecordDividendInput,
 ): Promise<{ cashEntryId: string }> {
@@ -252,7 +236,6 @@ export async function recordDividend(
       throw new DeskError(409, ALREADY_RECORDED);
     }
     const line = dividendLine(
-      language,
       { symbol, exDate, gross, tax, receivedOn },
       await dividendBasisOf(tx, { symbol, exDate, today }),
     );

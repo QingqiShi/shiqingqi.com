@@ -1,7 +1,6 @@
 import type { createSdkMcpServer } from "@anthropic-ai/claude-agent-sdk";
 import type { HarnessValues } from "@tuja/agent-harness/types";
 import type { PromptPart } from "#src/fund/runner/transcript-entry.ts";
-import type { ReportLanguage } from "#src/fund/trade-log/say-in.ts";
 import type { SourceProvider } from "#src/research/types.ts";
 import type { LogsFolder } from "./logs-folder.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
@@ -83,7 +82,6 @@ export interface TeamOptions {
   files: FolderSync;
   /** Writes the `logs/` folder again when the message log or the orders change. */
   logs: LogsFolder;
-  language: ReportLanguage;
   /** What this runner process did, for `logs/metrics/<key>.json`. */
   metrics: ProcessMetricsLog;
   log: (line: string) => void;

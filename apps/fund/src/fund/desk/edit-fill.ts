@@ -6,7 +6,6 @@ import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { roundCents } from "../ledger/round-cents.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Fill, Order } from "../types.ts";
 import { DeskError } from "./desk-error.ts";
@@ -57,13 +56,11 @@ export async function editFill(
   {
     fillId,
     note,
-    language = "zh",
     now = new Date(),
     ...entered
   }: FillValues & {
     fillId: string;
     note?: string;
-    language?: ReportLanguage;
     now?: Date;
   },
 ): Promise<void> {
@@ -81,14 +78,14 @@ export async function editFill(
     await leaveNote(tx, { orderId: order.id, note, now });
     await tx
       .update(tradeLogEntries)
-      .set(fillLine(language, order, units, values))
+      .set(fillLine(order, units, values))
       .where(eq(tradeLogEntries.entryKey, entryKey.fill(fill.id)));
     if (
       values.quantity !== fill.quantity ||
       values.filledOn !== fill.filledOn
     ) {
       await checkBook(tx);
-      await rewriteBookLines(tx, { language, today });
+      await rewriteBookLines(tx, { today });
     }
   });
 }

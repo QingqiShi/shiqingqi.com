@@ -5,7 +5,6 @@ import { reminders } from "../fund-schema.ts";
 import { appendToMessageLog } from "../message-log/append-to-message-log.ts";
 import { ServerError, requireText } from "../server-error.ts";
 import { lockTeamSession } from "../team-sessions/lock-team-session.ts";
-import { sayIn, type ReportLanguage } from "../trade-log/say-in.ts";
 import type { Reminder } from "../types.ts";
 
 /** The kind of message log entry that records which agent cancelled a reminder in a team session. */
@@ -26,7 +25,7 @@ export async function cancelReminder(
   }: {
     id: string;
     note: string;
-    by?: { agentId: string; teamSessionId: string; language: ReportLanguage };
+    by?: { agentId: string; teamSessionId: string };
   },
 ): Promise<Reminder> {
   const closeNote = requireText(note, "note that says why");
@@ -59,11 +58,10 @@ export async function cancelReminder(
       .where(eq(reminders.id, id))
       .returning();
     if (by !== undefined) {
-      const say = sayIn(by.language);
       await appendToMessageLog(tx, by.teamSessionId, {
         agent: by.agentId,
         kind: REMINDER_CANCELLED,
-        body: `${reminder.body}\n\n${say("Why", "原因")}: ${closeNote}`,
+        body: `${reminder.body}\n\nWhy: ${closeNote}`,
       });
     }
     return row;

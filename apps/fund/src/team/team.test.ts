@@ -145,13 +145,12 @@ describe("Team", () => {
         server,
         logs: new LogsFolder(server, folders, pm.id, roster.nameOf, () => {}),
         log: () => {},
-        language: "zh",
       },
       pm.id,
       error,
     );
     expect(server.interruptNote).toBe(
-      pmUnavailableNote("error_during_execution: down", "zh"),
+      pmUnavailableNote("error_during_execution: down"),
     );
   });
 

@@ -77,7 +77,7 @@ export function ChatLine({
   if (!BUBBLES.has(line.kind) || look === undefined) {
     const starts = line.kind === "opened" || line.kind === "resumed";
     const readable = !starts && !isEmptyBody(line.body);
-    // The server wrote the body of these in the team's language, which may not be the reader's.
+    // The server wrote the body of these in English, which may not be the reader's language.
     const kindOnly = starts || line.kind === "closed";
     const label = kindOnly
       ? `${time} · ${kindName(line.kind)}`

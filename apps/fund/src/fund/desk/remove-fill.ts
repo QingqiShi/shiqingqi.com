@@ -5,7 +5,6 @@ import { fills, tradeLogEntries } from "../fund-schema.ts";
 import { checkBook } from "../ledger/check-book.ts";
 import { lockBook } from "../ledger/lock-book.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { fillForUpdate } from "./edit-fill.ts";
 import { entryKey } from "./entry-key.ts";
@@ -19,11 +18,7 @@ import { rewriteBookLines } from "./rewrite-book-lines.ts";
  */
 export async function removeFill(
   db: FundDb,
-  {
-    fillId,
-    language = "zh",
-    now = new Date(),
-  }: { fillId: string; language?: ReportLanguage; now?: Date },
+  { fillId, now = new Date() }: { fillId: string; now?: Date },
 ): Promise<void> {
   const today = exchangeDate(now, MARKET_TIME_ZONE);
   await runTransaction(db, async (tx) => {
@@ -35,6 +30,6 @@ export async function removeFill(
     await tx.delete(fills).where(eq(fills.id, fill.id));
     await settleOrder(tx, order, { now });
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
   });
 }

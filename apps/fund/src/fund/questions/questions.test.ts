@@ -49,7 +49,6 @@ async function call(
       secret: SECRET,
       db: () => db,
       provider: () => provider,
-      language: "en",
       now: () => clock,
     },
   );

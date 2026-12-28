@@ -138,7 +138,6 @@ export async function openTeam(
       roster.nameOf,
       () => {},
     ),
-    language: "en",
     metrics: new ProcessMetricsLog(DATE),
     log: () => {},
   });

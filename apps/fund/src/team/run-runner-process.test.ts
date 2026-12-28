@@ -3,12 +3,12 @@ import { startFailureReason } from "./run-runner-process.ts";
 import { ServerDenied } from "./server-client.ts";
 
 describe("startFailureReason", () => {
-  it("says a denied open in the report language", () => {
+  it("says why the server denied the start", () => {
     const denied = new ServerDenied("open_team_session", 403, {
       error: { code: "unknown_agent", message: "…" },
     });
-    expect(startFailureReason(denied, [], "zh")).toBe(
-      "系统拒绝开始工作（403 unknown_agent）。",
+    expect(startFailureReason(denied, [])).toBe(
+      "The system denied the start of a team session (403 unknown_agent).",
     );
   });
 
@@ -16,7 +16,6 @@ describe("startFailureReason", () => {
     const reason = startFailureReason(
       new Error("ENOENT: agent-home with secret-value-123"),
       ["secret-value-123"],
-      "en",
     );
     expect(reason).toBe(
       "The runner process failed before a team session began: ENOENT: agent-home with …",

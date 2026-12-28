@@ -195,7 +195,6 @@ async function main() {
       },
       files,
       logs,
-      language: "en",
       metrics,
       log,
     });
@@ -212,7 +211,6 @@ async function main() {
           usage,
           log,
           metrics,
-          language: "en",
           agents: team,
         }),
         limit,

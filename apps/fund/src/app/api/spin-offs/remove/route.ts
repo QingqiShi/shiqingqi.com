@@ -4,7 +4,6 @@ import { getFundDb } from "#src/db/get-fund-db.ts";
 import { deskDenied } from "#src/fund/desk/desk-denied.ts";
 import { DeskError } from "#src/fund/desk/desk-error.ts";
 import { removeSpinOff } from "#src/fund/desk/remove-spin-off.ts";
-import { reportLanguageFromEnv } from "#src/fund/trade-log/say-in.ts";
 
 const ticker = z
   .string()
@@ -24,7 +23,6 @@ export async function POST(request: Request) {
     try {
       await removeSpinOff(getFundDb(), {
         ...body,
-        language: reportLanguageFromEnv(process.env.FUND_REPORT_LANGUAGE),
       });
     } catch (error) {
       if (error instanceof DeskError) return deskDenied(error);

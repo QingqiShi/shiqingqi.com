@@ -60,7 +60,6 @@ async function call(tool: string, input: unknown, teamSessionId?: string) {
       secret: SECRET,
       db: () => db,
       provider: () => provider,
-      language: "en",
       now: () => clock,
     },
   );

@@ -2,7 +2,6 @@ import { and, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { confirmedSplits, tradeLogEntries } from "../fund-schema.ts";
 import type { UnconfirmedSplit } from "../ledger/unconfirmed-splits.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { entryKey } from "./entry-key.ts";
 import { storeSplitAnswer } from "./record-split.ts";
 
@@ -16,16 +15,11 @@ import { storeSplitAnswer } from "./record-split.ts";
  */
 export async function confirmNoSplit(
   tx: FundDb,
-  {
-    split,
-    language,
-    now,
-  }: { split: UnconfirmedSplit; language: ReportLanguage; now: Date },
+  { split, now }: { split: UnconfirmedSplit; now: Date },
 ): Promise<void> {
   const line = await storeSplitAnswer(tx, split, {
     cashUsd: 0,
     notAtBroker: true,
-    language,
     now,
   });
   await tx.insert(tradeLogEntries).values({

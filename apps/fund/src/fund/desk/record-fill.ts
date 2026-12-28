@@ -22,7 +22,6 @@ import {
 } from "../orders/order-units.ts";
 import { reachedDesk } from "../orders/reached-desk.ts";
 import { statusNow } from "../orders/status-now.ts";
-import type { ReportLanguage } from "../trade-log/say-in.ts";
 import { tradeLogText } from "../trade-log/trade-log-text.ts";
 import { TRADING_TERMS, MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order } from "../types.ts";
@@ -46,7 +45,6 @@ export interface RecordFillInput {
   note?: string;
   /** The ids of the order's fills that the form showed when it opened. */
   seen?: readonly string[];
-  language?: ReportLanguage;
   now?: Date;
 }
 
@@ -248,25 +246,19 @@ export async function cancelDate(
 
 /** A note for a fill that covers only part of the order, in the share units of the fill's date. */
 function partialNote(
-  language: ReportLanguage,
   order: Pick<Order, "quantity">,
   quantity: number,
 ): string | null {
   if (quantity >= order.quantity) return null;
-  return tradeLogText(language).say(
-    `A part of the order: ${formatShares(quantity)} of its ${formatShares(order.quantity)} shares.`,
-    `订单的一部分：${formatShares(order.quantity)} 股中的 ${formatShares(quantity)} 股。`,
-  );
+  return `A part of the order: ${formatShares(quantity)} of its ${formatShares(order.quantity)} shares.`;
 }
 
 /** The trade log entry for a fill, built from the order in the share units of the fill's date (`checkFill`) and the values the user entered. */
 export function fillLine(
-  language: ReportLanguage,
   stored: Order,
   units: Pick<OrderUnits, "quantity" | "limitPrice">,
   { quantity, price, fee, filledOn }: FillValues,
 ): { date: string; summary: string; rationale: string } {
-  const text = tradeLogText(language);
   const order = {
     ...stored,
     quantity: units.quantity,
@@ -274,16 +266,13 @@ export function fillLine(
   };
   return {
     date: filledOn,
-    summary: text.filled(order, quantity, price, fee, filledOn),
+    summary: tradeLogText.filled(order, quantity, price, fee, filledOn),
     rationale: [
-      text.say(
-        `Limit ${formatPrice(order.limitPrice)}, filled at ${formatPrice(price)}, commission ${formatUsd(fee)}.`,
-        `限价 ${formatPrice(order.limitPrice)}，成交价 ${formatPrice(price)}，手续费 ${formatUsd(fee)}。`,
-      ),
-      partialNote(language, order, quantity) ?? "",
+      `Limit ${formatPrice(order.limitPrice)}, filled at ${formatPrice(price)}, commission ${formatUsd(fee)}.`,
+      partialNote(order, quantity) ?? "",
       order.rationale === null
         ? ""
-        : `**${text.whyPlaced}**\n\n${order.rationale}`,
+        : `**${tradeLogText.whyPlaced}**\n\n${order.rationale}`,
     ]
       .filter(Boolean)
       .join("\n\n"),
@@ -429,7 +418,6 @@ export async function recordFill(
     filledOn,
     note,
     seen,
-    language = "zh",
     now = new Date(),
   }: RecordFillInput,
 ): Promise<{ fillId: string; symbol: string }> {
@@ -484,10 +472,10 @@ export async function recordFill(
       entryKey: entryKey.fill(fill.id),
       // The line quotes the order's rationale, so it is the former team's when the order is.
       archived: order.archived,
-      ...fillLine(language, order, units, values),
+      ...fillLine(order, units, values),
     });
     await checkBook(tx);
-    await rewriteBookLines(tx, { language, today });
+    await rewriteBookLines(tx, { today });
     return { fillId: fill.id, symbol: order.symbol };
   });
 }

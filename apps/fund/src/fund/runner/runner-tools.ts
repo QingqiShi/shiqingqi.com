@@ -105,7 +105,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
           role: agent.role,
           name: agent.name ?? agent.id,
         })),
-        language: ctx.language,
         dailyStartAt:
           input.dailyStartAt === undefined
             ? undefined
@@ -133,7 +132,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
         minutes: input.minutes,
         usage: input.usage ?? null,
         unsolved: input.unsolved,
-        language: ctx.language,
         now: ctx.now,
       }),
     { teamSession: "required" },
@@ -334,7 +332,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
             : {
                 agentId: agentOf(ctx).id,
                 teamSessionId: ctx.teamSession.id,
-                language: ctx.language,
               },
       }),
   ),
@@ -388,7 +385,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
     async (ctx, input) => {
       const entries = await getTradeLog(ctx.db, input, {
         now: ctx.now,
-        language: ctx.language,
       });
       return { entries: entries.map(lineWithoutFormerTeamText) };
     },
@@ -485,7 +481,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
               {
                 pm: agentOf(ctx),
                 teamSessionId: teamSessionOf(ctx).id,
-                language: ctx.language,
                 now: ctx.now,
                 ...input,
               },
@@ -503,7 +498,6 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
       const order = await cancelOrder(ctx.db, {
         pm: agentOf(ctx),
         teamSessionId: teamSessionOf(ctx).id,
-        language: ctx.language,
         now: ctx.now,
         ...input,
       });
