@@ -140,6 +140,26 @@ function aView(name: string, extra: Record<string, unknown> = {}) {
       viewLink("replacement", "conclusion"),
       viewLink("grid-limits", "conclusion"),
     ],
+    lines: [
+      {
+        name: "Savings",
+        title: "Electric boats are cheaper to run",
+        story: "Batteries cost less each year, so operators change boats.",
+        steps: ["battery-prices", "replacement"],
+      },
+      {
+        name: "Chargers",
+        title: "Ports are slow to add chargers",
+        story: "A port waits years for a stronger grid connection.",
+        steps: ["grid-limits"],
+      },
+    ],
+    ifWrong: {
+      title: "Operators keep their diesel boats",
+      story: "Diesel gets so cheap that the savings are gone.",
+      steps: [viewStep("cheap-diesel", { push: "down" })],
+      links: [viewLink("cheap-diesel", "conclusion")],
+    },
     weakest: { step: "replacement", why: "Ports may not have the chargers." },
     weighing: "Fuel savings outweigh the wait for chargers.",
     signals: [
@@ -449,6 +469,40 @@ describe("views", () => {
         ],
       }),
     ).toContain("names the view no-such-view");
+  });
+
+  it("keeps the lines of a map, and refuses one that does not reach the conclusion on its own steps or leaves a step out", async () => {
+    const view = aView("electric-ferries");
+    const [savings, chargers] = view.lines;
+    const written = await call("write_view", view);
+    expect(written.body).toMatchObject({
+      reasoning: {
+        lines: [{ steps: ["battery-prices", "replacement"] }, chargers],
+        ifWrong: { title: view.ifWrong.title },
+      },
+    });
+
+    const refused = async (change: Record<string, unknown>) =>
+      JSON.stringify((await call("write_view", { ...view, ...change })).body);
+    expect(
+      await refused({
+        lines: [
+          { ...savings, steps: ["battery-prices"] },
+          { ...chargers, steps: ["grid-limits", "replacement"] },
+        ],
+      }),
+    ).toContain("do not: battery-prices");
+    expect(await refused({ lines: [savings, savings] })).toContain(
+      "in none: grid-limits",
+    );
+    expect(
+      await refused({
+        ifWrong: {
+          ...view.ifWrong,
+          links: [viewLink("cheap-diesel", "replacement")],
+        },
+      }),
+    ).toContain("names replacement");
   });
 
   it("denies a case whose edge is a view when it names no view", async () => {

@@ -3,7 +3,12 @@ import "server-only";
 import { getFundDb } from "#src/db/get-fund-db.ts";
 import { fundBlobStore } from "#src/fund/blobs/fund-blob-store.ts";
 import { needsNoTranslation } from "./split-for-translation.ts";
-import { readStored, translationKey } from "./translate-team-texts.ts";
+import { hasWords } from "./translate-map-texts.ts";
+import {
+  mapTextKey,
+  readStored,
+  translationKey,
+} from "./translate-team-texts.ts";
 
 /** Each string in `value` that a page in Chinese translates. */
 export function textsToTranslate(value: unknown): Set<string> {
@@ -37,14 +42,36 @@ export async function loadTeamTextSeed(
   if (locale !== "zh") return {};
   const texts = textsToTranslate(loaded);
   if (texts.size === 0) return {};
-  const keyOf = new Map([...texts].map((text) => [translationKey(text), text]));
+  return storedOf(texts, translationKey);
+}
+
+/** The kept translation of each of `texts`, whose key `keyFor` gives. */
+async function storedOf(
+  texts: Iterable<string>,
+  keyFor: (text: string) => string,
+): Promise<Record<string, string>> {
+  const textOf = new Map([...texts].map((text) => [keyFor(text), text]));
   const stored = await readStored(getFundDb(), fundBlobStore(), [
-    ...keyOf.keys(),
+    ...textOf.keys(),
   ]);
   const seed: Record<string, string> = {};
   for (const [key, translated] of stored) {
-    const text = keyOf.get(key);
+    const text = textOf.get(key);
     if (text !== undefined) seed[text] = translated;
   }
   return seed;
+}
+
+/** What `loadTeamTextSeed` gives, for the parts of a view's map and for `MapTextSeed`. */
+export async function loadMapTextSeed(
+  locale: SupportedLocale,
+  texts: readonly string[],
+): Promise<Record<string, string>> {
+  if (locale !== "zh") return {};
+  return {
+    ...Object.fromEntries(
+      texts.filter((text) => !hasWords(text)).map((text) => [text, text]),
+    ),
+    ...(await storedOf(texts.filter(hasWords), mapTextKey)),
+  };
 }

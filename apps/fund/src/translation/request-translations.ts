@@ -1,5 +1,7 @@
 import {
   MAX_CHARACTERS_PER_REQUEST,
+  MAX_MAP_CHARACTERS_PER_REQUEST,
+  MAX_MAP_TEXTS_PER_REQUEST,
   MAX_TEXTS_PER_REQUEST,
 } from "./max-texts-per-request.ts";
 
@@ -8,11 +10,17 @@ export type Entry =
   | { state: "translated"; text: string }
   | { state: "failed" };
 
-/** Every text this page asked for, kept until the page reloads, so that a screen opened again shows its translation at once. */
+/** The name of the view whose map a text is part of, or null for any other text. */
+type MapOf = string | null;
+
+export const entryKey = (text: string, mapOf: MapOf) =>
+  JSON.stringify([mapOf, text]);
+
+/** Every text this page asked for, by `entryKey`, kept until the page reloads, so that a screen opened again shows its translation at once. */
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let snapshot: ReadonlyMap<string, Entry> = new Map();
-let waiting: string[] = [];
+let waiting = new Map<MapOf, string[]>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function changed() {
@@ -33,15 +41,17 @@ export function getEntries(): ReadonlyMap<string, Entry> {
 }
 
 /** Splits the texts into requests within the route's limits. A text longer than the limit goes alone. */
-function batches(texts: string[]): string[][] {
+function batches(
+  texts: string[],
+  [most, mostCharacters]: readonly [texts: number, characters: number],
+): string[][] {
   const result: string[][] = [];
   let batch: string[] = [];
   let characters = 0;
   for (const text of texts) {
     if (
       batch.length > 0 &&
-      (batch.length === MAX_TEXTS_PER_REQUEST ||
-        characters + text.length > MAX_CHARACTERS_PER_REQUEST)
+      (batch.length === most || characters + text.length > mostCharacters)
     ) {
       result.push(batch);
       batch = [];
@@ -54,13 +64,13 @@ function batches(texts: string[]): string[][] {
   return result;
 }
 
-async function send(texts: string[]) {
+async function send({ texts, mapOf }: Batch) {
   let translations: (string | null)[] = [];
   try {
     const response = await fetch("/api/translations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texts }),
+      body: JSON.stringify({ texts, view: mapOf ?? undefined }),
     });
     if (response.ok) {
       const body = (await response.json()) as {
@@ -74,7 +84,7 @@ async function send(texts: string[]) {
   texts.forEach((text, index) => {
     const translated = translations[index];
     entries.set(
-      text,
+      entryKey(text, mapOf),
       typeof translated === "string"
         ? { state: "translated", text: translated }
         : { state: "failed" },
@@ -85,7 +95,11 @@ async function send(texts: string[]) {
 
 /** Requests in flight at most, so that a page with many texts does not start every model call at once. */
 const REQUESTS_AT_ONCE = 3;
-const queued: string[][] = [];
+interface Batch {
+  texts: string[];
+  mapOf: MapOf;
+}
+const queued: Batch[] = [];
 let inFlight = 0;
 
 function sendNext() {
@@ -102,19 +116,33 @@ function sendNext() {
 
 function flush() {
   flushTimer = null;
-  queued.push(...batches(waiting));
-  waiting = [];
+  for (const [mapOf, texts] of waiting) {
+    const limits =
+      mapOf === null
+        ? ([MAX_TEXTS_PER_REQUEST, MAX_CHARACTERS_PER_REQUEST] as const)
+        : ([
+            MAX_MAP_TEXTS_PER_REQUEST,
+            MAX_MAP_CHARACTERS_PER_REQUEST,
+          ] as const);
+    queued.push(
+      ...batches(texts, limits).map((batch) => ({ texts: batch, mapOf })),
+    );
+  }
+  waiting = new Map();
   sendNext();
 }
 
 /** Asks for the translation of each text that has none and is not on its way, together with the other texts the page asks for in the same moment. A text whose translation failed is asked for again. */
-export function requestTranslations(texts: readonly string[]) {
+export function requestTranslations(
+  texts: readonly { text: string; mapOf: MapOf }[],
+) {
   let added = false;
-  for (const text of texts) {
-    const state = entries.get(text)?.state;
+  for (const { text, mapOf } of texts) {
+    const key = entryKey(text, mapOf);
+    const state = entries.get(key)?.state;
     if (state === "translated" || state === "translating") continue;
-    entries.set(text, { state: "translating" });
-    waiting.push(text);
+    entries.set(key, { state: "translating" });
+    waiting.set(mapOf, [...(waiting.get(mapOf) ?? []), text]);
     added = true;
   }
   if (!added) return;

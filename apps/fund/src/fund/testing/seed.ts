@@ -251,6 +251,7 @@ export const seed = {
               id: "running-costs",
               label: "[made-up] Electric ovens run cheaper",
               area: "Energy",
+              figure: "-30%",
               step: "[made-up] Electric ovens cost less to run.",
               evidence: "[made-up] A survey of bakery power bills.",
               kind: "fact",
@@ -261,6 +262,7 @@ export const seed = {
               id: "replacement",
               label: "[made-up] Bakeries replace ovens",
               area: "Bakeries",
+              figure: null,
               step: "[made-up] Bakeries replace ovens once running costs cross.",
               evidence: "[made-up] The survey's payback times.",
               kind: "judgement",
@@ -280,6 +282,16 @@ export const seed = {
               how: "[made-up] Each new oven is electric.",
             },
           ],
+          lines: [
+            {
+              name: "Costs",
+              title: "[made-up] Electric ovens pay for themselves",
+              story:
+                "[made-up] They cost less to run, so a bakery saves enough to buy one.",
+              steps: ["running-costs", "replacement"],
+            },
+          ],
+          ifWrong: null,
           weakest: {
             step: "replacement",
             from: null,

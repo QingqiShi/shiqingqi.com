@@ -21,6 +21,7 @@ import { teamFolders } from "#src/team/team-folders.ts";
 import { TEAM_SKILLS } from "#src/team/team-skills.ts";
 import { workTools } from "#src/team/work-tools.ts";
 import { zodShape } from "#src/team/zod-shape.ts";
+import { mapTranslationPrompt } from "#src/translation/translate-map-texts.ts";
 import {
   TRANSLATION_MODEL_ID,
   translationPrompt,
@@ -214,7 +215,7 @@ export function harnesses(): AgentHarness[] {
         key: harnessKeys.model,
         options: [TRANSLATION_MODEL_ID],
       },
-      prompt: translationPrompt,
+      prompt: [...translationPrompt, ...mapTranslationPrompt],
       tools: [],
       skills: [],
       subagents: [],

@@ -15,6 +15,7 @@ import {
   putStartingDeposit,
 } from "../testing/put-starting-deposit.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
+import { rehearsalView } from "./rehearsal-view.ts";
 import {
   openedSchema,
   rehearseSessions,
@@ -277,64 +278,7 @@ async function main() {
   const view = "new-markets";
   ok(
     `write_view ${view}`,
-    await call(
-      "write_view",
-      {
-        name: view,
-        title: `${MARK} New products bring new revenue`,
-        status: "held",
-        claim: `${MARK} New products bring a quarter of revenue within three years.`,
-        marketBelieves: `${MARK} Prices imply growth at the rate of the economy.`,
-        steps: [
-          {
-            id: "research",
-            label: "[no model] Research spending rises",
-            area: "Companies",
-            step: `${MARK} Research spending rises each year.`,
-            evidence: `${MARK} The annual reports.`,
-            kind: "fact",
-            push: "up",
-          },
-          {
-            id: "new-buyers",
-            label: "[no model] New buyers order",
-            area: "Customers",
-            step: `${MARK} The new products reach new buyers.`,
-            evidence: `${MARK} Early orders.`,
-            kind: "judgement",
-            push: "up",
-          },
-        ],
-        links: [
-          {
-            from: "research",
-            to: "new-buyers",
-            how: `${MARK} The spending goes to products for other uses.`,
-          },
-          {
-            from: "new-buyers",
-            to: "conclusion",
-            how: `${MARK} Their orders are new revenue.`,
-          },
-        ],
-        weakest: {
-          step: "new-buyers",
-          why: `${MARK} New buyers may not come.`,
-        },
-        weighing: `${MARK} Nothing keeps the new products from selling.`,
-        signals: [
-          {
-            signal: `${MARK} New product revenue below 5% next year`,
-            checkBy: addDays(date, 120),
-          },
-        ],
-        checkOn: addDays(date, 3 * 365),
-        confidence: 0.6,
-        counterCase: `${MARK} Most launches fail.`,
-        counterAnswer: `${MARK} These sell to existing customers.`,
-      },
-      "pm",
-    ),
+    await call("write_view", rehearsalView(view, date, MARK), "pm"),
   );
   const conclusion = `${MARK} The fund owns ${symbol} because its new products reach buyers it never had, and most investors have not noticed yet.`;
   const writeCase = (bear: boolean, sentence = conclusion) =>

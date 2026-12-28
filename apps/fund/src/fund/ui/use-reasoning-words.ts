@@ -26,6 +26,8 @@ export function useReasoningWords(viewName: string) {
     push,
     weakest: t({ en: "Weakest point", zh: "最薄弱的一环" }),
     conclusion: t({ en: "Conclusion", zh: "结论" }),
+    /** The end of the map of what would turn the conclusion round. */
+    instead: t({ en: "If this happens", zh: "如果这样，结论就变成" }),
     why: t({ en: "Why it happens", zh: "为什么会这样" }),
     next: t({ en: "What follows", zh: "接着会怎样" }),
     evidence: t({ en: "Evidence", zh: "依据" }),

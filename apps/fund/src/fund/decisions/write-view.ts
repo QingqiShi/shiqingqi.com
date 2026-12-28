@@ -124,7 +124,9 @@ async function requireNamedViews(
   db: FundDb,
   { name, reasoning }: ReturnType<typeof readView>,
 ) {
-  const named = reasoning.steps.flatMap(({ view }) => view ?? []);
+  const named = [reasoning, reasoning.ifWrong].flatMap(
+    (map) => map?.steps.flatMap(({ view }) => view ?? []) ?? [],
+  );
   const known = await currentViewsOf(db, named);
   for (const view of named) {
     if (view === name || !known.has(view)) {

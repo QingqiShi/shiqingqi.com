@@ -1,6 +1,6 @@
 import {
   CONCLUSION,
-  type Reasoning,
+  type CauseMap,
   type ReasoningLink,
   type ReasoningStep,
   type WeakestPoint,
@@ -13,21 +13,26 @@ export interface LinkedStep {
   isWeakest: boolean;
 }
 
+/** A map that a page shows: that of a view, or that of what would turn it round, which has no weakest point. */
+export interface ShownMap extends CauseMap {
+  weakest: WeakestPoint | null;
+}
+
 interface HasWeakest {
-  weakest: Pick<WeakestPoint, "from" | "step">;
+  weakest: Pick<WeakestPoint, "from" | "step"> | null;
 }
 
 export const isWeakestLink = (
   { weakest }: HasWeakest,
   { from, to }: Pick<ReasoningLink, "from" | "to">,
-) => weakest.from === from && weakest.step === to;
+) => weakest !== null && weakest.from === from && weakest.step === to;
 
 export const isWeakestStep = ({ weakest }: HasWeakest, id: string) =>
-  weakest.from === null && weakest.step === id;
+  weakest !== null && weakest.from === null && weakest.step === id;
 
 /** What causes a step, and what it causes, in the order of the links. */
 export function linksOfStep(
-  reasoning: Reasoning,
+  reasoning: ShownMap,
   id: string,
 ): { causes: LinkedStep[]; effects: LinkedStep[] } {
   const { steps, links } = reasoning;
