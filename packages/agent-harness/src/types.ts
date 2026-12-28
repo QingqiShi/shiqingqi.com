@@ -18,6 +18,8 @@ export interface HarnessChoice {
 
 export interface PromptSection extends HarnessText {
   title: Label;
+  /** When the agent reads this section, for a section that the code can leave out. The user sees it, and cannot learn it from anywhere else. */
+  condition?: Label;
   /** The `{{name}}` that this section fills in, with `before` in front of it, when it stands inside another section and not on its own. */
   insertedAs?: { name: string; before: string };
 }

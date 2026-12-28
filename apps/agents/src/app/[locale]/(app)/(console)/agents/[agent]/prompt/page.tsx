@@ -35,8 +35,12 @@ export default async function Page({
     <>
       <PageHeader size="sm" title={heading} />
       <List>
-        {agent.prompt.map(({ key, title }) => (
-          <PartRow key={key} href={hrefOf(partOfKey(key))}>
+        {agent.prompt.map(({ key, title, condition }) => (
+          <PartRow
+            key={key}
+            href={hrefOf(partOfKey(key))}
+            detail={condition?.[locale]}
+          >
             {title[locale]}
           </PartRow>
         ))}
