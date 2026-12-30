@@ -167,8 +167,7 @@ export const seed = {
       decision === "own"
         ? {
             marketBelieves: "[made-up] The market believes sales will fall.",
-            whyWrong: "[made-up] Orders already booked say they will rise.",
-            edgeKind: "fact" as const,
+            bet: "[made-up] Sales will rise, because the orders are already booked.",
             proof: "[made-up] The next quarterly report.",
             proofBy: "2027-06-30",
             wrongIf: [

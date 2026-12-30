@@ -67,8 +67,7 @@ function ownCase(symbol: string, extra: Record<string, unknown> = {}) {
     symbol,
     conclusion: `${symbol} has more orders than most investors think.`,
     marketBelieves: `The market believes ${symbol}'s orders peaked this year.`,
-    whyWrong: "Signed contracts already cover next year's output.",
-    edgeKind: "fact",
+    bet: "Orders will grow again, because signed contracts already cover next year's output.",
     proof: "The third-quarter report shows the backlog.",
     proofBy: "2026-11-15",
     wrongIf: [{ condition: "Backlog falls below 2 billion", checkBy: null }],
@@ -503,14 +502,6 @@ describe("views", () => {
         },
       }),
     ).toContain("names replacement");
-  });
-
-  it("denies a case whose edge is a view when it names no view", async () => {
-    const denied = await call(
-      "write_own_case",
-      ownCase("ACME", { edgeKind: "view" }),
-    );
-    expect(errorCode(denied.body)).toBe("view_edge_without_view");
   });
 
   it("scores a view version once, and not before its check date", async () => {

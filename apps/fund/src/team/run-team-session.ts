@@ -17,7 +17,6 @@ import {
   questionsLine,
   scoreboardLines,
   viewsLine,
-  SESSION_WORK,
   type OpeningFacts,
 } from "./load-opening-facts.ts";
 import type { LogsFolder } from "./logs-folder.ts";
@@ -32,7 +31,6 @@ import type { MessageLogLine } from "./on-message-log-file.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
 import { earlierToday, earlierWork, RESUME_LINE } from "./resume-line.ts";
 import type { Roster, TeamAgent } from "./roster.ts";
-import { screenParagraphs } from "./screen-paragraphs.ts";
 import type { ServerClient } from "./server-client.ts";
 import {
   ownPrefix,
@@ -273,13 +271,12 @@ function setBackLines(opened: Opened, agent: TeamAgent): string[] {
 /**
  * The PM's first message in a runner process: the date and time, the
  * fund's goal, the scoreboard, the views held, what changed since the
- * previous session began, the planned sessions, the open questions, the fund's screen, the holdings with no case and
- * the cases with no conclusion, the session's work, and the set-back files. It gives no shares, values or
- * weights of the fund in any stock.
+ * previous session began, the planned sessions, the open questions, the
+ * holdings with no case, and the set-back files. It gives no shares, values
+ * or weights of the fund in any stock.
  */
 export function openingMessage(
   facts: OpeningFacts,
-  screen: readonly string[],
   at: Date,
   setBack: readonly string[] = [],
 ): string {
@@ -299,9 +296,7 @@ export function openingMessage(
       : `What changed since the previous session began (${longInstant(new Date(facts.previousSessionBegan))}):\n${changes.length === 0 ? "- Nothing that needs you." : bullets(changes)}`,
     ...(planned === undefined ? [] : [planned]),
     questionsLine(facts),
-    ...screen,
     ...leftOpenLines(facts),
-    SESSION_WORK,
     ...setBack,
   ].join("\n\n");
 }
@@ -348,23 +343,11 @@ export async function runTeamSession(
       ),
     };
     await agents.open();
-    const [facts, screen] = await Promise.all([
-      loadOpeningFacts(server, pm.id),
-      server.must("get_screen", {}, pm.id),
-    ]);
-    const at = server.now();
+    const facts = await loadOpeningFacts(server, pm.id);
     agents.noteFor(
       pm.id,
       paragraphs(
-        openingMessage(
-          facts,
-          await screenParagraphs(screen, {
-            dir: deps.folders.research,
-            ranAt: at,
-          }),
-          at,
-          setBackLines(opened, pm),
-        ),
+        openingMessage(facts, server.now(), setBackLines(opened, pm)),
         ...(agents.started(pm.id)
           ? [RESUME_LINE, earlierToday(agents.messageLog(), pm)]
           : []),

@@ -22,7 +22,7 @@ const actionSchema = z.union([
   z.strictObject({
     writeOwn: z.strictObject({ path: z.string().min(1), text: z.string() }),
   }),
-  /** A case of a script from before cases had a conclusion needs one added, because the server refuses a case without it. */
+  /** A script from before cases had a conclusion, or from before a case to own named its bet, needs them added, because the server refuses a case without them. */
   z.strictObject({ ownCase: RUNNER_TOOL_INPUTS.write_own_case.input }),
   z.strictObject({ watchCase: RUNNER_TOOL_INPUTS.write_watch_case.input }),
   z.strictObject({ passCase: RUNNER_TOOL_INPUTS.write_pass_case.input }),

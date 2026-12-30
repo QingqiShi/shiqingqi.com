@@ -189,9 +189,8 @@ function fileName(dir: string, at: Date): string {
 }
 
 /**
- * The fund's screen for the portfolio manager, from the answer of
- * `get_screen`, for the first message and for the answer to `get_screen`
- * alike. It saves both lists in a new file in the research folder, with the
+ * What the portfolio manager reads when it calls `get_screen`, from the
+ * server's answer. It saves both lists in a new file in the research folder, with the
  * market figures of each stock and the conditions that found them, but not
  * the reason for the conditions, which stocks the fund holds or any case,
  * because the sub-agents can read that folder. The paragraphs say what the
@@ -206,13 +205,13 @@ export async function screenParagraphs(
   const { criteria, lists } = screenSchema.parse(answer);
   if (criteria === null) {
     return [
-      "The fund's screen has no conditions yet. The fund runs the screen before every session with the conditions that you set, and saves the stocks that pass them and the stocks that moved sharply as a file. Set the conditions with write_screen, then run the screen with get_screen.",
+      "The fund's screen has no conditions yet, so it cannot run. write_screen sets them.",
     ];
   }
   const conditions = `Your conditions, set on ${criteria.writtenOn}: ${criteria.conditions.map(conditionText).join("; ")}. Your reason: ${sentence(criteria.reason)}`;
   if (lists === null) {
     return [
-      "The fund's screen could not be read for this session: the market data source did not answer it.",
+      "The fund's screen could not be read: the market data source did not answer it.",
       conditions,
     ];
   }
@@ -251,7 +250,7 @@ export async function screenParagraphs(
       ? `, with a market value above ${amount(criteria.moverMinMarketValueUsd)}`
       : "";
   return [
-    "The fund's screen of the stocks listed on the NYSE and Nasdaq. The fund runs it before every session with the conditions that you set and saves every stock that passes them as a file, whatever you decided about it before. The figures come from the market data source and are not checked, so a stock in the file has passed a filter and nothing more.",
+    "The fund's screen of the stocks listed on the NYSE and Nasdaq, run with your conditions. A stock is on its lists whatever you decided about it before. The figures come from the market data source and are not checked, so a stock on a list has passed a filter and nothing more.",
     conditions,
     listLine("Passes your conditions", lists.standing, "largest"),
     listLine(

@@ -39,10 +39,6 @@ const summaries = [
 export const toldCashView = (prompt: string) =>
   prompt.includes("Write one with write_cash_view");
 
-/** True when `prompt` is a first message that says the fund's screen has no conditions yet. */
-export const toldNoScreen = (prompt: string) =>
-  prompt.includes("The fund's screen has no conditions yet.");
-
 /** The two trading days that end on `lastDate`. */
 export function scriptedDates(lastDate: string): string[] {
   return [addTradingDays(lastDate, -1), lastDate];
@@ -64,10 +60,8 @@ type Tool = (name: string, input: Record<string, unknown>) => Promise<string>;
  * local market data source knows. `answers` keeps the messages and tool
  * answers that the checks read.
  *
- * In its first turn, told that the fund's screen has no conditions, the PM
- * sets them and runs the screen.
- *
- * Day 1, runner process 1: the PM writes a draft of a plan in the team's
+ * Day 1, runner process 1: the PM sets the screen's conditions and runs the
+ * screen. It writes a draft of a plan in the team's
  * folder and a file in its own folder. It writes a view, and a second one that it drops, and
  * has a case refused that rests on a view it does not hold. It writes a
  * case that rests on the held view, with a bear case, and places a buy that
@@ -232,9 +226,7 @@ export function scriptedPm({
       symbol,
       conclusion: `[scripted] The fund owns ${symbol} because its new products reach buyers it never had, and most investors have not noticed yet.`,
       marketBelieves: `[scripted] The market believes ${symbol}'s growth has peaked.`,
-      whyWrong:
-        "[scripted] The market gets the step new-buyers of the view wrong: its new products are not in the forecasts yet.",
-      edgeKind: "view",
+      bet: "[scripted] Its new products reach new buyers within two years, because the companies spend more on them.",
       views,
       proof: "[scripted] The next quarterly report shows the new revenue.",
       proofBy: addDays(date, 90),
@@ -271,7 +263,13 @@ export function scriptedPm({
     const { processIndex, day, turns } = now();
     const date = dates[day];
     const turn = turns.length;
-    if (turn === 1 && toldNoScreen(prompt)) {
+    const writePlan = (text: string) =>
+      tool("bash", {
+        command: bashIn(folders.files, writeCommand(teamFile, text)),
+      });
+
+    if (processIndex === PROCESS.day1Cut && turn === 1) {
+      answers.set("d1-opening", prompt);
       await tool("write_screen", {
         conditions: [
           { measure: "market_value_usd", above: 100_000_000_000 },
@@ -281,15 +279,7 @@ export function scriptedPm({
         reason:
           "[scripted] Large companies that earn well on their capital, and the large ones that moved sharply.",
       });
-      await tool("get_screen", {});
-    }
-    const writePlan = (text: string) =>
-      tool("bash", {
-        command: bashIn(folders.files, writeCommand(teamFile, text)),
-      });
-
-    if (processIndex === PROCESS.day1Cut && turn === 1) {
-      answers.set("d1-opening", prompt);
+      answers.set("screen", await tool("get_screen", {}));
       await writePlan(draftPlan);
       await tool("bash", {
         command: inOwnFolder(folders, pm.id, writeCommand(ownFile, ownText)),

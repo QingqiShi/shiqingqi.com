@@ -49,8 +49,8 @@ export function browserNote(
 
 /**
  * The portfolio manager's system prompt. It says who the portfolio manager
- * is, how this fund runs, the investor's mandate and principles, and the
- * work that this fund asks of it. What belongs to one session comes with
+ * is, how this fund runs, the investor's mandate and principles, and
+ * which way to think about its work. What belongs to one session comes with
  * that session's messages, and each tool describes itself. The runner's
  * text names no person, no repository and no site.
  */

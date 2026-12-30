@@ -61,9 +61,21 @@ export function CaseReason({ entry }: { entry: CaseRecord }) {
       {entry.marketBelieves === undefined ||
       (!isOwn && entry.marketBelieves === reason) ? null : (
         <LabelledProse
-          title={t({ en: "What the market believes", zh: "市场怎么看" })}
+          title={
+            entry.bet === undefined
+              ? t({ en: "What the market believes", zh: "市场怎么看" })
+              : t({
+                  en: "What the price assumes",
+                  zh: "现在的价格假设了什么",
+                })
+          }
         >
           {entry.marketBelieves}
+        </LabelledProse>
+      )}
+      {entry.bet === undefined ? null : (
+        <LabelledProse title={t({ en: "Our bet", zh: "我们赌什么" })}>
+          {entry.bet}
         </LabelledProse>
       )}
       {take === undefined || (!isOwn && take === reason) ? null : (

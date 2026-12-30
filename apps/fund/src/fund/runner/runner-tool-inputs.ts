@@ -216,12 +216,12 @@ export const RUNNER_TOOL_INPUTS = {
   },
   session_opening: {
     description:
-      "Returns what the portfolio manager's first message in this team session is made of, but for the fund's screen (get_screen): the scoreboard (as get_scoreboard gives it) and what changed since the previous session began. It lists the views held now, each with its confidence, and the open questions. What changed is the move of each holding and of each stock whose current case is own or watch, the versions of cases to own, the view versions and the cash views whose dates have arrived, the wrong-if conditions of current cases to own and the waiting-for conditions of current watch cases whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It also lists the planned sessions whose time came since the team last started before this session, and those that still wait. It gives no shares, values or weights of the fund in any stock.",
+      "Returns what the portfolio manager's first message in this team session is made of: the scoreboard (as get_scoreboard gives it) and what changed since the previous session began. It lists the views held now, each with its confidence, and the open questions. What changed is the move of each holding and of each stock whose current case is own or watch, the versions of cases to own, the view versions and the cash views whose dates have arrived, the wrong-if conditions of current cases to own and the waiting-for conditions of current watch cases whose dates have arrived, the signals of held views whose dates have arrived, the orders filled, cancelled or expired, and the counts of the investor's notes, the trading desk's notes, the reminders due and the splits to confirm. It also lists the planned sessions whose time came since the team last started before this session, and those that still wait. It gives no shares, values or weights of the fund in any stock.",
     input: z.strictObject({}),
   },
   session_checks: {
     description:
-      "Returns what this team session must have before it ends: the cash share at the latest close, whether it is above 10% of the net asset value, the latest check date of a cash view that is today or later, whether the fund's screen has conditions, and whether the session has a summary.",
+      "Returns what this team session must have before it ends: the cash share at the latest close, whether it is above 10% of the net asset value, the latest check date of a cash view that is today or later, and whether the session has a summary.",
     input: z.strictObject({}),
   },
   report_start_failure: {
@@ -395,8 +395,7 @@ export const RUNNER_TOOL_INPUTS = {
       symbol: z.string().min(1),
       conclusion: z.string(),
       marketBelieves: z.string(),
-      whyWrong: z.string(),
-      edgeKind: z.enum(["fact", "price", "view"]),
+      bet: z.string(),
       views: z.array(z.string()).max(3).optional(),
       proof: z.string(),
       proofBy: day,

@@ -36,12 +36,11 @@ interface CaseRecordBase {
   priceDate: string;
 }
 
-/** Why the fund owns a stock, or should buy it, and how sure the portfolio manager is. */
-export interface OwnCaseRecord extends CaseRecordBase {
+export type EdgeKind = NonNullable<InvestmentCase["edgeKind"]>;
+
+interface OwnCaseFields extends CaseRecordBase {
   decision: "own";
   marketBelieves: string;
-  whyWrong: string;
-  edgeKind: NonNullable<InvestmentCase["edgeKind"]>;
   views: string[];
   proof: string;
   proofBy: string;
@@ -54,11 +53,19 @@ export interface OwnCaseRecord extends CaseRecordBase {
   outcome: CaseOutcome | null;
 }
 
+/** Why the fund owns a stock, or should buy it, and how sure the portfolio manager is. A version from before a case named its bet says why the market is wrong instead. */
+type OwnCaseRecord = OwnCaseFields &
+  (
+    | { bet: string; whyWrong?: undefined; edgeKind?: undefined }
+    | { bet?: undefined; whyWrong: string; edgeKind: EdgeKind }
+  );
+
 /** The fields of a case to own that a watch or pass version written before each kind had its own fields carries, each only where it has a value. */
 interface EarlierCaseFields {
+  bet?: undefined;
   marketBelieves?: string;
   whyWrong?: string;
-  edgeKind?: NonNullable<InvestmentCase["edgeKind"]>;
+  edgeKind?: EdgeKind;
   proof?: string;
   proofBy?: string;
   wrongIf?: CaseCondition[];
@@ -171,7 +178,7 @@ function earlierFields(row: InvestmentCase): EarlierCaseFields {
     ...(row.marketBelieves === null
       ? {}
       : { marketBelieves: row.marketBelieves }),
-    ...(row.whyWrong === null ? {} : { whyWrong: row.whyWrong }),
+    ...(row.bet === null ? {} : { whyWrong: row.bet }),
     ...(row.edgeKind === null ? {} : { edgeKind: row.edgeKind }),
     ...(row.proof === null ? {} : { proof: row.proof }),
     ...(row.proofBy === null ? {} : { proofBy: row.proofBy }),
@@ -191,8 +198,12 @@ export function caseRecord(row: InvestmentCase): CaseRecord {
       ...baseOf(row),
       decision: "own",
       marketBelieves: required(row, row.marketBelieves, "marketBelieves"),
-      whyWrong: required(row, row.whyWrong, "whyWrong"),
-      edgeKind: required(row, row.edgeKind, "edgeKind"),
+      ...(row.edgeKind === null
+        ? { bet: required(row, row.bet, "bet") }
+        : {
+            whyWrong: required(row, row.bet, "whyWrong"),
+            edgeKind: row.edgeKind,
+          }),
       views: row.views,
       proof: required(row, row.proof, "proof"),
       proofBy: required(row, row.proofBy, "proofBy"),

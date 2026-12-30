@@ -136,8 +136,8 @@ export default async function Page({ params }: PageProps) {
           <LinkRow
             path="/research/screen"
             detail={t({
-              en: "What the daily screen looks for",
-              zh: "经理每天怎么筛选股票",
+              en: "What the manager screens stocks for",
+              zh: "经理怎么筛选股票",
             })}
           >
             {t({ en: "Screen conditions", zh: "筛选条件" })}

@@ -77,11 +77,10 @@ async function runScreen(
 }
 
 /**
- * The fund's screen for a session's first message, or for the answer to
- * `get_screen`: the portfolio manager's conditions, every stock that
- * passes them and every stock that moved sharply in the latest trading
- * session, as many as the source gives, and each stock with whether the fund
- * holds it and what the team's current case says. No stock is left out
+ * The fund's screen for the answer to `get_screen`: the portfolio manager's
+ * conditions, every stock that passes them and every stock that moved sharply
+ * in the latest trading session, as many as the source gives, and each stock
+ * with whether the fund holds it and what the team's current case says. No stock is left out
  * because the team has a case on it, and nothing records which stocks the
  * team has read. With no conditions, the source is not asked.
  */

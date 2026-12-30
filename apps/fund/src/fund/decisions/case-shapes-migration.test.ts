@@ -7,20 +7,23 @@ import { FIRST_DAY, PM, readyFund } from "../testing/ready-fund.ts";
 import { seed } from "../testing/seed.ts";
 import { inNewYork } from "../testing/set-new-york-clock.ts";
 import { trackedRecord } from "./case-record.ts";
+import { investmentCases } from "./decisions-schema.ts";
 import { loadCaseHistory } from "./load-current-cases.ts";
 import { scoreCase } from "./score-case.ts";
 
 const BEFORE = "0024_cancel_handled";
 const NOW = inNewYork(FIRST_DAY, "18:00");
 
-/** A watch case and a pass case written when one tool wrote every kind of case with the fields of a case to own; their proof and wrong-if dates have passed by `FIRST_DAY`. */
+/** A watch case and a pass case written when one tool wrote every kind of case with the fields of a case to own; their proof and wrong-if dates have passed by `FIRST_DAY`. Then a case to own, from before such a case named its bet. */
 const OLD_CASES = `
 insert into instruments (symbol, kind, name) values
   ('ACME', 'stock', 'Acme [made-up]'),
-  ('GLOBX', 'stock', 'Globex [made-up]');
+  ('GLOBX', 'stock', 'Globex [made-up]'),
+  ('INITECH', 'stock', 'Initech [made-up]');
 insert into investment_cases (symbol, version, decision, written_by, market_believes, why_wrong, edge_kind, views, proof, proof_by, wrong_if, downside_price, downside_by, base_price, base_by, upside_price, upside_by, confidence, main_risk, pass_reason, price_at_writing, price_date) values
   ('ACME', 1, 'watch', 'pm', '[made-up] Orders peaked.', '[made-up] Contracts cover next year.', 'fact', '[]', '[made-up] The next report.', '2026-05-15', '[{"condition": "[made-up] Backlog falls.", "checkBy": "2026-05-20"}]', 40, '2027-06-01', 60, '2027-06-01', 75, '2027-06-01', 0.5, 'chip-demand', null, 50, '2026-05-01'),
-  ('GLOBX', 1, 'pass', 'pm', '[made-up] Sales will grow.', null, null, '[]', '[made-up] The next report.', '2026-05-15', '[{"condition": "[made-up] Sales fall.", "checkBy": "2026-05-20"}]', 15, '2027-06-01', 20, '2027-06-01', 30, '2027-06-01', 0.4, 'rates', '[made-up] Too dear.', 20, '2026-05-01');
+  ('GLOBX', 1, 'pass', 'pm', '[made-up] Sales will grow.', null, null, '[]', '[made-up] The next report.', '2026-05-15', '[{"condition": "[made-up] Sales fall.", "checkBy": "2026-05-20"}]', 15, '2027-06-01', 20, '2027-06-01', 30, '2027-06-01', 0.4, 'rates', '[made-up] Too dear.', 20, '2026-05-01'),
+  ('INITECH', 1, 'own', 'pm', '[made-up] Growth is over.', '[made-up] The market misses the new line.', 'fact', '[]', '[made-up] The next report.', '2027-05-15', '[{"condition": "[made-up] Growth stops.", "checkBy": null}]', 15, '2027-06-01', 20, '2027-06-01', 30, '2027-06-01', 0.4, 'rates', null, 20, '2026-05-01');
 `;
 
 describe("the migration that gives each kind of case its own fields", () => {
@@ -90,6 +93,29 @@ describe("the migration that gives each kind of case its own fields", () => {
       waitingForDue: [],
       scoreboard: { judgement: { cases: { overdue: 0 } } },
     });
+  });
+
+  it("reads a case to own from before the bet with its old fields, and a new version with its bet alone", async () => {
+    await db.insert(investmentCases).values({
+      ...(await loadCaseHistory(db, "INITECH", deps))[0].row,
+      id: crypto.randomUUID(),
+      version: 2,
+      bet: "[made-up] Growth returns with the new line.",
+      edgeKind: null,
+    });
+    const [current, earlier] = (await loadCaseHistory(db, "INITECH", deps)).map(
+      trackedRecord,
+    );
+    expect(earlier).toMatchObject({
+      whyWrong: "[made-up] The market misses the new line.",
+      edgeKind: "fact",
+    });
+    expect(earlier).not.toHaveProperty("bet");
+    expect(current).toMatchObject({
+      bet: "[made-up] Growth returns with the new line.",
+    });
+    expect(current).not.toHaveProperty("whyWrong");
+    expect(current).not.toHaveProperty("edgeKind");
   });
 
   it("refuses a new watch or pass version that mixes the two forms or has neither", async () => {
