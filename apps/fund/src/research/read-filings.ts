@@ -5,6 +5,12 @@ import { readSubmissions } from "./read-submissions.ts";
 import type { SourceFailure } from "./source-failure.ts";
 import type { ResearchContext } from "./types.ts";
 
+interface FilingsLeftOut {
+  count: number;
+  newestFiledOn: string | null;
+  byForm: Record<string, number>;
+}
+
 export interface FilingsRead {
   company: Submissions["company"] & { ticker: string };
   source: string;
@@ -14,8 +20,8 @@ export interface FilingsRead {
   note: string;
   /** The forms asked for; null when none were. */
   forms: string[] | null;
-  /** The insider forms left out because no forms were asked for. */
-  insiderFormsLeftOut?: readonly string[];
+  /** The filings on insider forms in the range, left out because no forms were asked for. */
+  insiderFilingsLeftOut?: FilingsLeftOut;
   /** How many filings matched before the limit. */
   matching: number;
   /** By form, over every recent filing. */
@@ -27,10 +33,20 @@ export interface FilingsRead {
   fetchFailures?: SourceFailure[];
 }
 
+function countByForm(filings: readonly Filing[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { form } of [...filings].sort((a, b) =>
+    a.form.localeCompare(b.form),
+  )) {
+    counts[form] = (counts[form] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /**
  * The recent filings of a company with the SEC, newest first, from the
  * SEC's submissions answer, which every read fetches.
- * Without `forms`, the insider forms are left out.
+ * Without `forms`, the filings on insider forms are left out and counted.
  */
 export async function readFilings(
   context: ResearchContext,
@@ -59,20 +75,15 @@ export async function readFilings(
     ? new Set(forms.map((form) => form.trim().toUpperCase()))
     : null;
   const insider = new Set(INSIDER_FORMS);
-  const matching = filings.filter(
+  const inRange = filings.filter(
     (filing) =>
-      (wanted
-        ? wanted.has(filing.form.toUpperCase())
-        : !insider.has(filing.form)) &&
       (from === undefined || filing.filedOn >= from) &&
       (before === undefined || filing.filedOn < before),
   );
-  const formCounts: Record<string, number> = {};
-  for (const filing of [...filings].sort((a, b) =>
-    a.form.localeCompare(b.form),
-  )) {
-    formCounts[filing.form] = (formCounts[filing.form] ?? 0) + 1;
-  }
+  const matching = inRange.filter((filing) =>
+    wanted ? wanted.has(filing.form.toUpperCase()) : !insider.has(filing.form),
+  );
+  const leftOut = inRange.filter((filing) => insider.has(filing.form));
   const earliestFiledOn = filings.reduce<string | null>(
     (earliest, filing) =>
       earliest === null || filing.filedOn < earliest
@@ -85,7 +96,7 @@ export async function readFilings(
   ];
   if (!wanted) {
     notes.push(
-      "The insider forms in insiderFormsLeftOut are left out because no forms were asked for: insider_trades reads the Form 4 trades, or give forms to list them.",
+      "insiderFilingsLeftOut counts the filings on insider forms (3, 4, 5 and 144) in the same range of dates. They are not in filings or matching because no forms were asked for: insider_trades reads the Form 4 trades, or give forms to list them.",
     );
   }
   if (hasOlderFiles) {
@@ -100,9 +111,17 @@ export async function readFilings(
     files: [company.tickersFile, document.file],
     note: notes.join(" "),
     forms: wanted ? [...wanted] : null,
-    ...(wanted ? {} : { insiderFormsLeftOut: INSIDER_FORMS }),
+    ...(wanted
+      ? {}
+      : {
+          insiderFilingsLeftOut: {
+            count: leftOut.length,
+            newestFiledOn: leftOut.at(0)?.filedOn ?? null,
+            byForm: countByForm(leftOut),
+          },
+        }),
     matching: matching.length,
-    formCounts,
+    formCounts: countByForm(filings),
     earliestFiledOn,
     filings: matching.slice(0, limit),
     ...(company.fetchFailures.length + fetchFailures.length === 0
