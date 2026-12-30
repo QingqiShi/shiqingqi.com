@@ -8,8 +8,6 @@ import type { ReactNode } from "react";
 import type { ReturnSpan, Standing } from "../scoreboard/load-scoreboard.ts";
 import { TRADING_TERMS } from "../trading-terms.ts";
 import type { ValuedPortfolio } from "../types.ts";
-import type { AgentNames } from "../views/load-agent-names.ts";
-import type { ExpensesByAgent } from "../views/load-expenses-by-agent.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent, formatPoints, formatReturn } from "./format-percent.ts";
 import { LiveCashWeight } from "./live-prices.tsx";
@@ -76,8 +74,6 @@ function JudgementRow({ judgement }: { judgement: Standing["judgement"] }) {
 export function StandingRows({
   standing,
   portfolio,
-  expenses,
-  agentNames,
   children,
 }: {
   standing: Standing;
@@ -86,8 +82,6 @@ export function StandingRows({
     ValuedPortfolio,
     "cash" | "cashWeightPct" | "dividendTaxWithheld"
   > | null;
-  expenses: ExpensesByAgent;
-  agentNames: AgentNames;
   /** Rows that follow the one of the cash. */
   children?: ReactNode;
 }) {
@@ -136,11 +130,7 @@ export function StandingRows({
           {t({ en: "Last 30 days", zh: "近 30 天" })}
         </ListRow>
       )}
-      <TeamExpensesRow
-        spending={spending}
-        expenses={expenses}
-        agentNames={agentNames}
-      />
+      <TeamExpensesRow spending={spending} />
       {portfolio === null ? null : (
         <ListRow
           wrap

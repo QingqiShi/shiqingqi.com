@@ -97,7 +97,7 @@ it("measures the fund from the close before the current team's first session, wi
   await formerTeamFund();
   await seed.teamSession(db, START);
   await recordTeamExpenses(db, [
-    { teamSession: START, process: 0, agent: "pm", usd: 2.5 },
+    { teamSession: START, process: 0, agent: "pm", usd: 25 },
   ]);
 
   const state = await loadFundState(db, { today: START });

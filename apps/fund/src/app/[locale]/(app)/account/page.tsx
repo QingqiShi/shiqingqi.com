@@ -29,10 +29,8 @@ import { SignedMoney } from "#src/fund/ui/signed-money.tsx";
 import { StandingRows } from "#src/fund/ui/standing-rows.tsx";
 import { Today } from "#src/fund/ui/today.tsx";
 import { chartPoints } from "#src/fund/views/chart-points.ts";
-import { loadAgentNames } from "#src/fund/views/load-agent-names.ts";
 import { loadCloseCorrections } from "#src/fund/views/load-close-corrections.ts";
 import { loadEntryChoices } from "#src/fund/views/load-entry-choices.ts";
-import { loadExpensesByAgent } from "#src/fund/views/load-expenses-by-agent.ts";
 import {
   loadFundState,
   type FundState,
@@ -84,11 +82,9 @@ export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
   await requirePageSession(locale, "/account");
   const db = getFundDb();
-  const [state, corrections, expenses, agentNames] = await Promise.all([
+  const [state, corrections] = await Promise.all([
     loadFundState(db),
     loadCloseCorrections(db),
-    loadExpensesByAgent(db),
-    loadAgentNames(db),
   ]);
   const [standing, choices] = await Promise.all([
     loadStanding(db, { today: state.today, state }),
@@ -214,8 +210,6 @@ export default async function Page({ params }: PageProps) {
                       dividendTaxWithheld: portfolio.dividendTaxWithheld,
                     }
               }
-              expenses={expenses}
-              agentNames={agentNames}
             >
               {deposit === null || start !== null ? null : (
                 <>
