@@ -212,7 +212,6 @@ describe("the SEC's EDGAR", () => {
     expect(body).toMatchObject({
       company: { name: "NVIDIA CORP", cik: "0001045810", ticker: "NVDA" },
       files: ["sec/company_tickers.json", "sec/submissions/CIK0001045810.json"],
-      insiderFormsLeftOut: ["3", "3/A", "4", "4/A", "5", "5/A", "144", "144/A"],
       matching: 13,
     });
     const forms = z
@@ -222,6 +221,32 @@ describe("the SEC's EDGAR", () => {
     expect(forms).toContain("SCHEDULE 13G");
     expect(forms).not.toContain("4");
     expect(forms).not.toContain("144");
+  });
+
+  it("says how many insider filings it left out when nothing else was filed in the range", async () => {
+    setSources({
+      urls: {
+        [TICKERS]: fixture("sec-company-tickers.json"),
+        [SUBMISSIONS]: fixture("sec-submissions-nvda.json"),
+      },
+    });
+    expect(
+      await call("get_filings", {
+        symbol: "nvda",
+        from: "2026-11-18",
+        before: "2026-11-23",
+      }),
+    ).toMatchObject({
+      ok: true,
+      body: {
+        matching: 0,
+        insiderFilingsLeftOut: {
+          count: 1,
+          newestFiledOn: "2026-11-19",
+          byForm: { "144": 1 },
+        },
+      },
+    });
   });
 
   it("fetches a filed document only when its file is missing, even on a new day", async () => {
