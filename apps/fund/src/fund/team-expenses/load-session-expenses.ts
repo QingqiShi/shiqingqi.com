@@ -1,5 +1,6 @@
 import { gte, sum } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import { chargedUsd } from "./charged-usd.ts";
 import { teamExpenses } from "./team-expenses-schema.ts";
 
 export interface SessionExpense {
@@ -17,12 +18,15 @@ export async function loadSessionExpenses(
     .select({
       teamSessionId: teamExpenses.teamSessionId,
       agentId: teamExpenses.agentId,
-      amountUsd: sum(teamExpenses.amountUsd),
+      listPriceUsd: sum(teamExpenses.amountUsd),
     })
     .from(teamExpenses)
     .where(from === undefined ? undefined : gte(teamExpenses.date, from))
     .groupBy(teamExpenses.teamSessionId, teamExpenses.agentId);
-  return rows.map((row) => ({ ...row, amountUsd: Number(row.amountUsd ?? 0) }));
+  return rows.map(({ listPriceUsd, ...row }) => ({
+    ...row,
+    amountUsd: chargedUsd(Number(listPriceUsd ?? 0)),
+  }));
 }
 
 /** Each agent's expenses by agent id: in one team session, or in all of them when `teamSessionId` is undefined. */

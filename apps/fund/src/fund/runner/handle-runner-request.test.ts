@@ -366,9 +366,9 @@ describe("the runner interface", () => {
       200,
     );
     const expenses = [
-      { teamSession: FIRST_DAY, process: 0, agent: "pm", usd: 1.2345 },
-      { teamSession: FIRST_DAY, process: 0, agent: "risk", usd: 0.5 },
-      { teamSession: FIRST_DAY, process: 1, agent: "pm", usd: 0.25 },
+      { teamSession: FIRST_DAY, process: 0, agent: "pm", usd: 12.345 },
+      { teamSession: FIRST_DAY, process: 0, agent: "risk", usd: 5 },
+      { teamSession: FIRST_DAY, process: 1, agent: "pm", usd: 2.5 },
       { teamSession: "2026-01-05", process: 0, agent: "pm", usd: 9 },
     ];
     for (const booked of [3, 0]) {
@@ -382,10 +382,10 @@ describe("the runner interface", () => {
         unknownTeamSessions: ["2026-01-05"],
       });
     }
-    expect(agentTotals(await loadSessionExpenses(db))).toEqual({
-      pm: 1.4845,
-      risk: 0.5,
-    });
+    const charged = agentTotals(await loadSessionExpenses(db));
+    expect(Object.keys(charged).sort()).toEqual(["pm", "risk"]);
+    expect(charged.pm).toBeCloseTo(1.4845);
+    expect(charged.risk).toBeCloseTo(0.5);
   });
 
   it("gives a resent call the first answer, also while the first send still runs, and places its order once", async () => {

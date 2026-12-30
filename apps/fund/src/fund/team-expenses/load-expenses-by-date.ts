@@ -1,6 +1,7 @@
 import { and, asc, gte, lte, sum } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { roundCents } from "../ledger/round-cents.ts";
+import { chargedUsd } from "./charged-usd.ts";
 import { teamExpenses } from "./team-expenses-schema.ts";
 
 export interface DatedExpense {
@@ -19,7 +20,10 @@ export async function loadExpensesByDate(
   { from, through }: { from: string; through?: string },
 ): Promise<DatedExpense[]> {
   const rows = await db
-    .select({ date: teamExpenses.date, amountUsd: sum(teamExpenses.amountUsd) })
+    .select({
+      date: teamExpenses.date,
+      listPriceUsd: sum(teamExpenses.amountUsd),
+    })
     .from(teamExpenses)
     .where(
       and(
@@ -31,7 +35,7 @@ export async function loadExpensesByDate(
     .orderBy(asc(teamExpenses.date));
   return rows.map((row) => ({
     date: row.date,
-    amountUsd: Number(row.amountUsd ?? 0),
+    amountUsd: chargedUsd(Number(row.listPriceUsd ?? 0)),
   }));
 }
 

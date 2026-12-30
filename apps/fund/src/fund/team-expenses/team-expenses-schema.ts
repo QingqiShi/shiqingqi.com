@@ -11,9 +11,9 @@ import {
 import { createdAt, day, teamSessions } from "../fund-schema.ts";
 
 /**
- * What the team's model usage cost the fund: one row for each agent that
- * had a cost in one runner process, at the list price that the Claude Agent
- * SDK reports. The runner books the rows from its metrics files
+ * What the team's model usage costs at the list price that the Claude Agent
+ * SDK reports: one row for each agent that had a cost in one runner process.
+ * The fund pays a share of it (`chargedUsd`). The runner books the rows from its metrics files
  * (`record_expenses`). `date` is the date of the team session, and
  * `processIndex` is the runner process's position in that session's
  * metrics file. The rows are not in the book: the book's cash mirrors the

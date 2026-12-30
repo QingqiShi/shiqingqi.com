@@ -59,7 +59,7 @@ it("values a position bought on the fund's first day, before that day has a clos
   expect(book.fees).toBe(1);
 });
 
-it("charges the team's expenses to the net value and its return, not to the book or the benchmark", async () => {
+it("charges a tenth of the team's list-price expenses to the net value and its return, not to the book or the benchmark", async () => {
   const start = "2026-11-23";
   const today = "2026-11-25";
   await seed.closes(db, BENCHMARK_SYMBOL, [
@@ -76,8 +76,8 @@ it("charges the team's expenses to the net value and its return, not to the book
   const before = await loadFundState(db, { today });
 
   await recordTeamExpenses(db, [
-    { teamSession: "2026-11-24", process: 0, agent: "pm", usd: 30.1234 },
-    { teamSession: "2026-11-24", process: 0, agent: "risk", usd: 19.8766 },
+    { teamSession: "2026-11-24", process: 0, agent: "pm", usd: 301.234 },
+    { teamSession: "2026-11-24", process: 0, agent: "risk", usd: 198.766 },
   ]);
   const after = await loadFundState(db, { today });
 
