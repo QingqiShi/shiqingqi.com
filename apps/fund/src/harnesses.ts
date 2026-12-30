@@ -149,6 +149,11 @@ const TOOL_GROUPS = [
     tools: ["get_reminders", "set_reminder", "cancel_reminder"],
   },
   {
+    id: "sessions",
+    name: { en: "Extra sessions", zh: "额外开工" },
+    tools: ["plan_session", "cancel_planned_session"],
+  },
+  {
     id: "subagents-and-skills",
     name: { en: "Sub-agents and skills", zh: "子智能体和技能" },
     tools: ["Agent", "SendMessage", "Skill"],
@@ -185,8 +190,8 @@ export function harnesses(): AgentHarness[] {
         zh: "独自管理基金：维护判断、研究股票、下单",
       },
       runs: {
-        en: "Every weekday, and when you start it on the Manager page. An edit applies from its next start.",
-        zh: "每个工作日自动开工一次，也可以在「经理」页手动开工。改动从下次开工起生效。",
+        en: "Every weekday, at the times that it plans itself, and when you start it on the Manager page. An edit applies from its next start.",
+        zh: "每个工作日自动开工一次，它也会自己安排额外开工，你还可以在「经理」页手动开工。改动从下次开工起生效。",
       },
       model: { key: harnessKeys.model, options: AGENT_MODELS },
       effort: {

@@ -37,6 +37,11 @@ import { loadSessionOpening } from "../team-sessions/load-session-opening.ts";
 import { openTeamSession } from "../team-sessions/open-team-session.ts";
 import { reportStartFailure } from "../team-sessions/report-start-failure.ts";
 import { writeSummary } from "../team-sessions/write-summary.ts";
+import {
+  cancelPlannedStart,
+  plannedSession,
+  planStart,
+} from "../team-start/plan-start.ts";
 import { cancelOrder } from "../trading/cancel-order.ts";
 import {
   getOrders,
@@ -334,6 +339,43 @@ export const RUNNER_TOOLS: Record<RunnerToolName, RunnerTool> = {
                 teamSessionId: ctx.teamSession.id,
               },
       }),
+  ),
+
+  plan_session: tool(
+    RUNNER_TOOL_INPUTS.plan_session.input,
+    async (ctx, input) => {
+      requirePm(agentOf(ctx), "plan a session");
+      return plannedSession(
+        await planStart(ctx.db, {
+          startAt: new Date(input.startAt),
+          reason: input.reason,
+          teamSessionId: teamSessionOf(ctx).id,
+          copy: ctx.waitingStarts(),
+          now: ctx.now,
+        }),
+      );
+    },
+    { teamSession: "required" },
+  ),
+
+  cancel_planned_session: tool(
+    RUNNER_TOOL_INPUTS.cancel_planned_session.input,
+    async (ctx, { id }) => {
+      requirePm(agentOf(ctx), "cancel a planned session");
+      const cancelled = await cancelPlannedStart(ctx.db, {
+        id,
+        by: "pm",
+        now: ctx.now,
+      });
+      if (cancelled === null) {
+        throw new ServerError(
+          404,
+          "no_such_planned_session",
+          "No planned session with this id waits to start. get_status lists those that do.",
+        );
+      }
+      return { cancelled: plannedSession(cancelled) };
+    },
   ),
 
   get_status: tool(

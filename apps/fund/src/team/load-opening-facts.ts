@@ -3,6 +3,7 @@ import {
   CASH_VIEW_ABOVE_PCT,
   MARKET_VIEW,
 } from "#src/fund/runner/runner-tool-inputs.ts";
+import { longInstant } from "./long-instant.ts";
 import type { ServerClient } from "./server-client.ts";
 import { signed } from "./signed.ts";
 import { usd } from "./usd.ts";
@@ -17,6 +18,11 @@ const tally = z.object({
   right: z.number(),
   wrong: z.number(),
   overdue: z.number(),
+});
+const plannedSession = z.object({
+  id: z.string(),
+  startAt: z.string(),
+  reason: z.string(),
 });
 const changedOrder = z.object({
   symbol: z.string(),
@@ -137,6 +143,9 @@ const openingSchema = z.object({
     cancelled: z.array(changedOrder),
     expired: z.array(changedOrder),
   }),
+  plannedSince: z.array(plannedSession).default([]),
+  plannedCancelled: z.array(plannedSession).default([]),
+  plannedSessions: z.array(plannedSession).default([]),
   investorNotes: z.number(),
   deskNotes: z.number(),
   dueReminders: z.number(),
@@ -254,6 +263,21 @@ export function questionsLine({ openQuestions }: OpeningFacts): string {
   ].join("\n");
 }
 
+/** The planned sessions that still wait to start, the earliest first. Undefined when there are none. */
+export function plannedLine({
+  plannedSessions,
+}: OpeningFacts): string | undefined {
+  return plannedSessions.length === 0
+    ? undefined
+    : [
+        "Extra sessions that you planned and that have not started yet, the earliest first (get_status):",
+        ...plannedSessions.map(
+          ({ id, startAt, reason }) =>
+            `- ${longInstant(new Date(startAt))}: ${reason} (${id})`,
+        ),
+      ].join("\n");
+}
+
 /** What changed since the previous session began, with no shares, values or weights. */
 export function changeLines(facts: OpeningFacts): string[] {
   const { moves, orders } = facts;
@@ -303,6 +327,16 @@ export function changeLines(facts: OpeningFacts): string[] {
     ...orderLine("Orders with a fill recorded", orders.filled),
     ...orderLine("Orders cancelled", orders.cancelled),
     ...orderLine("Orders expired", orders.expired),
+    ...(facts.plannedSince.length === 0
+      ? []
+      : [
+          `Extra sessions that you planned and whose time has come: ${facts.plannedSince.map(({ startAt, reason }) => `"${reason}" on ${longInstant(new Date(startAt))}`).join("; ")}.`,
+        ]),
+    ...(facts.plannedCancelled.length === 0
+      ? []
+      : [
+          `Extra sessions that you planned and the investor cancelled: ${facts.plannedCancelled.map(({ startAt, reason }) => `"${reason}", planned for ${longInstant(new Date(startAt))}`).join("; ")}.`,
+        ]),
     ...counted(
       facts.investorNotes,
       `Notes from the investor: ${String(facts.investorNotes)} (get_investor_notes).`,

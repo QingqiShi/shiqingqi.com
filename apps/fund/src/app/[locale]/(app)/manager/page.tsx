@@ -16,6 +16,7 @@ import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
 import { latestStartFailure } from "#src/fund/team-sessions/latest-start-failure.ts";
 import { sessionDate } from "#src/fund/team-sessions/session-date.ts";
 import { loadTeamStart } from "#src/fund/team-start/load-team-start.ts";
+import { shownPlannedStarts } from "#src/fund/team-start/plan-start.ts";
 import { latestStartRequest } from "#src/fund/team-start/request-start.ts";
 import { DeskCallouts } from "#src/fund/ui/desk-callouts.tsx";
 import { DeskWatcher } from "#src/fund/ui/desk-watcher.tsx";
@@ -25,6 +26,7 @@ import { LinkRow } from "#src/fund/ui/link-row.tsx";
 import { LiveOffice } from "#src/fund/ui/live-office.tsx";
 import { ManagerSays } from "#src/fund/ui/manager-says.tsx";
 import { OfficeStage } from "#src/fund/ui/office-stage.tsx";
+import { PlannedSessions } from "#src/fund/ui/planned-sessions.tsx";
 import { SessionDiary } from "#src/fund/ui/session-diary.tsx";
 import { sessionPagePath } from "#src/fund/ui/session-page-path.ts";
 import { StillOffice } from "#src/fund/ui/still-office.tsx";
@@ -56,6 +58,8 @@ import {
 } from "#src/fund/views/load-session-list.ts";
 import { loadTeamMeetingState } from "#src/fund/views/load-team-meeting-state.ts";
 import { marketToday } from "#src/fund/views/market-today.ts";
+import { loadTeamTextSeed } from "#src/translation/load-team-text-seed.ts";
+import { TeamTextSeed } from "#src/translation/team-text-seed.tsx";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
@@ -66,6 +70,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 function boardText(
   session: LatestTeamSession | null,
   today: string,
+  worksAgainToday: boolean,
   locale: SupportedLocale,
 ): string {
   if (session === null) {
@@ -73,6 +78,9 @@ function boardText(
   }
   if (session.status === "interrupted") {
     return t({ en: "Interrupted", zh: "工作中断了" });
+  }
+  if (session.workedToday && worksAgainToday) {
+    return t({ en: "Done\nfor now", zh: "先收工了" });
   }
   if (session.workedToday) {
     return t({ en: "Done\nfor today", zh: "今天已收工" });
@@ -96,6 +104,7 @@ export default async function Page({ params }: PageProps) {
     session,
     sessions,
     teamStart,
+    planned,
     startFailure,
     notes,
     noteCount,
@@ -104,6 +113,7 @@ export default async function Page({ params }: PageProps) {
     loadLatestTeamSession(db, today),
     loadLatestSessions(db),
     startRequest.then((request) => loadTeamStart(db, request)),
+    shownPlannedStarts(db),
     latestStartFailure(db),
     loadInvestorNotes(db, {
       archived: false,
@@ -123,6 +133,16 @@ export default async function Page({ params }: PageProps) {
       ...sessions.latest.map(({ closing }) => closing),
     ]),
   });
+  const worksAgainToday = planned.some(
+    ({ state, startAt }) =>
+      (state === "planned" || state === "due") &&
+      marketToday(startAt) === today,
+  );
+  const board = boardText(session, today, worksAgainToday, locale);
+  const plannedSeed = await loadTeamTextSeed(
+    locale,
+    planned.map(({ reason }) => reason),
+  );
   const title = t({ en: "Manager", zh: "经理" });
   const older = sessions.current - sessions.latest.length;
   const days =
@@ -150,7 +170,7 @@ export default async function Page({ params }: PageProps) {
       {session === null ? (
         <div css={stack.item}>
           <OfficeStage>
-            <StillOffice board={boardText(session, today, locale)} />
+            <StillOffice board={board} />
           </OfficeStage>
           {callouts}
           <TeamStartEmptyState start={teamStart}>
@@ -185,7 +205,7 @@ export default async function Page({ params }: PageProps) {
             </>
           }
         >
-          <StillOffice board={boardText(session, today, locale)} />
+          <StillOffice board={board} />
         </OfficeStage>
       ) : (
         <LiveOffice key={session.id} teamSessionId={session.id} team={team}>
@@ -207,6 +227,9 @@ export default async function Page({ params }: PageProps) {
           />
         </LiveOffice>
       )}
+      <TeamTextSeed translations={plannedSeed}>
+        <PlannedSessions sessions={planned} />
+      </TeamTextSeed>
       {days.length === 0 && waiting.length === 0 ? null : (
         <SessionDiary days={days} waiting={waiting} />
       )}

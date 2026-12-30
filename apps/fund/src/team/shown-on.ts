@@ -104,6 +104,7 @@ const SHOWN_ON: Partial<Record<RunnerToolName, (body: unknown) => ShownOn>> = {
   write_cash_view: () => ({ seen: ["/research/cash"], also: [] }),
   write_screen: () => ({ seen: ["/research/screen"], also: [] }),
   write_summary: summaryShownOn,
+  plan_session: () => ({ seen: ["/manager"], also: [] }),
   edit_text: (body) => ({ seen: editBody.parse(body).pages, also: [] }),
 };
 

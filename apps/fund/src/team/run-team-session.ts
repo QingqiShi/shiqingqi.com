@@ -2,7 +2,6 @@ import path from "node:path";
 import { z } from "zod";
 import { privateOwner } from "#src/fund/files/check-file-path.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
-import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { isTradingDay } from "#src/fund/market/is-trading-day.ts";
 import {
   finishDay,
@@ -14,6 +13,7 @@ import {
   GOAL,
   leftOpenLines,
   loadOpeningFacts,
+  plannedLine,
   questionsLine,
   scoreboardLines,
   viewsLine,
@@ -21,6 +21,12 @@ import {
   type OpeningFacts,
 } from "./load-opening-facts.ts";
 import type { LogsFolder } from "./logs-folder.ts";
+import {
+  longDate,
+  longInstant,
+  newYorkDate,
+  newYorkTime,
+} from "./long-instant.ts";
 import { moveFormerTeamAside } from "./migrate-team-folder.ts";
 import type { MessageLogLine } from "./on-message-log-file.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
@@ -223,33 +229,6 @@ function json(value: unknown): string {
   return JSON.stringify(value, null, 1);
 }
 
-const NEW_YORK = "America/New_York";
-
-function newYorkDate(at: Date): string {
-  return exchangeDate(at, NEW_YORK);
-}
-
-/** `Wednesday, 25 November 2026`. */
-export function longDate(date: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
-}
-
-/** `08:15`, the time in New York. */
-function newYorkTime(at: Date): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: NEW_YORK,
-  }).format(at);
-}
-
 /**
  * The first line of an agent's first message: the date and time in New
  * York, and whether today is a trading day. When it is not, the line gives
@@ -291,15 +270,10 @@ function setBackLines(opened: Opened, agent: TeamAgent): string[] {
     .map(({ path }) => setBackLine(path));
 }
 
-/** `Thursday, 10 December 2026, 08:15 New York time`. */
-function longInstant(at: Date): string {
-  return `${longDate(newYorkDate(at))}, ${newYorkTime(at)} New York time`;
-}
-
 /**
  * The PM's first message in a runner process: the date and time, the
  * fund's goal, the scoreboard, the views held, what changed since the
- * previous session began, the open questions, the fund's screen, the holdings with no case and
+ * previous session began, the planned sessions, the open questions, the fund's screen, the holdings with no case and
  * the cases with no conclusion, the session's work, and the set-back files. It gives no shares, values or
  * weights of the fund in any stock.
  */
@@ -310,6 +284,7 @@ export function openingMessage(
   setBack: readonly string[] = [],
 ): string {
   const changes = changeLines(facts);
+  const planned = plannedLine(facts);
   const bullets = (lines: readonly string[]) =>
     lines.map((line) => `- ${line}`).join("\n");
   return [
@@ -322,6 +297,7 @@ export function openingMessage(
         ? "This is the team's first session."
         : `This is the team's first session. What needs you:\n${bullets(changes)}`
       : `What changed since the previous session began (${longInstant(new Date(facts.previousSessionBegan))}):\n${changes.length === 0 ? "- Nothing that needs you." : bullets(changes)}`,
+    ...(planned === undefined ? [] : [planned]),
     questionsLine(facts),
     ...screen,
     ...leftOpenLines(facts),

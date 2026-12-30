@@ -167,6 +167,27 @@ const facts: OpeningFacts = {
     cancelled: [{ symbol: "GLOBX", side: "buy", status: "cancelled" }],
     expired: [{ symbol: "INITECH", side: "sell", status: "expired" }],
   },
+  plannedSince: [
+    {
+      id: "p1",
+      startAt: "2026-11-24T14:05:00-05:00",
+      reason: "[made-up] ACME reports at 14:00.",
+    },
+  ],
+  plannedCancelled: [
+    {
+      id: "p3",
+      startAt: "2026-11-24T16:30:00-05:00",
+      reason: "[made-up] GLOBX reports after the close.",
+    },
+  ],
+  plannedSessions: [
+    {
+      id: "p2",
+      startAt: "2026-11-25T10:35:00-05:00",
+      reason: "[made-up] The kiosk count comes out at 10:30.",
+    },
+  ],
   investorNotes: 1,
   deskNotes: 2,
   dueReminders: 2,
@@ -293,6 +314,8 @@ describe("what the portfolio manager sees", () => {
         "get_screen",
         "write_summary",
         "edit_text",
+        "plan_session",
+        "cancel_planned_session",
         "look_at_page",
       ].toSorted(),
     );
