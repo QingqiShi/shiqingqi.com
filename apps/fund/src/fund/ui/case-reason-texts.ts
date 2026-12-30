@@ -7,7 +7,7 @@ export function caseReasonTexts(entry: CaseRecord): (string | null)[] {
   return [
     caseReasonText(entry),
     entry.marketBelieves ?? null,
-    entry.whyWrong ?? null,
+    entry.bet ?? entry.whyWrong ?? null,
     entry.proof ?? null,
     entry.mainRisk === undefined ? null : keyWords(entry.mainRisk),
     entry.outcome?.note ?? null,

@@ -111,9 +111,12 @@ async function caseTexts(
     ...text("marketBelieves", row.marketBelieves, "reason", (words) => ({
       marketBelieves: words,
     })),
-    ...text("whyWrong", row.whyWrong, "reason", (words) => ({
-      whyWrong: words,
-    })),
+    ...text(
+      row.edgeKind === null ? "bet" : "whyWrong",
+      row.bet,
+      "reason",
+      (words) => ({ bet: words }),
+    ),
     ...text("proof", row.proof, "reason", (words) => ({ proof: words })),
     ...text("whyWatch", row.watchReason, "reason", (words) => ({
       watchReason: words,

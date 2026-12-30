@@ -196,15 +196,13 @@ const facts: OpeningFacts = {
 
 /** What the runner says to the PM alone. */
 const PM_MESSAGES = [
-  openingMessage(
-    facts,
-    await screenParagraphs(
-      { criteria: null, lists: null },
-      { dir: "/nonexistent", ranAt: new Date("2026-11-25T13:15:00Z") },
-    ),
-    new Date("2026-11-25T13:15:00Z"),
-    ["thesis.md has been set back to an earlier version."],
-  ),
+  ...(await screenParagraphs(
+    { criteria: null, lists: null },
+    { dir: "/nonexistent", ranAt: new Date("2026-11-25T13:15:00Z") },
+  )),
+  openingMessage(facts, new Date("2026-11-25T13:15:00Z"), [
+    "thesis.md has been set back to an earlier version.",
+  ]),
   ...failedChecks({
     cash: {
       pct: 38.5,
@@ -212,7 +210,6 @@ const PM_MESSAGES = [
       needsView: true,
       viewCheckOn: null,
     },
-    screenHasConditions: false,
     hasSummary: false,
   }),
 ]

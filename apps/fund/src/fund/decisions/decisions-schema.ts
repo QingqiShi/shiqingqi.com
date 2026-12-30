@@ -181,8 +181,9 @@ function outcomeCheck(
 /**
  * One version of the portfolio manager's case on one stock: a judgement,
  * whose kind is its decision. A case to own says why the fund owns the
- * stock or should buy it, what will show who is right and by when, what
- * would show the case wrong, three price scenarios and the main risk. A
+ * stock or should buy it: what it bets on, what will show whether it is
+ * right and by when, what would show that the bet is lost, three price
+ * scenarios and the main risk. A
  * watch case says why the stock could earn a place in the fund and what
  * would make the portfolio manager buy it or drop it. A pass case says why
  * the fund does not own the stock and what would end that reason. A watch
@@ -211,9 +212,9 @@ export const investmentCases = pgTable(
     /** One sentence for the investor: why the fund owns, watches or passed on the stock. Null on a version written before cases had one. */
     conclusion: text("conclusion"),
     marketBelieves: text("market_believes"),
-    /** Why the market is wrong. A case to own has it, with `edgeKind`. */
-    whyWrong: text("why_wrong"),
-    /** `fact`: the market has a fact wrong. `price`: sellers who must sell, or who look only at the short term, push the price. `view`: the market misjudges how a business or an industry will change, as one of the views in `views` says. */
+    /** What a case to own bets on: what will happen instead of what the price assumes, and why. On a version with an `edgeKind`, it says why the market is wrong. */
+    bet: text("why_wrong"),
+    /** Only on a version from before a case named its bet. `fact`: the market has a fact wrong. `price`: sellers who must sell, or who look only at the short term, push the price. `view`: the market misjudges how a business or an industry will change, as one of the views in `views` says. */
     edgeKind: text("edge_kind", { enum: ["fact", "price", "view"] }),
     /** The names of the views that a case to own or a watch case rests on. Each was a current view that was held when the case was written. */
     views: jsonb("views").$type<string[]>().notNull().default([]),
@@ -251,7 +252,7 @@ export const investmentCases = pgTable(
     index("investment_cases_team_session_id_idx").on(t.teamSessionId),
     check(
       "investment_cases_text_check",
-      sql`btrim(${t.marketBelieves}) <> '' and btrim(${t.whyWrong}) <> '' and btrim(${t.proof}) <> '' and ${t.mainRisk} <> '' and btrim(${t.watchReason}) <> ''`,
+      sql`btrim(${t.marketBelieves}) <> '' and btrim(${t.bet}) <> '' and btrim(${t.proof}) <> '' and ${t.mainRisk} <> '' and btrim(${t.watchReason}) <> ''`,
     ),
     check(
       "investment_cases_conclusion_check",
@@ -259,7 +260,7 @@ export const investmentCases = pgTable(
     ),
     check(
       "investment_cases_own_check",
-      sql`${t.decision} <> 'own' or (${t.marketBelieves} is not null and ${t.whyWrong} is not null and ${t.edgeKind} is not null and ${t.proof} is not null and ${t.proofBy} is not null and ${t.wrongIf} is not null and ${t.downsidePrice} is not null and ${t.confidence} is not null and ${t.mainRisk} is not null)`,
+      sql`${t.decision} <> 'own' or (${t.marketBelieves} is not null and ${t.bet} is not null and ${t.proof} is not null and ${t.proofBy} is not null and ${t.wrongIf} is not null and ${t.downsidePrice} is not null and ${t.confidence} is not null and ${t.mainRisk} is not null)`,
     ),
     check(
       "investment_cases_kind_check",
@@ -267,11 +268,11 @@ export const investmentCases = pgTable(
     ),
     check(
       "investment_cases_watch_check",
-      sql`${t.decision} <> 'watch' or (${t.watchReason} is not null and ${t.waitingFor} is not null and num_nonnulls(${t.marketBelieves}, ${t.whyWrong}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}) = 0) or (${t.watchReason} is null and ${t.waitingFor} is null and num_nonnulls(${t.marketBelieves}, ${t.whyWrong}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 7)`,
+      sql`${t.decision} <> 'watch' or (${t.watchReason} is not null and ${t.waitingFor} is not null and num_nonnulls(${t.marketBelieves}, ${t.bet}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}) = 0) or (${t.watchReason} is null and ${t.waitingFor} is null and num_nonnulls(${t.marketBelieves}, ${t.bet}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 7)`,
     ),
     check(
       "investment_cases_pass_check",
-      sql`${t.decision} <> 'pass' or (${t.lookAgainIf} is not null and num_nonnulls(${t.marketBelieves}, ${t.whyWrong}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 0) or (${t.lookAgainIf} is null and num_nonnulls(${t.marketBelieves}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 6)`,
+      sql`${t.decision} <> 'pass' or (${t.lookAgainIf} is not null and num_nonnulls(${t.marketBelieves}, ${t.bet}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 0) or (${t.lookAgainIf} is null and num_nonnulls(${t.marketBelieves}, ${t.proof}, ${t.proofBy}, ${t.wrongIf}, ${t.mainRisk}, ${t.downsidePrice}) = 6)`,
     ),
     check(
       "investment_cases_wrong_if_check",
@@ -295,7 +296,7 @@ export const investmentCases = pgTable(
     ),
     check(
       "investment_cases_edge_check",
-      sql`(${t.whyWrong} is null) = (${t.edgeKind} is null)`,
+      sql`${t.edgeKind} is null or ${t.bet} is not null`,
     ),
     check(
       "investment_cases_pass_reason_check",

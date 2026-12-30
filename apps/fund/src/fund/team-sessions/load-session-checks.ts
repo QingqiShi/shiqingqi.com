@@ -1,7 +1,7 @@
 import { desc, gte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { roundTenth } from "../decisions/change-pct.ts";
-import { cashViews, screenCriteria } from "../decisions/decisions-schema.ts";
+import { cashViews } from "../decisions/decisions-schema.ts";
 import { navClose } from "../ledger/nav-close.ts";
 import { CASH_VIEW_ABOVE_PCT } from "../runner/runner-tool-inputs.ts";
 import type { TeamSession } from "../types.ts";
@@ -19,16 +19,14 @@ export interface SessionChecks {
     /** The latest check date of a cash view that is today or later; null when no cash view has one. */
     viewCheckOn: string | null;
   };
-  /** True when the portfolio manager has set conditions for the fund's screen, which cannot run without them. */
-  screenHasConditions: boolean;
   /** True when the portfolio manager has written the summary of the team session. */
   hasSummary: boolean;
 }
 
 /**
  * When cash at the latest close is above 10% of the net asset value,
- * whether a cash view has a check date that has not passed; whether the
- * fund's screen has conditions; and whether the session has a summary.
+ * whether a cash view has a check date that has not passed; and whether the
+ * session has a summary.
  */
 export async function loadSessionChecks(
   db: FundDb,
@@ -48,10 +46,6 @@ export async function loadSessionChecks(
       .orderBy(desc(cashViews.checkOn))
       .limit(1)
   ).at(0);
-  const criteria = await db
-    .select({ id: screenCriteria.id })
-    .from(screenCriteria)
-    .limit(1);
   return {
     cash: {
       pct,
@@ -59,7 +53,6 @@ export async function loadSessionChecks(
       needsView: pct !== null && pct > CASH_VIEW_ABOVE_PCT,
       viewCheckOn: view?.checkOn ?? null,
     },
-    screenHasConditions: criteria.length > 0,
     hasSummary: teamSession.minutes !== null,
   };
 }

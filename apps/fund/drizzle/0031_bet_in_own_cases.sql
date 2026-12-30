@@ -1,0 +1,4 @@
+ALTER TABLE "investment_cases" DROP CONSTRAINT "investment_cases_own_check";--> statement-breakpoint
+ALTER TABLE "investment_cases" DROP CONSTRAINT "investment_cases_edge_check";--> statement-breakpoint
+ALTER TABLE "investment_cases" ADD CONSTRAINT "investment_cases_own_check" CHECK ("investment_cases"."decision" <> 'own' or ("investment_cases"."market_believes" is not null and "investment_cases"."why_wrong" is not null and "investment_cases"."proof" is not null and "investment_cases"."proof_by" is not null and "investment_cases"."wrong_if" is not null and "investment_cases"."downside_price" is not null and "investment_cases"."confidence" is not null and "investment_cases"."main_risk" is not null));--> statement-breakpoint
+ALTER TABLE "investment_cases" ADD CONSTRAINT "investment_cases_edge_check" CHECK ("investment_cases"."edge_kind" is null or "investment_cases"."why_wrong" is not null);

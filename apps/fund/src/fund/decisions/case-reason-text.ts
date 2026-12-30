@@ -4,7 +4,7 @@ import type { CaseRecord } from "./case-record.ts";
 export function caseReasonText(entry: CaseRecord): string {
   switch (entry.decision) {
     case "own":
-      return entry.whyWrong;
+      return entry.bet ?? entry.whyWrong;
     case "watch":
       return entry.whyWatch ?? entry.whyWrong ?? entry.marketBelieves ?? "";
     case "pass":

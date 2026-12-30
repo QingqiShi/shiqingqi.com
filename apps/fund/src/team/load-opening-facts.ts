@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  CASH_VIEW_ABOVE_PCT,
-  MARKET_VIEW,
-} from "#src/fund/runner/runner-tool-inputs.ts";
+import { MARKET_VIEW } from "#src/fund/runner/runner-tool-inputs.ts";
 import { longInstant } from "./long-instant.ts";
 import type { ServerClient } from "./server-client.ts";
 import { signed } from "./signed.ts";
@@ -362,9 +359,7 @@ export function leftOpenLines(facts: OpeningFacts): string[] {
     ...(facts.uncasedHoldings.length === 0
       ? []
       : [
-          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. Before you decide on them, research each afresh with the researcher sub-agent and write its case from what it finds. The files of the team that ran the fund before you are not available to you.`,
+          `The fund holds stocks that have no case: ${facts.uncasedHoldings.join(", ")}. The files of the team that ran the fund before you are not available to you.`,
         ]),
   ];
 }
-
-export const SESSION_WORK = `Start from your views and cases: form views first if you hold none. Read what is new on each holding and on each stock on watch, and check that its case and each view you hold still hold today: that the facts they rest on are still true, and whether recent news touches a step of the reasoning. Where one no longer holds as written, or a view's signal has come due, write a new version with write_view, write_own_case, write_watch_case or write_pass_case. Then work on the open question that matters most to a decision: write what you find with update_question, or close it with close_question. Go through both lists of the fund's screen in its file, and research the stocks that could earn a return far above the market's. For a stock on it that you passed on, check whether your reason still holds, and research the stock only when it does not. Then compare each holding with the best candidates by their cases, and place or cancel orders where a judgement has changed or a gap is large enough. If cash will be above ${String(CASH_VIEW_ABOVE_PCT)}% of the net asset value and no cash view has a check date from today on, write one with the date to check it (write_cash_view). Score each case to own, view and cash view whose date has arrived (score_case, score_view, score_cash_view).`;

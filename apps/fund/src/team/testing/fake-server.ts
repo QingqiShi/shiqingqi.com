@@ -49,7 +49,6 @@ export class FakeServer extends ServerClient {
   /** The answer of `session_checks`; by default every check passes. */
   checks: SessionChecks = {
     cash: { pct: 5, asOfClose: null, needsView: false, viewCheckOn: null },
-    screenHasConditions: true,
     hasSummary: true,
   };
 

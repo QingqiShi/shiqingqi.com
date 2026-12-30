@@ -5,21 +5,14 @@ import { useLocale } from "@tuja/i18n/use-locale";
 import { Badge } from "@tuja/ui/components/badge";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
-import type {
-  OwnCaseRecord,
-  ScenariosRecord,
-} from "../decisions/case-record.ts";
+import type { EdgeKind, ScenariosRecord } from "../decisions/case-record.ts";
 import type { ExpectedReturn } from "../decisions/expected-return.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
 import { formatPercent, formatReturn } from "./format-percent.ts";
 
 /** What kind of edge a case claims, in a few words. */
-export function EdgeKindText({
-  edgeKind,
-}: {
-  edgeKind: OwnCaseRecord["edgeKind"];
-}) {
+export function EdgeKindText({ edgeKind }: { edgeKind: EdgeKind }) {
   switch (edgeKind) {
     case "fact":
       return t({ en: "The market has a fact wrong", zh: "市场看错了事实" });

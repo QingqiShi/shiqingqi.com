@@ -1,5 +1,5 @@
 import path from "node:path";
-import { SESSION_WORK } from "../load-opening-facts.ts";
+import { GOAL } from "../load-opening-facts.ts";
 import { agentPrivateDir, type TeamFolders } from "../team-folders.ts";
 import type { AgentSessions, AgentSessionCall } from "../team.ts";
 import type {
@@ -64,7 +64,7 @@ export class ScriptedSessions implements AgentSessions {
     }
     const pmId = call.agent.id;
     let turns: ScenarioTurn[] = [];
-    if (call.prompt.includes(SESSION_WORK)) {
+    if (call.prompt.includes(GOAL)) {
       const opening = this.#turns.filter(
         (turn) => turn.agent === pmId && turn.on === "opening",
       );

@@ -5,7 +5,6 @@ import { addDays } from "#src/fund/ledger/add-days.ts";
 import { addTradingDays } from "#src/fund/market/add-trading-days.ts";
 import { exchangeDate } from "#src/fund/market/exchange-date.ts";
 import { liveSourceProvider } from "#src/research/live-source-provider.ts";
-import { SESSION_WORK } from "../load-opening-facts.ts";
 import { LogsFolder } from "../logs-folder.ts";
 import { ProcessMetricsLog } from "../process-metrics-log.ts";
 import { EARLIER_HEADING, WORK_HEADING } from "../resume-line.ts";
@@ -255,7 +254,7 @@ async function main() {
   await playProcess(PROCESS.day1Cut, 0, true);
   const opening = answer("d1-opening");
   checks.check(
-    "5. the PM's first message is the date and time, the goal, the scoreboard, that this is the first session, and the session's work, with no playbook line and no meeting",
+    "5. the PM's first message is the date and time, the goal, the scoreboard and that this is the first session, with no screen, no playbook line and no meeting",
     opensPmProcess(opening, d1) &&
       (opening.split("\n\n", 1)[0] ?? "").endsWith(
         " Today is a trading day.",
@@ -264,10 +263,15 @@ async function main() {
         "\n\nThe scoreboard (get_scoreboard):\n- Return after costs since the start",
       ) &&
       opening.includes("\n\nThis is the team's first session.\n\n") &&
-      opening.endsWith(SESSION_WORK) &&
+      !opening.includes("screen") &&
       !opening.includes("playbook") &&
       !/meeting/i.test(opening),
     opening,
+  );
+  checks.check(
+    "N. get_screen saves its lists as a file in the research folder and says where the file is",
+    /research folder at screen\/\S+\.json/.test(answer("screen")),
+    answer("screen"),
   );
   const aapl = firstId(answer("order-aapl"));
   checks.check(
@@ -324,9 +328,7 @@ async function main() {
   checks.check(
     "13. the PM starts again when the team session resumes, with the same opening, the resume line, what it wrote earlier and what the book shows it did",
     opensPmProcess(resume, d1) &&
-      resume.includes(
-        `${SESSION_WORK}\n\n${RESUME_LINE}\n\n${EARLIER_HEADING}`,
-      ) &&
+      resume.includes(`\n\n${RESUME_LINE}\n\n${EARLIER_HEADING}`) &&
       resume.includes("[note-pm-d1-1]") &&
       resume.includes(WORK_HEADING) &&
       resume.includes(
@@ -397,7 +399,7 @@ async function main() {
   checks.check(
     "V. the PM's opening lists the views it holds, with their confidence",
     answer("d2-opening").includes(
-      `\n\nViews held (get_views): ${heldView} (confidence 60%).\n\n`,
+      `\n\nViews held (get_views): ${heldView} (confidence 60%).\n`,
     ),
     answer("d2-opening").slice(0, 1200),
   );

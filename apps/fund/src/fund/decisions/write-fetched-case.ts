@@ -41,8 +41,7 @@ export interface OwnCaseInput {
   symbol: string;
   conclusion: string;
   marketBelieves: string;
-  whyWrong: string;
-  edgeKind: NonNullable<InvestmentCase["edgeKind"]>;
+  bet: string;
   views?: string[];
   proof: string;
   proofBy: string;
@@ -176,26 +175,17 @@ function readOwnCase(input: OwnCaseInput, today: string) {
   countOf(
     wrongIf,
     "wrong_if_count",
-    "Give one to three conditions that would show the case is wrong.",
+    "Give one to three conditions that would show that the bet is lost.",
   );
   const scenarios = readScenarios(input.scenarios, input.confidence, today);
   const mainRisk = riskKey(input.mainRisk);
   if (mainRisk === "") {
     throw new ServerError(400, "empty_text", "Give a main risk: it is empty.");
   }
-  const views = readViews(input.views);
-  if (input.edgeKind === "view" && views.length === 0) {
-    throw new ServerError(
-      400,
-      "view_edge_without_view",
-      "A case whose edgeKind is view names the view that the market prices wrong in views.",
-    );
-  }
   return {
     marketBelieves: requireText(input.marketBelieves, "marketBelieves"),
-    whyWrong: requireText(input.whyWrong, "whyWrong"),
-    edgeKind: input.edgeKind,
-    views,
+    bet: requireText(input.bet, "bet"),
+    views: readViews(input.views),
     proof: requireText(input.proof, "proof"),
     proofBy: requireAfter(input.proofBy, today, "proofBy date"),
     wrongIf,
