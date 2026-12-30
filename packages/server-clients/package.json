@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.128",
+    "@ai-sdk/anthropic": "^4.0.129",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1"
   },
