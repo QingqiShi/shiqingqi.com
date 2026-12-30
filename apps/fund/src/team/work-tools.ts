@@ -86,6 +86,8 @@ const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
     "get_screen",
     "write_summary",
     "edit_text",
+    "plan_session",
+    "cancel_planned_session",
   ],
 };
 

@@ -9,6 +9,7 @@ import { teamSessions, agents } from "../fund-schema.ts";
 import { exchangeDate } from "../market/exchange-date.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { ServerError } from "../server-error.ts";
+import type { WaitingStarts } from "../team-start/waiting-starts.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
 import { RUNNER_HEADERS } from "./runner-headers.ts";
 import { runnerRequests } from "./runner-requests-schema.ts";
@@ -23,6 +24,8 @@ export interface RunnerDeps {
   provider: () => MarketProvider;
   /** The fund's blob store, for transcripts. When omitted, the server has none. */
   blobs?: () => BlobStore | null;
+  /** The copy in Redis that the poll of the Mac's listener reads. When omitted, the server keeps none. */
+  waitingStarts?: () => WaitingStarts | null;
   now?: () => Date;
 }
 
@@ -157,6 +160,7 @@ async function prepareCall(
     teamSession,
     provider: deps.provider,
     blobs: deps.blobs ?? (() => null),
+    waitingStarts: deps.waitingStarts ?? (() => null),
     now,
     today: exchangeDate(now, MARKET_TIME_ZONE),
   });

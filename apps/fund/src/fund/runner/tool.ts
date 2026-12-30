@@ -3,6 +3,7 @@ import type { FundDb } from "#src/db/types.ts";
 import type { BlobStore } from "../blobs/types.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { ServerError } from "../server-error.ts";
+import type { WaitingStarts } from "../team-start/waiting-starts.ts";
 import type { TeamSession, Agent } from "../types.ts";
 
 export interface ToolContext {
@@ -17,6 +18,8 @@ export interface ToolContext {
   provider: () => MarketProvider;
   /** The fund's blob store; null on a server that has none. */
   blobs: () => BlobStore | null;
+  /** The copy in Redis that the poll of the Mac's listener reads; null on a server that keeps none. */
+  waitingStarts: () => WaitingStarts | null;
   now: Date;
   /** Today's date in the exchange's time zone. */
   today: string;

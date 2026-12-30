@@ -3,13 +3,13 @@ import path from "node:path";
 import { z } from "zod";
 import { GOAL } from "../load-opening-facts.ts";
 import { messageLogFile } from "../logs-folder.ts";
+import { longDate } from "../long-instant.ts";
 import {
   EVERYONE,
   isSpeech,
   onMessageLogFile,
   SERVER_SPEAKER,
 } from "../on-message-log-file.ts";
-import { longDate } from "../run-team-session.ts";
 import type { ServerClient } from "../server-client.ts";
 import type { TeamFolders } from "../team-folders.ts";
 import { markerOf, type Checks } from "./checks.ts";

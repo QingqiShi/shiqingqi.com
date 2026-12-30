@@ -17,6 +17,10 @@ import {
   totalExpenses,
 } from "../team-expenses/total-expenses.ts";
 import { listTeamSessions } from "../team-sessions/list-team-sessions.ts";
+import {
+  plannedSession,
+  waitingPlannedStarts,
+} from "../team-start/plan-start.ts";
 import { agentStatus } from "../trading/agent-status.ts";
 import { getOrders, type AgentOrder } from "../trading/get-orders.ts";
 import { MARKET_TIME_ZONE } from "../trading-terms.ts";
@@ -131,7 +135,8 @@ export async function deskNotesSince(
  * as of; every open order; how many notes the trading desk left on orders,
  * and the investor wrote to the portfolio manager, since the previous team
  * session began (the one before `teamSessionId`, or the latest when it is null);
- * the agent's own reminders, each marked when it is due; and the team's
+ * the agent's own reminders, each marked when it is due; the planned sessions
+ * that wait to start; and the team's
  * expenses since the fund's start, with the fund's net value and its return
  * against the S&P 500.
  */
@@ -223,5 +228,6 @@ export async function getStatus(
       due: reminder.dueOn <= today,
       body: reminder.body,
     })),
+    plannedSessions: (await waitingPlannedStarts(db, now)).map(plannedSession),
   };
 }

@@ -5,16 +5,16 @@ import {
   cancelStartRequest,
   requestStart,
 } from "#src/fund/team-start/request-start.ts";
-import { waitingRequestId } from "#src/fund/team-start/waiting-request-id.ts";
+import { waitingStarts } from "#src/fund/team-start/waiting-starts.ts";
 
 /** The user asks the team to start work. The Mac's listener picks the request up. */
 export async function POST(request: Request) {
   return signedInRoute(z.object({}), async () => {
-    const copy = waitingRequestId();
+    const copy = waitingStarts();
     const db = getFundDb();
     const pending = await requestStart(db);
     try {
-      await copy?.save(pending);
+      await copy?.saveRequest(pending);
     } catch (error) {
       // The listener would never claim this request, so the home page must not show it as waiting for 15 minutes.
       await cancelStartRequest(db);

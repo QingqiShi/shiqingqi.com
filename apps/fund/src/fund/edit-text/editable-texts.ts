@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { canReword } from "../decisions/can-reword.ts";
 import {
@@ -23,6 +23,8 @@ import { reasoningOf } from "../decisions/reasoning-of.ts";
 import { riskKey } from "../decisions/risk-key.ts";
 import { teamSessions } from "../fund-schema.ts";
 import { lockOpenTeamSession } from "../team-sessions/lock-team-session.ts";
+import { waitingPlannedStarts } from "../team-start/plan-start.ts";
+import { plannedStarts } from "../team-start/planned-starts-schema.ts";
 import { sessionPagePath } from "../ui/session-page-path.ts";
 import type { SitePage } from "../ui/site-page.ts";
 import { stockPagePath } from "../ui/stock-page-path.ts";
@@ -455,6 +457,41 @@ async function summaryTexts(
       ];
 }
 
+async function plannedSessionTexts(
+  db: FundDb,
+  page: string,
+  editor: Editor,
+): Promise<EditableText[]> {
+  const waiting = await waitingPlannedStarts(db, editor.now);
+  const rows = await db
+    .select()
+    .from(plannedStarts)
+    .where(
+      inArray(
+        plannedStarts.id,
+        waiting.map(({ id }) => id),
+      ),
+    )
+    .orderBy(asc(plannedStarts.startAt), asc(plannedStarts.id))
+    .for("update");
+  const texts: EditableText[] = [];
+  for (const { id, reason, teamSessionId, createdAt } of rows) {
+    if (await canReword(db, { teamSessionId, writtenAt: createdAt }, editor)) {
+      texts.push({
+        name: `reason of planned session ${id}`,
+        text: reason,
+        pages: [page],
+        save: (words) =>
+          db
+            .update(plannedStarts)
+            .set({ reason: words })
+            .where(eq(plannedStarts.id, id)),
+      });
+    }
+  }
+  return texts;
+}
+
 /**
  * The texts behind a page whose words can still change. A page of a stock or
  * a view, whichever part it is, stands for the whole of its current case or
@@ -495,6 +532,8 @@ export async function editableTexts(
       return cashViewTexts(db, path, editor);
     case "/research/screen":
       return screenTexts(db, path, editor);
+    case "/manager":
+      return plannedSessionTexts(db, path, editor);
     default:
       return [];
   }

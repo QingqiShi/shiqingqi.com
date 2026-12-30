@@ -50,7 +50,7 @@ export interface RunnerProcessOptions {
     "scheduled-for"?: string;
     /** A file with the runner secret, used instead of the secret in the environment. */
     "secret-file"?: string;
-    /** Set when the Mac's listener started this runner process for the user's request on the Manager page. When another runner process holds the team folder, this one then tells the server so. */
+    /** Set when the Mac's listener started this runner process, for the user's request on the Manager page or for a planned session. When another runner process holds the team folder, this one then tells the server so. */
     "on-request"?: boolean;
   };
   env: Partial<Record<string, string>>;
@@ -72,8 +72,8 @@ export interface RunnerProcessOptions {
  * job starts a runner process outside the job's start window, the runner
  * process ends before it touches a folder or the server. Only one runner
  * process works in a team folder at a time: a runner process that starts
- * while another is alive there ends at once, and tells the server so when it
- * started for the user's request. A scenario runs it with its
+ * while another is alive there ends at once, and tells the server so when
+ * the listener started it. A scenario runs it with its
  * own folders, research source and web tools. When a runner process fails
  * before a team session begins or resumes, it tells the server why, so that
  * the site shows it. Once a team session is open, a stop signal or an
@@ -140,7 +140,7 @@ export async function runRunnerProcess({
       await reportStartFailure(
         server,
         pm.id,
-        "Another runner process was already working in the team folder on your computer, so the start you asked for did not run.",
+        "Another runner process was already working in the team folder on your computer, so this start did not run.",
       );
     }
     return;

@@ -25,6 +25,12 @@ import {
   loadScoreboard,
   type Scoreboard,
 } from "../scoreboard/load-scoreboard.ts";
+import {
+  plannedSession,
+  plannedSinceLastStart,
+  plannedStartsInvestorCancelled,
+  waitingPlannedStarts,
+} from "../team-start/plan-start.ts";
 import { agentStatus } from "../trading/agent-status.ts";
 import { BENCHMARK_SYMBOL, MARKET_TIME_ZONE } from "../trading-terms.ts";
 import type { Order } from "../types.ts";
@@ -46,6 +52,8 @@ export interface ChangedOrder {
   /** Its status now, as the agents read it. */
   status: string;
 }
+
+type PlannedSession = ReturnType<typeof plannedSession>;
 
 export interface SessionOpening {
   scoreboard: Scoreboard;
@@ -91,6 +99,12 @@ export interface SessionOpening {
     /** Orders whose last day passed since then without a full fill. */
     expired: ChangedOrder[];
   };
+  /** The planned sessions whose time came since the team last started before this session, the earliest first: the one that this session began for, and those that were missed. */
+  plannedSince: PlannedSession[];
+  /** The planned sessions that the investor cancelled since the previous session began, the earliest first. */
+  plannedCancelled: PlannedSession[];
+  /** The planned sessions that wait to start, the earliest first. */
+  plannedSessions: PlannedSession[];
   investorNotes: number;
   deskNotes: number;
   dueReminders: number;
@@ -386,6 +400,13 @@ export async function loadSessionOpening(
       checkOn: view.checkOn,
     })),
     orders: await changedOrders(db, since, today),
+    plannedSince: (await plannedSinceLastStart(db, { teamSessionId, now })).map(
+      plannedSession,
+    ),
+    plannedCancelled: (await plannedStartsInvestorCancelled(db, since)).map(
+      plannedSession,
+    ),
+    plannedSessions: (await waitingPlannedStarts(db, now)).map(plannedSession),
     investorNotes: (await getInvestorNotes(db, teamSessionId)).length,
     deskNotes: await deskNotesSince(db, since),
     dueReminders: reminders.length,

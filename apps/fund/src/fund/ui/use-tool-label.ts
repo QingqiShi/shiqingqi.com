@@ -19,6 +19,11 @@ export function useToolLabel(): (tool: string | null) => string {
     get_status: t({ en: "Reading the book", zh: "看账本" }),
     set_reminder: t({ en: "Setting a reminder", zh: "设提醒" }),
     cancel_reminder: t({ en: "Cancelling a reminder", zh: "取消提醒" }),
+    plan_session: t({ en: "Planning a session", zh: "安排开工" }),
+    cancel_planned_session: t({
+      en: "Cancelling a session",
+      zh: "取消安排的开工",
+    }),
     list_sessions: t({ en: "Past sessions", zh: "翻看往期" }),
     read_session: t({ en: "Past sessions", zh: "翻看往期" }),
     place_order: t({ en: "Placing an order", zh: "下单" }),

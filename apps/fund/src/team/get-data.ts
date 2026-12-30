@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { newYorkInstant } from "#src/fund/market/new-york-instant.ts";
 import { ResearchError } from "#src/research/research-error.ts";
 import {
   absolutePath,
@@ -15,7 +16,6 @@ import {
   DATA_SET_NAMES,
   type DataSetName,
 } from "./data-sets.ts";
-import { newYorkInstant } from "./new-york-instant.ts";
 
 const ANSWERS_FOLDER = "answers";
 

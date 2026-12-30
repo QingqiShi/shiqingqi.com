@@ -1,7 +1,7 @@
 /** The label of the launchd job that starts the team's day on the user's Mac. */
 export const DAILY_START_LABEL = "paper-fund.daily-start";
 
-/** The label of the launchd job that asks the site every 30 seconds whether the user asked the team to start, and starts it. */
+/** The label of the launchd job that asks the site every 30 seconds whether the user asked the team to start or a planned session is due, and starts it. */
 export const START_ON_REQUEST_LABEL = "paper-fund.start-on-request";
 
 const POLL_SECONDS = 30;
