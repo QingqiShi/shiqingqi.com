@@ -3,6 +3,7 @@
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
 import { LaptopIcon } from "@phosphor-icons/react/dist/ssr/Laptop";
 import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut";
+import { TranslateIcon } from "@phosphor-icons/react/dist/ssr/Translate";
 import { UserCircleIcon } from "@phosphor-icons/react/dist/ssr/UserCircle";
 import { postJson } from "@tuja/auth-ui/fetch-json";
 import { passkeyClient } from "@tuja/auth-ui/passkey-client";
@@ -21,6 +22,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useCopyToClipboard } from "#src/clipboard/use-copy-to-clipboard.ts";
 import { BASE_URL } from "#src/constants.ts";
+import { useOtherLocale } from "#src/i18n/use-other-locale.ts";
 import { fillTemplate } from "#src/pet/fill-template.ts";
 
 type OwnerSheetProps = {
@@ -28,13 +30,13 @@ type OwnerSheetProps = {
   onClose: () => void;
   /** What sits above the list, such as the public page switch. */
   settings?: ReactNode;
-  /** The rows above the Account and Sign out rows. */
+  /** The rows above the Account, language and Sign out rows. */
   rows?: ReactNode;
 };
 
 /**
  * The owner's settings, behind the corner button so that they never compete with the pet: the
- * page's own settings and rows, the account, and sign out.
+ * page's own settings and rows, the account, the language, and sign out.
  */
 export function OwnerSheet({
   isOpen,
@@ -43,6 +45,7 @@ export function OwnerSheet({
   rows,
 }: OwnerSheetProps) {
   const locale = useLocale();
+  const other = useOtherLocale();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   function signOut() {
@@ -75,6 +78,15 @@ export function OwnerSheet({
             detail={t({ en: "Email and passkeys", zh: "邮箱和通行密钥" })}
           >
             {t({ en: "Account", zh: "账号" })}
+          </ListRow>
+          <ListRow
+            onClick={other.switchLocale}
+            caret={false}
+            leading={<TranslateIcon weight="bold" aria-hidden />}
+            leadingSize="sm"
+            detail={t({ en: "Switch language", zh: "切换语言" })}
+          >
+            <span lang={other.locale}>{other.name}</span>
           </ListRow>
           <ListRow
             onClick={signOut}

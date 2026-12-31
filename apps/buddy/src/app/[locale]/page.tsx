@@ -14,7 +14,7 @@ import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { Text } from "@tuja/ui/components/text";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { pageColumn, pageGutter } from "@tuja/ui/primitives/page-column.stylex";
-import { cluster, stack } from "@tuja/ui/primitives/stack.stylex";
+import { cluster, row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import {
   border,
@@ -36,6 +36,7 @@ import {
 import { macAppCrop } from "#src/home-page/mac-app-crop.stylex.ts";
 import { MacAppPicture } from "#src/home-page/mac-app-picture.tsx";
 import { readDemoPetState } from "#src/home-page/read-demo-pet-state.ts";
+import { LanguageButton } from "#src/i18n/language-button.tsx";
 import { Anchor } from "#src/links/anchor.tsx";
 import { CornerLink } from "#src/owner-page/corner-link.tsx";
 import { petPageColumn } from "#src/owner-page/pet-page-column.stylex.ts";
@@ -195,12 +196,13 @@ export default async function HomePage({ params }: PageProps) {
       </div>
       <footer css={pageColumn.base}>
         <Divider />
-        <FlowBlock css={petPageColumn.content}>
+        <FlowBlock css={[row.item, styles.footer, petPageColumn.content]}>
           <Text as="span" look="caption" tone="muted">
             <Anchor href={MOD_URL} target="_blank" tone="muted">
               {t({ en: "Source on GitHub", zh: "源码在 GitHub" })}
             </Anchor>
           </Text>
+          <LanguageButton bleed="end" />
         </FlowBlock>
       </footer>
     </NavigationStack>
@@ -241,6 +243,9 @@ const styles = stylex.create({
   logo: {
     inlineSize: controlSize._7,
     blockSize: controlSize._7,
+  },
+  footer: {
+    justifyContent: "space-between",
   },
   main: {
     paddingBlockStart: { default: 0, [breakpoints.lg]: rhythm.section },
