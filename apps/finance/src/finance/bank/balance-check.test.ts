@@ -113,7 +113,7 @@ function refresh(balance?: ProviderBalance) {
   return runServerWrite(db, home.householdId, NOW, (context) =>
     balanceCheck.refresh(
       context,
-      balance && { linkId, fetchedAt: NOW, balance },
+      balance && { linkId, fetchedAt: NOW, on: "2026-10-09", balance },
     ),
   );
 }
@@ -132,14 +132,14 @@ function keep(transactionId: string) {
 }
 
 describe("balanceCheck.refresh", () => {
-  it("stores the bank balance with the link's sign, dated today, and keeps it in the history", async () => {
+  it("stores the bank balance with the link's sign, dated the day it is for, and keeps it in the history", async () => {
     await setLink({ signMultiplier: -1 });
 
     await refresh({ amountMinor: 500, currency: "GBP" });
 
     expect(await link()).toMatchObject({
       bankBalanceMinor: -500,
-      bankBalanceOn: "2026-10-10",
+      bankBalanceOn: "2026-10-09",
     });
     expect(
       await db

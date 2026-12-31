@@ -8,6 +8,7 @@ import { Badge } from "@tuja/ui/components/badge";
 import { Callout } from "@tuja/ui/components/callout";
 import { Card } from "@tuja/ui/components/card";
 import { Disclosure } from "@tuja/ui/components/disclosure";
+import { MetaLine } from "@tuja/ui/components/meta-line";
 import { Select } from "@tuja/ui/components/select";
 import { Switch } from "@tuja/ui/components/switch";
 import { Text } from "@tuja/ui/components/text";
@@ -15,6 +16,7 @@ import { row } from "@tuja/ui/primitives/stack.stylex";
 import { accountFullName } from "../accounts/account-full-name.ts";
 import type { ProviderAccountView } from "../bank/types.ts";
 import { isLinkableAccount } from "../domain/accounts/is-linkable-account.ts";
+import { displayDay } from "../domain/dates/display-day.ts";
 import { displayMoment } from "../domain/dates/display-moment.ts";
 import { useReplica } from "../replica/use-replica.ts";
 import { liveRowSelectors } from "../store/live-row-selectors.ts";
@@ -50,6 +52,7 @@ export function ProviderAccountCard({
     : undefined;
   const lastSyncAt =
     replicaLink?.lastSyncAt ?? account.link?.lastSyncAt ?? null;
+  const bankDataOn = replicaLink?.bankBalanceOn ?? null;
   const lastError = replicaLink?.lastError ?? account.link?.lastError ?? null;
   const bankErrorMessage = useBankErrorMessage();
   const linkable = accounts.filter(
@@ -133,9 +136,18 @@ export function ProviderAccountCard({
         )}
         {account.link ? (
           <Text look="caption" tone="muted">
-            {lastSyncAt === null
-              ? t({ en: "Not synced yet", zh: "尚未同步" })
-              : `${t({ en: "Last synced", zh: "上次同步" })} ${displayMoment(lastSyncAt, locale)}`}
+            {lastSyncAt === null ? (
+              t({ en: "Not synced yet", zh: "尚未同步" })
+            ) : (
+              <MetaLine
+                facts={[
+                  `${t({ en: "Last synced", zh: "上次同步" })} ${displayMoment(lastSyncAt, locale)}`,
+                  bankDataOn === null
+                    ? null
+                    : `${t({ en: "Bank data to", zh: "银行数据截至" })} ${displayDay(bankDataOn, locale)}`,
+                ]}
+              />
+            )}
           </Text>
         ) : null}
         {lastError ? (

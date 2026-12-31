@@ -23,9 +23,9 @@ export function BankLinkStatus({ link }: { link: BankLinkRow }) {
     bankErrorMessage(link.lastError) ??
     (needsReconnect ? bankErrorMessage("reconnect") : null);
   const synced =
-    link.lastSyncAt === null
+    link.bankBalanceOn === null
       ? t({ en: "Not synced yet", zh: "尚未同步" })
-      : `${t({ en: "Synced", zh: "同步于" })} ${displayDay(link.lastSyncAt.slice(0, 10), locale, "day")}`;
+      : `${t({ en: "Bank data to", zh: "银行数据截至" })} ${displayDay(link.bankBalanceOn, locale, "day")}`;
 
   return (
     <div css={[flex.col, styles.root]}>

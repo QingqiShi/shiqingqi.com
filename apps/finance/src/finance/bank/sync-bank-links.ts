@@ -186,16 +186,17 @@ async function writeLink(
     link,
     open,
   );
+  const noLaterThanToday = (day: string) => (day > today ? today : day);
   const waitingByLink = await balanceCheck.refresh(context, {
     linkId: link.id,
     fetchedAt: now,
+    on: noLaterThanToday(fetched.refreshedOn ?? today),
     balance: fetched.balance,
   });
   const newestRowOn = stored.at(-1)?.date ?? null;
   const bankDataOn = fetched.refreshedOn ?? newestRowOn;
   await bankLinkRepository.patch(scope, link.id, {
-    lastSyncedOn:
-      bankDataOn !== null && bankDataOn > today ? today : bankDataOn,
+    lastSyncedOn: bankDataOn === null ? null : noLaterThanToday(bankDataOn),
     lastSyncAt: now,
     lastError: null,
     status: "active",
@@ -285,7 +286,7 @@ async function readRefreshedOn(client: BankClient, timeZone: string) {
  * `processBankTransactions` to label. A failing link records its error and the
  * others go on. While a bank is down, Lunch Flow answers with the rows it
  * already had and no error, so a sync without an error does not move the day
- * of the last bank data. Running it again with the same bank data changes no
+ * of the last bank data, and the balance keeps that day too. Running it again with the same bank data changes no
  * Transaction.
  */
 export async function syncBankLinks(
