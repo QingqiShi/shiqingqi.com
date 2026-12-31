@@ -12,8 +12,9 @@ import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { Section } from "@tuja/ui/components/section";
 import { Text } from "@tuja/ui/components/text";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
-import { cluster, row, stack } from "@tuja/ui/primitives/stack.stylex";
+import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlSize, rhythm } from "@tuja/ui/tokens.stylex";
+import { ConnectPrompt } from "#src/connect/connect-prompt.tsx";
 import { AgentMap } from "#src/console/agent-map.tsx";
 import { LanguageButton } from "#src/i18n/language-button.tsx";
 import { Anchor } from "#src/links/anchor.tsx";
@@ -58,10 +59,14 @@ export function HomePage({ locale }: { locale: SupportedLocale }) {
                 })}
               </Text>
             </div>
-            <div css={cluster.item}>
-              <Button look="primary" href={signInHref}>
-                {t({ en: "Connect your app", zh: "接入你的 app" })}
-              </Button>
+            <div css={stack.item}>
+              <Text look="label">
+                {t({
+                  en: "To connect your app, give this to your coding agent",
+                  zh: "想接入你的 app，把这段话发给你的编程助手",
+                })}
+              </Text>
+              <ConnectPrompt />
               <Anchor href="/integrate.md" target="_blank">
                 {t({ en: "Integration guide", zh: "接入说明" })}
               </Anchor>
@@ -84,10 +89,10 @@ export function HomePage({ locale }: { locale: SupportedLocale }) {
           <Section
             level={2}
             look="heading"
-            title={t({ en: "1. Your app registers", zh: "1. 你的 app 登记" })}
+            title={t({ en: "1. Your app connects", zh: "1. 你的 app 接入" })}
             description={t({
-              en: "On each deployment, it sends its agents in one HTTP request. Claude Code can write that for you.",
-              zh: "每次部署时，用一个 HTTP 请求把智能体发过来。这段代码可以让 Claude Code 写。",
+              en: "Your coding agent, such as Claude Code, does the work. You approve the connection once, and each deployment then registers your agents.",
+              zh: "活都由 Claude Code 这样的编程助手来干，你只点一次同意。之后每次部署，智能体都会自动登记过来。",
             })}
           />
           <Section

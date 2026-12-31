@@ -13,7 +13,7 @@ import type { Metadata } from "next";
 import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { ApiKeys } from "#src/connect/api-keys.tsx";
-import { CopyBlock } from "#src/connect/copy-block.tsx";
+import { ConnectPrompt } from "#src/connect/connect-prompt.tsx";
 import { agentsOf } from "#src/console/agents-of.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
 import { Anchor } from "#src/links/anchor.tsx";
@@ -75,44 +75,40 @@ export default async function Page({ params }: PageProps) {
       <Section
         level={2}
         look="heading"
-        title={t({ en: "1. Make a key", zh: "1. 新建一个 key" })}
-        description={t({
-          en: "Set it as AGENTS_API_KEY in the environment of your app’s server.",
-          zh: "把它存成你 app 服务器的环境变量 AGENTS_API_KEY。",
-        })}
-      >
-        <ApiKeys
-          keys={keys.map(({ id, ending, lastUsedAt }) => ({
-            id,
-            ending,
-            lastUsedOn: lastUsedAt && day.format(lastUsedAt),
-          }))}
-        />
-      </Section>
-      <Section
-        level={2}
-        look="heading"
         title={t({
-          en: "2. Give this to your coding agent",
-          zh: "2. 把这段话发给你的编程助手",
+          en: "Give this to your coding agent",
+          zh: "把这段话发给你的编程助手",
         })}
         description={t({
-          en: "Claude Code or another one, in the folder of your app.",
-          zh: "比如 Claude Code，在你 app 的文件夹里打开。",
+          en: "Claude Code or another one, in the folder of your app. It does the rest, and gives you a link on which you approve the connection.",
+          zh: "比如 Claude Code，在你 app 的文件夹里打开。其余的都由它来做，最后它会给你一个链接，你点一次同意就行。",
         })}
       >
-        <CopyBlock
-          text={t({
-            en: "Read https://agents.qingqi.dev/integrate.md and connect the AI agents of this app to it. The API key is in the environment variable AGENTS_API_KEY.",
-            zh: "请阅读 https://agents.qingqi.dev/integrate.md，把这个 app 的 AI 智能体接入进去。API key 在环境变量 AGENTS_API_KEY 里。",
-          })}
-        />
+        <ConnectPrompt />
         <Text look="bodySmall" tone="muted">
           {t({ en: "To do it by hand, read the", zh: "想自己动手，请看" })}{" "}
           <Anchor href="/integrate.md" target="_blank">
             {t({ en: "integration guide", zh: "接入说明" })}
           </Anchor>
         </Text>
+      </Section>
+      <Section
+        level={2}
+        look="heading"
+        title={t({ en: "Keys", zh: "Key" })}
+        description={t({
+          en: "With its key, an app can register, read and delete its own agents, but not those of your other apps. Remove the key to disconnect the app.",
+          zh: "app 凭 key 登记、读取和删除它自己的智能体，碰不到其他 app 的。删掉 key，app 就断开了。",
+        })}
+      >
+        <ApiKeys
+          keys={keys.map(({ id, app, ending, lastUsedAt }) => ({
+            id,
+            app,
+            ending,
+            lastUsedOn: lastUsedAt && day.format(lastUsedAt),
+          }))}
+        />
       </Section>
     </NavigationStack>
   );

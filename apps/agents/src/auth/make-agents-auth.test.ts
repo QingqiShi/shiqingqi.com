@@ -64,6 +64,7 @@ describe("a deleted account", () => {
     await changeProject(db, projectId, (scope) =>
       registeredAgents.register(
         scope,
+        "My shop",
         "support",
         agentDefinition.parse({
           name: "Support",
@@ -73,7 +74,9 @@ describe("a deleted account", () => {
       ),
     );
 
-    await changeProject(db, projectId, apiKeyStore.create);
+    await changeProject(db, projectId, (scope) =>
+      apiKeyStore.create(scope, "My shop"),
+    );
 
     await deleteUser(db, userId);
 

@@ -27,14 +27,26 @@ async function list({ tx, projectId }: ProjectScope): Promise<AgentHarness[]> {
   return rows.map(({ harness }) => harness);
 }
 
+/** The agents that an app registered. */
+async function listOfApp({ tx, projectId }: ProjectScope, app: string) {
+  const rows = await tx
+    .select({ harness: table.harness })
+    .from(table)
+    .where(and(eq(table.projectId, projectId), eq(table.app, app)))
+    .orderBy(asc(table.createdAt), asc(table.agentId));
+  return rows.map(({ harness }) => harness);
+}
+
+/** An agent that the app registered. An agent of another app is not found. */
 async function find(
   scope: ProjectScope,
+  app: string,
   id: string,
 ): Promise<AgentHarness | undefined> {
   const rows = await scope.tx
     .select({ harness: table.harness })
     .from(table)
-    .where(isAgent(scope, id));
+    .where(and(isAgent(scope, id), eq(table.app, app)));
   return rows.at(0)?.harness;
 }
 
@@ -42,15 +54,24 @@ async function find(
  * Registers an agent, or replaces its parts. A value that the project has
  * already stays, because the user may have edited it: the words in the
  * definition apply only to parts that are new. A choice that the app no longer
- * offers goes back to the default.
+ * offers goes back to the default. An app cannot take over the agent of another
+ * app.
  */
 async function register(
   scope: ProjectChangeScope,
+  app: string,
   id: string,
   definition: AgentDefinition,
-): Promise<"registered" | "too_many_agents" | "project_full"> {
+): Promise<"registered" | "other_app" | "too_many_agents" | "project_full"> {
   const { tx, projectId } = scope;
-  if (!(await find(scope, id))) {
+  const rows = await tx
+    .select({ app: table.app })
+    .from(table)
+    .where(isAgent(scope, id));
+  const registered = rows.at(0);
+  if (registered) {
+    if (registered.app !== app) return "other_app";
+  } else {
     const [{ total }] = await tx
       .select({ total: count() })
       .from(table)
@@ -77,7 +98,7 @@ async function register(
   if (saved === "project_full") return saved;
   await tx
     .insert(table)
-    .values({ projectId, agentId: id, harness })
+    .values({ projectId, agentId: id, app, harness })
     .onConflictDoUpdate({
       target: [table.projectId, table.agentId],
       set: { harness, updatedAt: new Date() },
@@ -104,4 +125,4 @@ async function remove(scope: ProjectChangeScope, id: string): Promise<boolean> {
   return removed.length > 0;
 }
 
-export const registeredAgents = { list, find, register, remove };
+export const registeredAgents = { list, listOfApp, find, register, remove };

@@ -45,7 +45,8 @@ function validateReferer(request: NextRequest): NextResponse | null {
 }
 
 // Servers call these and send no Referer. Each handler checks a bearer token
-// instead: `AGENTS_READ_SECRET` or a project's API key.
+// instead: `AGENTS_READ_SECRET` or a project's API key. Only a request for a
+// new key needs none, because the key opens nothing until a person approves it.
 const SERVER_PATH_PREFIXES = ["/api/values/", "/api/v1/"];
 
 export function proxy(request: NextRequest) {
@@ -62,5 +63,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Every path but the static files that the app serves.
-  matcher: ["/((?!_next/|fonts/|robots\\.txt$|integrate\\.md$).*)"],
+  matcher: [
+    "/((?!_next/|fonts/|robots\\.txt$|integrate\\.md$|new-key\\.mjs$).*)",
+  ],
 };
