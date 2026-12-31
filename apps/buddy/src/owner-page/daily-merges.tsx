@@ -90,6 +90,14 @@ export function DailyMerges({
         y2={MERGES_BASE + 0.5}
         css={styles.axis}
       />
+      <rect
+        data-picked
+        y={plot.top - 4}
+        width={plot.pitch}
+        height={plot.bottom - plot.top + 4}
+        rx={2}
+        css={[lensMark.hidden, styles.pickedColumn]}
+      />
       <g data-bars>
         {days.map((day, i) => (
           <g
@@ -223,6 +231,9 @@ const styles = stylex.create({
   ordinaryDot: { opacity: 0.8 },
   today: {
     fill: "light-dark(rgba(0,0,0,0.045), rgba(255,255,255,0.055))",
+  },
+  pickedColumn: {
+    fill: "light-dark(rgba(0,0,0,0.12), rgba(255,255,255,0.18))",
   },
   added: { fill: "light-dark(#1A7F37, #3FB950)" },
   removed: { fill: "light-dark(#CF222E, #F85149)" },

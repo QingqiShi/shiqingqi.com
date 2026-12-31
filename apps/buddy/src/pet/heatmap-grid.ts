@@ -159,13 +159,13 @@ export type HeatmapDay = LensReading & {
 
 function daysOf(
   grid: HeatmapGrid,
-  read: (day: number) => Omit<HeatmapDay, "date" | "spoken"> & { said: string },
+  read: (day: number) => Omit<HeatmapDay, "date" | "spoken">,
   copy: PetCopy,
 ): HeatmapDay[] {
   return Array.from({ length: grid.count }, (_, i) => {
-    const { said, ...day } = read(grid.start + i);
+    const day = read(grid.start + i);
 
-    return { ...day, ...readingOf(grid.start + i, { ...day, said }, copy) };
+    return { ...day, ...readingOf(grid.start + i, day, copy) };
   });
 }
 

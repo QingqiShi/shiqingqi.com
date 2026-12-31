@@ -208,6 +208,8 @@ export type LensReading = {
   date: string;
   /** The number that the mark shows once it is large enough, or null when it has none. */
   figure: string | null;
+  /** The number in words, or an empty string when the day has none. */
+  said: string;
   /** What the label adds to the date. */
   note: string | null;
   /** The day in words, for a screen reader. */

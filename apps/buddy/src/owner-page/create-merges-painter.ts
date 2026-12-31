@@ -15,11 +15,11 @@ const LEAST_SOURCE = 6;
 /** Grows the dots near the focus into beads that hold the number of pull requests. */
 export function createMergesPainter(marks: SVGGElement) {
   const dots = () => marks.querySelectorAll<SVGElement>("[data-dots] > *");
+  const pickedColumn = marks.querySelector<SVGElement>("[data-picked]");
   let pickedBar: SVGElement | null = null;
 
   return createBarsPainter<MergesPlot>(marks, {
-    paint({ plot, slots, bars, focus, picked, pull }) {
-      const open = unit(focus.swell);
+    paint({ plot, slots, bars, focus, picked, open, pull }) {
       const radii = plot.dots.map((rest, i) =>
         rest === 0 ? 0 : mix(rest, BEAD_RADIUS, growthOf(i, focus)),
       );
@@ -30,6 +30,11 @@ export function createMergesPainter(marks: SVGGElement) {
           { x: slots[i].center - (i + 0.5) * plot.pitch, y: 0 },
           radii[i] / rest,
         );
+      }
+      if (pickedColumn !== null) {
+        // Grown marks show which day is picked without it.
+        pickedColumn.style.opacity = String(open * (1 - unit(focus.swell)));
+        pickedColumn.setAttribute("x", String(picked * plot.pitch));
       }
       if (pickedBar !== bars[picked])
         pickedBar?.style.removeProperty("opacity");
@@ -58,6 +63,7 @@ export function createMergesPainter(marks: SVGGElement) {
       for (const dot of dots()) dot.style.removeProperty("transform");
       pickedBar?.style.removeProperty("opacity");
       pickedBar = null;
+      if (pickedColumn !== null) pickedColumn.style.opacity = "0";
     },
   });
 }

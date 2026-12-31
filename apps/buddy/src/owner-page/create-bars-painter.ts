@@ -1,8 +1,12 @@
+import { unit } from "@tuja/ui/motion/mix";
 import { px } from "@tuja/ui/motion/px";
 import { barSlots, type BarsPlot } from "#src/pet/bars-plot.ts";
 import type { Slot } from "#src/pet/column-slots.ts";
-import type { LensFocus } from "#src/pet/types.ts";
-import type { LensPainter, PaintedMarks } from "./create-day-lens.ts";
+import type {
+  LensFrame,
+  LensPainter,
+  PaintedMarks,
+} from "./create-day-lens.ts";
 import { transformOf } from "./transform-of.ts";
 
 /** A column at least this wide is a target of its own while the lens is open. */
@@ -10,15 +14,11 @@ const TARGET_SIZE = 14;
 /** The room for a number over the highest bar. */
 const FIGURE_ROOM = 14;
 
-export type BarsFrame<Plot extends BarsPlot> = {
+export type BarsFrame<Plot extends BarsPlot> = LensFrame & {
   plot: Plot;
   /** The columns, with the ones near the focus grown. */
   slots: readonly Slot[];
   bars: NodeListOf<SVGElement>;
-  focus: LensFocus;
-  picked: number;
-  /** 1 while the drop hangs over the finger. */
-  pull: number;
 };
 
 /** What one bar chart moves apart from its bars. */
@@ -37,7 +37,8 @@ export function createBarsPainter<Plot extends BarsPlot>(
   let slots: Slot[] = [];
 
   return {
-    paint(plot, focus, picked, pull) {
+    paint(plot, frame) {
+      const { focus } = frame;
       slots = barSlots(plot, focus);
       const shiftOf = (index: number) =>
         slots[index].center - (index + 0.5) * plot.pitch;
@@ -53,8 +54,8 @@ export function createBarsPainter<Plot extends BarsPlot>(
         today.style.transform = `translateX(${px(shiftOf(plot.count - 1))})`;
 
       return {
-        ...own.paint({ plot, slots, bars, focus, picked, pull }),
-        top: plot.top - FIGURE_ROOM,
+        ...own.paint({ ...frame, plot, slots, bars }),
+        top: plot.top - FIGURE_ROOM * unit(focus.swell),
       };
     },
     grownAt(_, { x, y }) {

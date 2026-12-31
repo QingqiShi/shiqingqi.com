@@ -18,7 +18,7 @@ export function createHeatmapPainter(
   let drawn: LensCell[] = [];
 
   return {
-    paint(plot, focus, picked, pull) {
+    paint(plot, { focus, picked, open, pull }) {
       const { grid } = plot;
       drawn = lensCells(grid, focus);
       const move = (element: SVGElement, index: number) => {
@@ -34,7 +34,7 @@ export function createHeatmapPainter(
 
       const source = drawn[picked];
       if (ring !== null) {
-        ring.style.opacity = String(unit(focus.swell) * unit(1 - pull * 2));
+        ring.style.opacity = String(open * unit(1 - pull * 2));
         ring.style.transform = transformOf(source, source.size + 4);
       }
       // The column of the picked day reaches highest.

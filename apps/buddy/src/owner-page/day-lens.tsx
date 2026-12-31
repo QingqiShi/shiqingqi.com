@@ -20,6 +20,7 @@ import {
   type DayLensParts,
   FIGURE_FONT,
   type LensPainter,
+  type LensPose,
 } from "./create-day-lens.ts";
 import { Record } from "./record.tsx";
 
@@ -52,9 +53,10 @@ type DayLensProps<Plot extends LensPlot> = {
 };
 
 /**
- * A record with one small mark for each day. A finger, a mouse or the arrow
- * keys pick a day and grow the marks around it, so that its number can be
- * read. `createDayLens` does the moving, and the painter moves the marks.
+ * A record with one small mark for each day. A finger picks a day and grows
+ * the marks around it, so that its number can be read. A mouse or the arrow
+ * keys pick a day, and the label says its number. `createDayLens` does the
+ * moving, and the painter moves the marks.
  */
 export function DayLens<Plot extends LensPlot>({
   title,
@@ -73,6 +75,8 @@ export function DayLens<Plot extends LensPlot>({
   // The day and not its place stays picked when midnight or another range moves the chart.
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  // Outlives the lens, so that the label keeps its words while it fades out.
+  const [lastPose, setLastPose] = useState<LensPose>("pointed");
   const haloId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -91,6 +95,9 @@ export function DayLens<Plot extends LensPlot>({
   const picked =
     pickedDay === null ? null : clamp(pickedDay - plot.start, 0, last);
   const reading = picked === null ? null : readings[picked];
+  const isGrown = lastPose !== "pointed";
+  // The grown marks show the number, so the label over them leaves it out.
+  const words = [isGrown ? "" : reading?.said, reading?.note].filter(Boolean);
   const drop = picked === null ? null : dropOf(picked);
   const numbered =
     picked === null
@@ -113,7 +120,10 @@ export function DayLens<Plot extends LensPlot>({
     if (!isMounted(parts) || marksRef.current === null) return;
     const created = createDayLens(parts, createPainter(marksRef.current), {
       onPick: setPickedDay,
-      onOpenChange: setIsOpen,
+      onPose: (pose) => {
+        setIsOpen(pose !== null);
+        if (pose !== null) setLastPose(pose);
+      },
     });
     lensRef.current = created;
     return () => {
@@ -135,7 +145,7 @@ export function DayLens<Plot extends LensPlot>({
   });
 
   return (
-    <Record title={title} aside={aside} isAsideHidden={isOpen}>
+    <Record title={title} aside={aside} isAsideHidden={isOpen && isGrown}>
       <div css={a11y.srOnly}>{summary}</div>
       <div
         ref={rootRef}
@@ -210,9 +220,11 @@ export function DayLens<Plot extends LensPlot>({
           {reading === null ? null : (
             <>
               {reading.date}
-              {reading.note === null ? null : (
-                <span css={styles.note}>{reading.note}</span>
-              )}
+              {words.map((word, i) => (
+                <span key={i} css={i === 0 && styles.figureWords}>
+                  {word}
+                </span>
+              ))}
             </>
           )}
         </div>
@@ -280,7 +292,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     pointerEvents: "none",
   },
-  note: {
+  figureWords: {
     fontWeight: font.weight_6,
   },
 });

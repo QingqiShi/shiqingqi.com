@@ -6,11 +6,7 @@ import type { PetCopy } from "./types.ts";
 /** What a chart says about the day with this number. `said` puts the figure in words. */
 export function readingOf(
   day: number,
-  {
-    figure,
-    note,
-    said,
-  }: Pick<LensReading, "figure" | "note"> & { said: string },
+  { figure, note, said }: Pick<LensReading, "figure" | "note" | "said">,
   copy: PetCopy,
 ): LensReading {
   const { month, date: d, weekday } = localTime(day * DAY_MS, 0);
@@ -23,6 +19,7 @@ export function readingOf(
   return {
     date,
     figure,
+    said,
     note,
     spoken: [date, said, note ?? ""]
       .filter((words) => words !== "")
