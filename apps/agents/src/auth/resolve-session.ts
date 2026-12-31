@@ -1,4 +1,6 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
+import { eq } from "drizzle-orm";
+import { users } from "#src/db/auth-schema.ts";
 import type { AgentsDb } from "#src/db/types.ts";
 import { agentsAuthStore } from "./agents-auth-store.ts";
 import { agentsSessionCookie } from "./agents-session-cookie.ts";
@@ -13,7 +15,14 @@ export async function resolveSession(
     agentsAuthStore.resolveSession<AgentsSession>(tx, token, {
       now: new Date(),
       maxAgeSeconds: agentsSessionCookie.maxAgeSeconds,
-      sessionOf: (session) => Promise.resolve(session),
+      sessionOf: async (session) => {
+        const rows = await tx
+          .select({ projectId: users.projectId })
+          .from(users)
+          .where(eq(users.id, session.userId));
+        const user = rows.at(0);
+        return user ? { ...session, projectId: user.projectId } : null;
+      },
       mayRefresh: () => false,
     }),
   );

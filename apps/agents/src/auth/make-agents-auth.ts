@@ -11,6 +11,7 @@ import type { EmailSender } from "@tuja/server-email/types";
 import { eq } from "drizzle-orm";
 import { users } from "#src/db/auth-schema.ts";
 import type { AgentsDb } from "#src/db/types.ts";
+import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 import { agentsAuthStore } from "./agents-auth-store.ts";
 import { agentsChallengeCookie } from "./agents-challenge-cookie.ts";
 import { agentsEmailCodeCookie } from "./agents-email-code-cookie.ts";
@@ -78,7 +79,12 @@ export const agentsAuthConfig = {
     if (!maySignUp(email)) throw new HttpError(403, "sign_up_closed");
     const created = await tx
       .insert(users)
-      .values({ id: userId, email, createdAt: now })
+      .values({
+        id: userId,
+        email,
+        projectId: FIRST_PARTY_PROJECT_ID,
+        createdAt: now,
+      })
       .onConflictDoNothing()
       .returning({ id: users.id });
     if (created.length === 0) throw new HttpError(409, "email_registered");

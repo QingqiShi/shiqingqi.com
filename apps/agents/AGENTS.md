@@ -6,7 +6,7 @@ In Agents (智能体), the user reads the prompt, tools, skills and sub-agents o
 
 The user changes the values in the console. When the user asks you for a change, choose by whether the new words need new code:
 
-- **Words, a model or a switch alone**: write to the deployed database, with no PR. Read the newest row of the key in `harness_values`, change that value, and insert it as a new row with the same `agent_id` and `key`. The trip assistant uses it within half a minute, and the fund from its next session.
+- **Words, a model or a switch alone**: write to the deployed database, with no PR. Read the newest row of the key in `harness_values` where `project_id` is `FIRST_PARTY_PROJECT_ID` (`src/projects/first-party-project-id.ts`), change that value, and insert it as a new row with the same `project_id`, `agent_id` and `key`. The trip assistant uses it within half a minute, and the fund from its next session.
 - **Words that belong to a code change**, such as the description of a new tool: put a migration in the PR of that code, so that both ship together.
 
 To make the migration, start from the values that apply now, or it undoes what the user changed in the console:
@@ -27,6 +27,7 @@ A `{{name}}` in a text stands for what only the code knows, such as a limit. The
 - In `turbo.json`, `build` depends on `transit` and not on `^build`: a change to another app's agents then builds this app again, without a build of that app.
 - A prompt section that the code can leave out has a `condition` in the code, next to the code that leaves it out. The console shows it. Without it, the user takes the section for a part that the agent always reads.
 - The key of a part, such as `prompt/role`, finds its value. When you rename a key in the code or take away an option such as a model, add the new value in a migration.
+- Every value belongs to a project, and so does every user. The agents of this repository are in the project `FIRST_PARTY_PROJECT_ID`. Read and write values only in `inProject` (`src/projects/in-project.ts`), and take the project from the session, never from a request. Row-level security is the second guard, and the owner of the tables bypasses it, so each query also names the project.
 - The table `harness_values` is also the history that the user sees. Never update or delete a row.
 - The other apps send no `Referer`, so `src/proxy.ts` lets every request under `/api/values/` through. A new route under that path must check the read secret itself.
 
