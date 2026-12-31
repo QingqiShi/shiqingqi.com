@@ -17,6 +17,12 @@ const SCREENS_IN_PICTURE = 4;
 const GAP = 12;
 /** The pictures of one page that an answer has room for. */
 const MOST_PICTURES = 3;
+const MOST_SCREENS = MOST_PICTURES * SCREENS_IN_PICTURE;
+/**
+ * Chrome takes no picture that is higher than 16,384 pixels. One screen more
+ * than the pictures show, because the tab bar covers the end of the window.
+ */
+const HIGHEST_WINDOW = (MOST_SCREENS + 1) * SCREEN.height;
 const LOAD_LIMIT_MS = 45_000;
 
 /** A page as a phone shows it. */
@@ -121,11 +127,14 @@ function linksOf(page: Page): Promise<PagePictures["links"]> {
 }
 
 /**
- * A picture of the whole page. The window grows to the height of the page,
- * so that the tab bar is at the end and covers no text.
+ * A picture of the page, as far as the pictures of an answer show it. The
+ * window grows with the page, so that the tab bar covers none of that part.
  */
-async function wholePage(page: Page) {
-  await page.setViewportSize({ ...SCREEN, height: await heightOf(page) });
+async function pageInOnePicture(page: Page) {
+  await page.setViewportSize({
+    ...SCREEN,
+    height: Math.min(await heightOf(page), HIGHEST_WINDOW),
+  });
   await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -137,13 +146,13 @@ async function wholePage(page: Page) {
   return { image: image.toString("base64"), height };
 }
 
-/** Cuts the picture of a whole page into phone screens and lays them side by side. */
+/** Cuts the picture of a page into phone screens and lays them side by side. `height` is that of the whole page. */
 async function sideBySide(
   browser: Browser,
   { image, height }: { image: string; height: number },
 ): Promise<Omit<PagePictures, "links">> {
   const count = Math.ceil(height / SCREEN.height);
-  const shown = Math.min(count, MOST_PICTURES * SCREENS_IN_PICTURE);
+  const shown = Math.min(count, MOST_SCREENS);
   const page = await browser.newPage();
   const pictures: string[] = [];
   for (let first = 0; first < shown; first += SCREENS_IN_PICTURE) {
@@ -165,7 +174,7 @@ async function sideBySide(
   return { screens: height / SCREEN.height, pictures, cut: shown < count };
 }
 
-/** Opens each of `pages` on the server as a phone does, and photographs all of it. With `unfold`, it first opens everything on the page that opens. */
+/** Opens each of `pages` on the server as a phone does, and photographs it from the top. With `unfold`, it first opens everything on the page that opens. */
 export async function photographPages(
   access: PageAccess,
   pages: readonly { path: string; unfold?: boolean }[],
@@ -191,7 +200,7 @@ export async function photographPages(
     // once, a picture can repeat a piece of its page in place of the rest.
     for (const page of opened) {
       photographed.push({
-        ...(await sideBySide(browser, await wholePage(page))),
+        ...(await sideBySide(browser, await pageInOnePicture(page))),
         links: await linksOf(page),
       });
     }

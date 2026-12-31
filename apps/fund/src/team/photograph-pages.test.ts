@@ -53,3 +53,20 @@ it("reaches no server but the fund's own, and shows the runner secret only to it
   expect(elsewhere).toEqual([]);
   expect(withSecret).toEqual(["/page", "/redirect"]);
 }, 60_000);
+
+it("photographs the first part of a page that is longer than Chrome can photograph", async () => {
+  const own = await listen((_, response) => {
+    response.setHeader("Content-Type", "text/html");
+    response.end(
+      `<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0"><div style="height:19920px"></div>`,
+    );
+  });
+
+  const [page] = await photographPages(
+    { baseUrl: `http://${own}`, authorization: "Bearer made-up" },
+    [{ path: "/page" }],
+  );
+
+  expect(page).toMatchObject({ screens: 30, cut: true });
+  expect(page.pictures).toHaveLength(3);
+}, 60_000);
