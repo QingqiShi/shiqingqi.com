@@ -14,6 +14,7 @@ export interface FakeLunchFlowAccount {
   provider: string;
   currency?: string;
   status?: string;
+  last_synced_at?: string | null;
   /** Answers 400 on transactions and balance, as an expired bank connection does. */
   expired?: boolean;
   transactions: {
@@ -111,6 +112,7 @@ export async function serveFakeLunchFlow(options: {
           provider: account.provider,
           currency: account.currency,
           status: account.status,
+          last_synced_at: account.last_synced_at,
         })),
         total: state.accounts.length,
       });

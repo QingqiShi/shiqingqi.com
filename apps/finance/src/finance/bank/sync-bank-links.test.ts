@@ -58,7 +58,10 @@ beforeEach(async () => {
     providerAccountId: "acc-card",
   });
   fixture = {
-    accounts: [providerAccount("acc-current"), providerAccount("acc-card")],
+    accounts: [
+      providerAccount("acc-current", { lastRefreshedAt: NOW }),
+      providerAccount("acc-card", { lastRefreshedAt: NOW }),
+    ],
     transactions: { "acc-current": [], "acc-card": [] },
     balances: {
       "acc-current": { amountMinor: 0, currency: "GBP" },
@@ -381,6 +384,39 @@ describe("syncBankLinks", () => {
       "matched",
     ]);
   });
+
+  it.each([
+    { says: "says when it last reached the bank", reports: true },
+    { says: "does not say when it last reached the bank", reports: false },
+  ])(
+    "reads the days of a long bank outage once the bank is back, when Lunch Flow $says",
+    async ({ reports }) => {
+      const back = new Date("2026-10-31T12:00:00Z");
+      const refreshedAt = (at: Date) => {
+        fixture.accounts[0].lastRefreshedAt = reports ? at : null;
+      };
+      const before = providerRow("t1", "2026-10-09", -1234, "BEFORE");
+      fixture.transactions["acc-current"] = [before];
+      refreshedAt(NOW);
+      for (let day = 0; day <= 20; day++) {
+        const { current } = await sync({
+          now: new Date(NOW.getTime() + day * 24 * 60 * 60 * 1000),
+        });
+        expect(current.error).toBeNull();
+      }
+
+      fixture.transactions["acc-current"] = [
+        before,
+        providerRow("t2", "2026-10-11", -500, "DURING"),
+      ];
+      refreshedAt(back);
+      await sync({ now: back });
+
+      expect(
+        (await storedBankTransactions()).map((row) => row.providerTxId),
+      ).toEqual(["t1", "t2"]);
+    },
+  );
 
   it("inverts amounts when the link's sign multiplier is -1", async () => {
     await db

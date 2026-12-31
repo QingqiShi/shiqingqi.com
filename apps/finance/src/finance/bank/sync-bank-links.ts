@@ -33,7 +33,7 @@ import type { BankLinkSyncSummary } from "./types.ts";
 
 /** How far back the first sync of a link reads. */
 const FIRST_SYNC_DAYS = 90;
-/** How far before the last sync day a later sync reads again, for late-posting rows. */
+/** How far before the day of the last bank data a later sync reads again, for late-posting rows. */
 const SYNC_OVERLAP_DAYS = 10;
 /**
  * When the bank returns fewer than this share of the stored rows of the
@@ -56,6 +56,8 @@ interface Fetched {
   from: string;
   rows: ProviderTransaction[];
   balance: ProviderBalance;
+  /** The day Lunch Flow last got data from the bank, or null when it does not say. */
+  refreshedOn: string | null;
 }
 
 /**
@@ -189,8 +191,11 @@ async function writeLink(
     fetchedAt: now,
     balance: fetched.balance,
   });
+  const newestRowOn = stored.at(-1)?.date ?? null;
+  const bankDataOn = fetched.refreshedOn ?? newestRowOn;
   await bankLinkRepository.patch(scope, link.id, {
-    lastSyncedOn: today,
+    lastSyncedOn:
+      bankDataOn !== null && bankDataOn > today ? today : bankDataOn,
     lastSyncAt: now,
     lastError: null,
     status: "active",
@@ -231,7 +236,10 @@ async function syncLink(
   dependencies: SyncBankLinksDependencies,
   link: Link,
   today: string,
+  refreshedOnByAccount: Promise<ReadonlyMap<string, string>>,
 ): Promise<BankLinkSyncSummary> {
+  const refreshedOn =
+    (await refreshedOnByAccount).get(link.providerAccountId) ?? null;
   const from = link.lastSyncedOn
     ? addDays(link.lastSyncedOn, -SYNC_OVERLAP_DAYS)
     : addDays(today, -FIRST_SYNC_DAYS);
@@ -241,7 +249,12 @@ async function syncLink(
   ]);
   if (rows.status === "rejected") throw rows.reason;
   if (balance.status === "rejected") throw balance.reason;
-  const fetched: Fetched = { from, rows: rows.value, balance: balance.value };
+  const fetched: Fetched = {
+    from,
+    rows: rows.value,
+    balance: balance.value,
+    refreshedOn,
+  };
   const { result } = await runServerWrite(
     dependencies.db,
     dependencies.householdId,
@@ -251,14 +264,28 @@ async function syncLink(
   return { linkId: link.id, accountId: link.accountId, error: null, ...result };
 }
 
+/** The day Lunch Flow last got data from the bank, for each provider account that has one. */
+async function readRefreshedOn(client: BankClient, timeZone: string) {
+  const accounts = await client.listAccounts();
+  return new Map(
+    accounts.flatMap(({ id, lastRefreshedAt }) =>
+      lastRefreshedAt === null
+        ? []
+        : [[id, todayInTimeZone(timeZone, lastRefreshedAt)] as const],
+    ),
+  );
+}
+
 /**
  * Syncs every live Bank link of a Household (design §7.3): reads the bank
- * rows since the last sync day less ten days (the first time, the last 90
- * days), stores them, flags rows the bank no longer returns, matches new
+ * rows since the day of the last bank data less ten days (the first time, the
+ * last 90 days), stores them, flags rows the bank no longer returns, matches new
  * rows to Transactions already in the ledger, and stores the bank balance
  * for the balance check. A row without a match stays `new` for
  * `processBankTransactions` to label. A failing link records its error and the
- * others go on. Running it again with the same bank data changes no
+ * others go on. While a bank is down, Lunch Flow answers with the rows it
+ * already had and no error, so a sync without an error does not move the day
+ * of the last bank data. Running it again with the same bank data changes no
  * Transaction.
  */
 export async function syncBankLinks(
@@ -283,16 +310,22 @@ export async function syncBankLinks(
   const today = todayInTimeZone(household.timezone, dependencies.now);
   const results: BankLinkSyncSummary[] = [];
   const skipAfter = dependencies.skipSyncedAfter?.getTime();
-  for (const link of links) {
-    if (
-      skipAfter !== undefined &&
-      link.lastSyncAt !== null &&
-      link.lastSyncAt.getTime() > skipAfter
-    ) {
-      continue;
-    }
+  const due = links.filter(
+    (link) =>
+      skipAfter === undefined ||
+      link.lastSyncAt === null ||
+      link.lastSyncAt.getTime() <= skipAfter,
+  );
+  if (due.length === 0) return results;
+  const refreshedOnByAccount = readRefreshedOn(
+    dependencies.client,
+    household.timezone,
+  );
+  for (const link of due) {
     try {
-      results.push(await syncLink(dependencies, link, today));
+      results.push(
+        await syncLink(dependencies, link, today, refreshedOnByAccount),
+      );
     } catch (error) {
       const kind = error instanceof BankError ? error.kind : "failed";
       if (kind === "failed") console.error("Bank sync failed", error);

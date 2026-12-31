@@ -11,6 +11,8 @@ export interface ProviderAccount {
   currency: string | null;
   /** `ACTIVE`, `DISCONNECTED`, `ERROR`, or null when the provider does not say. */
   status: string | null;
+  /** When Lunch Flow last got data from the bank, or null when it does not say. Until the next time, it answers with the data it stored then. */
+  lastRefreshedAt: Date | null;
 }
 
 /** A posted bank transaction. Pending ones never leave the client. */

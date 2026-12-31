@@ -104,6 +104,7 @@ export async function buildFakeBankFixture(
       provider: "fake",
       currency: account.currency,
       status: "ACTIVE",
+      lastRefreshedAt: null,
     });
 
     const own = posted.filter((entry) => entry.accountId === account.id);

@@ -21,6 +21,7 @@ function account(
     provider: "gocardless",
     currency: "GBP",
     status: "ACTIVE",
+    last_synced_at: "2026-10-06T07:33:00.000Z",
     transactions: [
       {
         id: "tx-1",
@@ -96,6 +97,7 @@ describe("createLunchFlowClient", () => {
         provider: "gocardless",
         currency: "GBP",
         status: "ACTIVE",
+        lastRefreshedAt: new Date("2026-10-06T07:33:00Z"),
       },
     ]);
   });
