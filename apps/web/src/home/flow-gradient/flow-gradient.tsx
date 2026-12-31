@@ -4,83 +4,85 @@ import * as stylex from "@stylexjs/stylex";
 import { color } from "@tuja/ui/color.stylex";
 import { useResolvedTheme } from "@tuja/ui/hooks/use-resolved-theme";
 import { useReducedMotion } from "@tuja/ui/motion/use-reduced-motion";
-import { motionConstants } from "@tuja/ui/primitives/motion.stylex";
 import { layer } from "@tuja/ui/tokens.stylex";
 import { useEffect, useRef } from "react";
-import {
-  createFlowGradientRenderer,
-  type ColorOptions,
-} from "./create-flow-gradient-renderer";
-import fs from "./fs.glsl";
-import vs from "./vs.glsl";
+import { createFlowGradientRenderer } from "./create-flow-gradient-renderer";
+import { runFlowGradient, type FlowColors } from "./run-flow-gradient";
 
-// Foreground gradient hues only. The background colour the gradient blends into
-// is NOT defined here — it is read at runtime from the canvas's resolved
-// `background-color` (color.background, see styles.canvas) so it always matches
-// the single token the page background uses, with no second copy to drift.
-const DARK_COLORS = {} satisfies ColorOptions;
+// The page background is not here. It comes from the canvas's own
+// `background-color`, so that it always matches the token of the page.
+const DARK_HUES = {
+  top: [0, 0, 0.2],
+  bottom: [0, 0, 0.8],
+  altTop: [1, 0, 0],
+  altBottom: [1, 0, 0],
+} satisfies Omit<FlowColors, "background">;
 
-const LIGHT_COLORS = {
-  colorTop: [0.6, 0.5, 0.7],
-  colorBottom: [0.4, 0.4, 1],
-  colorAltTop: [1, 0.3, 0.3],
-  colorAltBottom: [1, 0.3, 0.3],
-} satisfies ColorOptions;
+const LIGHT_HUES = {
+  top: [0.6, 0.5, 0.7],
+  bottom: [0.4, 0.4, 1],
+  altTop: [1, 0.3, 0.3],
+  altBottom: [1, 0.3, 0.3],
+} satisfies Omit<FlowColors, "background">;
 
-/**
- * Resolve the canvas's computed `background-color` (which is `color.background`)
- * to a normalised RGB triple for the shader's `u_colorBackground`. The
- * gradient's base colour then comes from the same token as the page background.
- */
-function readCanvasBackground(
-  canvas: HTMLCanvasElement,
-): [number, number, number] | undefined {
+function readBackground(canvas: HTMLCanvasElement): FlowColors["background"] {
   const channels = getComputedStyle(canvas).backgroundColor.match(/[\d.]+/g);
-  if (!channels || channels.length < 3) return undefined;
-  return [
-    Number(channels[0]) / 255,
-    Number(channels[1]) / 255,
-    Number(channels[2]) / 255,
-  ];
+  const [red = 0, green = 0, blue = 0] = channels?.map(Number) ?? [];
+  return [red / 255, green / 255, blue / 255];
+}
+
+/** Without a GPU, one frame can block the page for half a second. */
+function isSoftwareRendered(gl: WebGL2RenderingContext) {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(
+    gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+  );
+  return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name);
 }
 
 export function FlowGradient() {
   const isDark = useResolvedTheme() === "dark";
-  const prefersReducedMotion = useReducedMotion();
+  const reducedMotion = useReducedMotion();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const flowRef = useRef<ReturnType<typeof runFlowGradient>>(undefined);
+  const paletteRef = useRef<{ colors: FlowColors; isDark: boolean }>(undefined);
 
-  const colorsRef = useRef<ColorOptions>(isDark ? DARK_COLORS : LIGHT_COLORS);
-  const rendererRef =
-    useRef<ReturnType<typeof createFlowGradientRenderer>>(undefined);
-
-  // Re-pick the hue preset and re-read the `color.background` value whenever the resolved
-  // theme flips. The <html> class is already correct here: `themeHack` set it
-  // before hydration, and ThemeApplier's layout effect sets it on later flips.
+  // The <html> class is already right here: `themeHack` set it before
+  // hydration, and ThemeApplier's layout effect sets it on later changes.
   useEffect(() => {
-    const hues = isDark ? DARK_COLORS : LIGHT_COLORS;
-    const canvas = rendererRef.current?.canvas;
-    const colorBackground = canvas ? readCanvasBackground(canvas) : undefined;
-    colorsRef.current = colorBackground ? { ...hues, colorBackground } : hues;
+    if (!canvasRef.current) return;
+    const hues = isDark ? DARK_HUES : LIGHT_HUES;
+    const background = readBackground(canvasRef.current);
+    paletteRef.current = { colors: { ...hues, background }, isDark };
+    flowRef.current?.redraw();
   }, [isDark]);
 
   useEffect(() => {
-    const renderer = rendererRef.current;
-    if (!renderer) return;
-    return renderer.start(colorsRef, { reducedMotion: prefersReducedMotion });
-  }, [prefersReducedMotion]);
+    const canvas = canvasRef.current;
+    const gl = canvas?.getContext("webgl2", { alpha: false, antialias: false });
+    const renderer = gl && createFlowGradientRenderer(gl);
+    if (!canvas) return;
+    if (!renderer) {
+      // An opaque canvas that nothing draws on is black, also on a light page.
+      canvas.style.visibility = "hidden";
+      return;
+    }
+    const flow = runFlowGradient(canvas, renderer, {
+      getColors: () =>
+        paletteRef.current ?? {
+          colors: { ...DARK_HUES, background: [0, 0, 0] },
+          isDark: true,
+        },
+      isStill: reducedMotion || isSoftwareRendered(gl),
+    });
+    flowRef.current = flow;
+    return () => {
+      flow.stop();
+      flowRef.current = undefined;
+    };
+  }, [reducedMotion]);
 
-  return (
-    <canvas
-      ref={(el) => {
-        if (el) {
-          rendererRef.current = createFlowGradientRenderer(el, vs, fs);
-        }
-        return () => {
-          rendererRef.current = undefined;
-        };
-      }}
-      css={styles.canvas}
-    />
-  );
+  return <canvas ref={canvasRef} css={styles.canvas} />;
 }
 
 const styles = stylex.create({
@@ -88,10 +90,6 @@ const styles = stylex.create({
     width: "100%",
     height: "100%",
     backgroundColor: color.background,
-    willChange: {
-      default: "transform",
-      [motionConstants.REDUCED_MOTION]: null,
-    },
     zIndex: layer.base,
   },
 });
