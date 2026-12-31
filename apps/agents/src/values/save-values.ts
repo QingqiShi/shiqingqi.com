@@ -1,5 +1,4 @@
 import { eq, sql } from "drizzle-orm";
-import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 import type {
   ProjectChangeScope,
   ProjectScope,
@@ -16,7 +15,6 @@ export interface ValueChange {
 const MAX_BYTES = 20_000_000;
 
 async function hasRoom({ tx, projectId }: ProjectScope, bytes: number) {
-  if (projectId === FIRST_PARTY_PROJECT_ID) return true;
   const [{ used }] = await tx
     .select({
       used: sql<string>`coalesce(sum(octet_length(${harnessValues.value})), 0)`,

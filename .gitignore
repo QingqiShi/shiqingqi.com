@@ -77,8 +77,7 @@ apps/fund/.fund-outbox/
 # Generated component props documents
 **/src/_generated/props/
 
-# Generated descriptions of the agents
-apps/agents/src/_generated/harnesses.json
+# Generated default texts of the agents
 packages/agent-harness/src/_generated/default-values.json
 
 # Generated effect-layer WGSL

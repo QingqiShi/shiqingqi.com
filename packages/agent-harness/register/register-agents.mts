@@ -70,6 +70,10 @@ if (key) {
     throw new Error(`${file} does not export harnesses().`);
   }
   for (const agent of loaded.harnesses()) await register(agent);
+} else if (process.env.VERCEL_ENV === "production") {
+  // Without the key, the app would run its agents on the default words and not
+  // on what the user wrote.
+  throw new Error("AGENTS_API_KEY is not set in production.");
 } else {
   console.log("AGENTS_API_KEY is not set, so no agent was registered.");
 }

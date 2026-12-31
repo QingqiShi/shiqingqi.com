@@ -31,9 +31,8 @@ runWithLocalDb({
   dataDir: LOCAL_DB_DIR,
   seed,
   localEnv: {
-    // Not secrets: they protect only the local database of this machine.
+    // Not a secret: it protects only the local database of this machine.
     AGENTS_AUTH_SECRET: "local-agents-auth-secret-for-dev-only",
-    AGENTS_READ_SECRET: "local-agents-read-secret-for-dev-only",
   },
 }).catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);

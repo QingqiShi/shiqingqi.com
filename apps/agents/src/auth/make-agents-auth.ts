@@ -12,13 +12,11 @@ import type { EmailSender } from "@tuja/server-email/types";
 import { eq } from "drizzle-orm";
 import { users } from "#src/db/auth-schema.ts";
 import type { AgentsDb } from "#src/db/types.ts";
-import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 import { projects } from "#src/projects/projects-schema.ts";
 import { agentsAuthStore } from "./agents-auth-store.ts";
 import { agentsChallengeCookie } from "./agents-challenge-cookie.ts";
 import { agentsEmailCodeCookie } from "./agents-email-code-cookie.ts";
 import { agentsSessionCookie } from "./agents-session-cookie.ts";
-import { isOwnerEmail } from "./is-owner-email.ts";
 import { passkeyRpId } from "./passkey-rp-id.ts";
 import { resolveSession } from "./resolve-session.ts";
 
@@ -53,14 +51,6 @@ async function findUserId(tx: AgentsDb, email: string) {
   return user.at(0)?.id ?? null;
 }
 
-/** The project of this repository's agents for its owner, and a new one for anyone else. The sign-up has confirmed the address. */
-async function projectForNewUser(tx: AgentsDb, email: string) {
-  if (isOwnerEmail(email)) return FIRST_PARTY_PROJECT_ID;
-  const id = randomUUID();
-  await tx.insert(projects).values({ id });
-  return id;
-}
-
 async function requireUser(request: Request, { db }: { db: AgentsDb }) {
   const token = readRequestCookie(request, agentsSessionCookie.name);
   const session = token ? await resolveSession(db, token) : null;
@@ -68,14 +58,14 @@ async function requireUser(request: Request, { db }: { db: AgentsDb }) {
   return session;
 }
 
-/** Deletes the user with their project, and with it the agents, texts and keys. The project of this repository's agents stays, because its apps run on it. */
+/** Deletes the user with their project, and with it the agents, texts and keys. */
 export async function deleteUser(tx: AgentsDb, userId: string) {
   const deleted = await tx
     .delete(users)
     .where(eq(users.id, userId))
     .returning({ email: users.email, projectId: users.projectId });
   const user = deleted.at(0);
-  if (user && user.projectId !== FIRST_PARTY_PROJECT_ID) {
+  if (user) {
     await tx.delete(projects).where(eq(projects.id, user.projectId));
   }
   return { email: user?.email ?? null };
@@ -107,7 +97,8 @@ export const agentsAuthConfig = {
     tx: AgentsDb,
     { userId, email, now }: { userId: string; email: string; now: Date },
   ) => {
-    const projectId = await projectForNewUser(tx, email);
+    const projectId = randomUUID();
+    await tx.insert(projects).values({ id: projectId });
     const created = await tx
       .insert(users)
       .values({

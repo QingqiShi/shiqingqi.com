@@ -1,13 +1,11 @@
 import { z } from "zod";
-import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 
 const STORAGE_KEY = "agents:drafts";
 
 const labelSchema = z.object({ en: z.string(), zh: z.string() });
 
 const draftSchema = z.object({
-  /** A draft without one is from before anyone could sign up. */
-  projectId: z.string().default(FIRST_PARTY_PROJECT_ID),
+  projectId: z.string(),
   agentId: z.string(),
   agentName: labelSchema,
   key: z.string(),
@@ -27,8 +25,9 @@ const listeners = new Set<() => void>();
 function load(): readonly Draft[] {
   try {
     return z
-      .array(draftSchema)
-      .parse(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"));
+      .array(z.unknown())
+      .parse(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"))
+      .flatMap((stored) => draftSchema.safeParse(stored).data ?? []);
   } catch {
     return NONE;
   }

@@ -9,43 +9,15 @@ const LIMIT_MS = 8_000;
 
 const kept = new Map<string, { values: HarnessValues; readAt: number }>();
 
-interface Source {
-  /** The URL that the id of an agent goes behind. */
-  agents: URL;
-  key: string;
-}
-
-/**
- * Where to read the values, the first choice first. It is empty for an app
- * that is not connected to the Agents app.
- */
-function sourcesNow(): Source[] {
-  const {
-    AGENTS_API_KEY: key,
-    AGENTS_APP_URL: url,
-    AGENTS_READ_SECRET: secret = "",
-  } = process.env;
-  const sources: Source[] = [];
-  if (key) {
-    sources.push({
-      agents: new URL("/api/v1/agents/", url || AGENTS_URL),
-      key,
-    });
-  }
-  // The route that these apps used before the public API. It is the second
-  // choice, so that they still run after a rollback of the Agents app to a
-  // version whose public API gives no values.
-  if (url && (secret || !key)) {
-    sources.push({ agents: new URL("/api/values/", url), key: secret });
-  }
-  return sources;
-}
-
 async function fetchValues(
   agentId: string,
-  { agents, key }: Source,
+  key: string,
 ): Promise<HarnessValues> {
-  const response = await fetch(new URL(encodeURIComponent(agentId), agents), {
+  const url = new URL(
+    `/api/v1/agents/${encodeURIComponent(agentId)}`,
+    process.env.AGENTS_APP_URL || AGENTS_URL,
+  );
+  const response = await fetch(url, {
     headers: { Authorization: `Bearer ${key}` },
     cache: "no-store",
     signal: AbortSignal.timeout(LIMIT_MS),
@@ -67,23 +39,17 @@ async function fetchValues(
 export async function readHarnessValues(
   agentId: string,
 ): Promise<HarnessValues> {
-  const sources = sourcesNow();
+  const key = process.env.AGENTS_API_KEY;
   const defaults = defaultValues(agentId);
-  if (sources.length === 0) return defaults;
+  if (!key) return defaults;
   const last = kept.get(agentId);
   if (last && Date.now() - last.readAt < KEEP_MS) return last.values;
   try {
-    const [first, second = first] = sources;
     const values = {
       ...defaults,
-      ...(await fetchValues(agentId, first).catch((error: unknown) => {
-        if (second !== first) {
-          console.error(
-            `The public API gave no values for the agent ${agentId}, so the older route is used: ${String(error)}`,
-          );
-        }
-        return fetchValues(agentId, second);
-      })),
+      ...(await fetchValues(agentId, key).catch(() =>
+        fetchValues(agentId, key),
+      )),
     };
     kept.set(agentId, { values, readAt: Date.now() });
     return values;
