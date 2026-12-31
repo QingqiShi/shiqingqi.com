@@ -1,46 +1,42 @@
 import { createMotionEngine } from "@tuja/ui/motion/create-motion-engine";
 import { createMotionValue } from "@tuja/ui/motion/create-motion-value";
 import { unit } from "@tuja/ui/motion/mix";
-import { px } from "@tuja/ui/motion/px";
 import { springOf, springRoles } from "@tuja/ui/motion/spring-roles";
 import { clamp } from "#src/pet/clamp.ts";
-import {
-  centerOf,
-  type HeatmapGrid,
-  indexOfPlace,
-  type Place,
-  placeAt,
-  placeInGrid,
-  placeOfIndex,
-  type Point,
-} from "#src/pet/heatmap-grid.ts";
-import { type LensCell, lensCells } from "#src/pet/lens-cells.ts";
 import { type LensDrop, lensDrop } from "#src/pet/lens-drop.ts";
+import type {
+  LensCell,
+  LensFocus,
+  LensPlot,
+  Place,
+  Point,
+} from "#src/pet/types.ts";
+import { transformOf } from "./transform-of.ts";
 
-/** A finger that rests this long on the grid picks a day. Before that, a vertical swipe scrolls the page. */
+/** A finger that rests this long on a chart picks a day. Before that, a vertical swipe scrolls the page. */
 const HOLD_MS = 120;
 /** A finger that moves this far sideways picks a day at once. */
 const SIDEWAYS_PX = 5;
-/** A cell at least this large is a target of its own while the lens is open. */
-const TARGET_SIZE = 14;
-/** The drag over which a finger that pressed a grown cell gets back over the day under it. */
+/** The drag over which a finger gets back over the picked day when that day is not under it at first. */
 const CATCH_UP_PX = 70;
-/** The cell sizes between which its number fades in. */
+/** A finger that has rested rolls a little as it lifts. A move this short and this late picks no other day. */
+const LIFT_MS = 80;
+const LIFT_PX = 6;
+/** How far over and under the marks a mouse still picks a day. */
+const HOVER_REACH = 14;
+/** The mark sizes between which its number fades in. */
 const FIGURE_FROM = 17;
 const FIGURE_TO = 19;
 /** The font size of the numbers in the markup, which the lens scales. */
 export const FIGURE_FONT = 12;
 
-/** The elements that the lens moves. React draws them, and leaves these styles to the lens. */
-export type HeatmapLensParts = {
+/** The elements that every day lens moves. React draws them, and leaves these styles to the lens. */
+export type DayLensParts = {
   root: HTMLElement;
   svg: SVGSVGElement;
-  cells: SVGGElement;
-  today: SVGRectElement;
-  /** The months and the key, which step back while the lens is open. */
+  /** The words of the chart, which step back while the lens is open. */
   labels: SVGGElement;
   halo: SVGEllipseElement;
-  ring: SVGRectElement;
   figures: SVGGElement;
   drop: SVGGElement;
   dropRim: SVGPathElement;
@@ -49,11 +45,36 @@ export type HeatmapLensParts = {
   label: HTMLElement;
 };
 
-type Shown = {
-  grid: HeatmapGrid;
-  /** The picked cell, or null before the first pick. */
+/** What the marks of a chart look like in one frame. */
+export type PaintedMarks = {
+  /** The mark of the picked day, which the drop comes from. */
+  source: LensCell;
+  /** The highest point that the label has to clear. */
+  top: number;
+  /** Where the number of a day goes, and the room that it has there. */
+  figureAt: (index: number) => LensCell;
+};
+
+/** Moves the marks of one chart. The rest of the lens is the same for each chart. */
+export type LensPainter<Plot extends LensPlot> = {
+  /** `pull` is 1 while the drop hangs over the finger. */
+  paint: (
+    plot: Plot,
+    focus: LensFocus,
+    picked: number,
+    pull: number,
+  ) => PaintedMarks;
+  /** The day of the grown mark under a tap, which the lens has moved away from its place. */
+  grownAt: (plot: Plot, point: Point) => Place | null;
+  /** Puts every mark back to where React drew it. */
+  clear: (plot: Plot | null) => void;
+};
+
+type Shown<Plot extends LensPlot> = {
+  plot: Plot;
+  /** The picked day, counted from the first, or null before the first pick. */
   picked: number | null;
-  /** The width of each number at a font size of 1, and its cell, in the order of the drawn numbers. */
+  /** The width of each number at a font size of 1, and its day, in the order of the drawn numbers. */
   figures: ReadonlyArray<{ index: number; em: number }>;
   dropEm: number;
 };
@@ -68,31 +89,28 @@ type Press = {
   id: number;
   from: Point;
   at: Point;
+  movedAt: number;
+  /** Where the finger last rested, and when it left. */
+  rest: { at: Point; until: number } | null;
   start: Place;
   isPicking: boolean;
 };
 
-const transformOf = (
-  { x, y }: Point,
-  scaleX: number,
-  scaleY: number = scaleX,
-) =>
-  `translate(${px(x)}, ${px(y)}) scale(${scaleX.toFixed(3)}, ${scaleY.toFixed(3)})`;
-
-/** The scale at which a number fits a cell of this size, up to the font size `most`. */
+/** The scale at which a number fits a mark of this size, up to the font size `most`. */
 const figureScale = (size: number, em: number, most: number) =>
   Math.min(most, size * 0.4, (size * 0.8) / em) / FIGURE_FONT;
 
 /**
- * Lets a visitor read any day of a heatmap whose cells are far smaller than
- * a fingertip. The cells near the finger grow in place, and the pressed one
+ * Lets a visitor read any day of a chart whose marks are far smaller than a
+ * fingertip. The marks near the finger grow in place, and the pressed one
  * comes up over the finger like a drop, so that the finger does not cover its
- * number. When the finger lifts, the drop falls back into its cell and the
- * lens stays open, so that the visitor can tap a grown cell next to it. A
+ * number. When the finger lifts, the drop falls back into its mark and the
+ * lens stays open, so that the visitor can tap a grown mark next to it. A
  * mouse covers nothing, so it gets no drop, and the lens closes behind it.
  */
-export function createHeatmapLens(
-  parts: HeatmapLensParts,
+export function createDayLens<Plot extends LensPlot>(
+  parts: DayLensParts,
+  painter: LensPainter<Plot>,
   { onPick, onOpenChange }: LensEvents,
 ) {
   const { root, svg } = parts;
@@ -102,12 +120,11 @@ export function createHeatmapLens(
   const row = createMotionValue(engine, 0);
   const swell = createMotionValue(engine, 0);
   const pull = createMotionValue(engine, 0);
-  // The drop follows the finger on a lighter spring than the cells, so it stays over the finger.
+  // The drop follows the finger on a lighter spring than the marks, so it stays over the finger.
   const fingerColumn = createMotionValue(engine, 0, light);
   const fingerRow = createMotionValue(engine, 0, light);
 
-  let shown: Shown | null = null;
-  let drawn: LensCell[] = [];
+  let shown: Shown<Plot> | null = null;
   let labelSize = { width: 0, height: 0 };
   /** The CSS pixels in one unit of the drawing. */
   let scale = 1;
@@ -117,36 +134,18 @@ export function createHeatmapLens(
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   let stopTicking: (() => void) | null = null;
 
-  const cellRects = () => parts.cells.querySelectorAll("rect");
-
   function clear() {
-    for (const cell of [...cellRects(), parts.today]) {
-      cell.style.removeProperty("transform");
-    }
-    for (const part of [parts.halo, parts.ring, parts.figures, parts.drop]) {
+    painter.clear(shown?.plot ?? null);
+    for (const part of [parts.halo, parts.figures, parts.drop, parts.label]) {
       part.style.opacity = "0";
     }
     parts.labels.style.removeProperty("opacity");
-    parts.label.style.opacity = "0";
     isPainted = false;
   }
 
-  function paintCells({ grid }: Shown) {
-    const move = (element: SVGElement, index: number) => {
-      const { x, y, size } = drawn[index];
-      const rest = centerOf(grid, placeOfIndex(index));
-      element.style.transform = transformOf(
-        { x: x - rest.x, y: y - rest.y },
-        size / grid.cell,
-      );
-    };
-    for (const [i, element] of cellRects().entries()) move(element, i);
-    move(parts.today, grid.count - 1);
-  }
-
   function paintDrop(
-    { grid, dropEm }: Shown,
-    cell: LensCell,
+    { plot, dropEm }: Shown<Plot>,
+    source: LensCell,
     open: number,
   ): LensDrop | null {
     const up = pull.get();
@@ -154,9 +153,9 @@ export function createHeatmapLens(
     parts.drop.style.opacity = isUp ? "1" : "0";
     if (!isUp) return null;
     const drop = lensDrop(
-      grid,
-      cell,
-      { column: fingerColumn.get(), row: fingerRow.get() },
+      plot.width,
+      source,
+      plot.pointOf({ column: fingerColumn.get(), row: fingerRow.get() }),
       up,
     );
     parts.dropRim.setAttribute("d", drop.outline);
@@ -171,15 +170,15 @@ export function createHeatmapLens(
   }
 
   function paintFigures(
-    { figures }: Shown,
+    { figures }: Shown<Plot>,
     picked: number,
+    { source, figureAt }: PaintedMarks,
     drop: LensDrop | null,
+    open: number,
   ) {
-    const source = drawn[picked];
-    const isCovered = (index: number) => {
+    const isCovered = (index: number, { x, y }: Point) => {
       if (drop === null) return false;
       if (index === picked) return true;
-      const { x, y } = drawn[index];
 
       return (
         Math.abs(x - drop.x) < drop.size / 2 + 14 &&
@@ -187,17 +186,14 @@ export function createHeatmapLens(
         y < source.y - source.size / 4
       );
     };
-    parts.figures.style.opacity = "1";
+    parts.figures.style.opacity = String(open);
     const texts = parts.figures.querySelectorAll("text");
     for (const [i, element] of texts.entries()) {
       const { index, em } = figures[i];
-      const { size } = drawn[index];
-      const fade = unit((size - FIGURE_FROM) / (FIGURE_TO - FIGURE_FROM));
-      element.style.opacity = isCovered(index) ? "0" : String(fade);
-      element.style.transform = transformOf(
-        drawn[index],
-        figureScale(size, em, 15),
-      );
+      const at = figureAt(index);
+      const fade = unit((at.size - FIGURE_FROM) / (FIGURE_TO - FIGURE_FROM));
+      element.style.opacity = isCovered(index, at) ? "0" : String(fade);
+      element.style.transform = transformOf(at, figureScale(at.size, em, 15));
     }
   }
 
@@ -209,45 +205,36 @@ export function createHeatmapLens(
       return;
     }
     isPainted = true;
-    const { grid, picked } = shown;
+    const { plot, picked } = shown;
     const open = unit(amount);
-    drawn = lensCells(grid, {
-      column: column.get(),
-      row: row.get(),
-      swell: amount,
-    });
-    paintCells(shown);
-    const cell = drawn[picked];
-    const drop = paintDrop(shown, cell, open);
-    paintFigures(shown, picked, drop);
-
-    parts.ring.style.opacity = String(
-      drop === null ? open : open * unit(1 - pull.get() * 2),
+    const marks = painter.paint(
+      plot,
+      { column: column.get(), row: row.get(), swell: amount },
+      picked,
+      pull.get(),
     );
-    parts.ring.style.transform = transformOf(cell, cell.size + 4);
+    const drop = paintDrop(shown, marks.source, open);
+    paintFigures(shown, picked, marks, drop, open);
     parts.labels.style.opacity = String(1 - open * 0.75);
 
-    // The column of the picked day reaches highest, so the label hangs over it or over the drop.
-    const highest = drawn[picked - placeOfIndex(picked).row];
     const top = Math.min(
-      highest.y - highest.size / 2,
+      marks.top,
       drop === null ? Infinity : drop.y - drop.size / 2,
     );
     const labelX = clamp(
-      (drop?.x ?? cell.x) * scale - labelSize.width / 2,
+      (drop ?? marks.source).x * scale - labelSize.width / 2,
       0,
-      grid.width * scale - labelSize.width,
+      plot.width * scale - labelSize.width,
     );
     const labelY = top * scale - labelSize.height - 8 + (1 - open) * 10;
     parts.label.style.transform = transformOf({ x: labelX, y: labelY }, 1);
     parts.label.style.opacity = String(open);
 
-    const bottom = grid.top + 7 * grid.pitch;
     const haloTop = top - labelSize.height;
     parts.halo.style.transform = transformOf(
-      { x: cell.x, y: (haloTop + bottom) / 2 },
+      { x: marks.source.x, y: (haloTop + plot.bottom) / 2 },
       120,
-      (bottom - haloTop) * 0.72,
+      (plot.bottom - haloTop) * 0.72,
     );
     parts.halo.style.opacity = String(open);
   }
@@ -272,11 +259,11 @@ export function createHeatmapLens(
     onOpenChange(next);
   }
 
-  /** Picks the day at a place between the cells. `isHeld` says that a finger covers it. */
+  /** Picks the day at a place between the marks. `isHeld` says that a finger covers it. */
   function aim(place: Place, isHeld: boolean) {
     if (shown === null) return;
-    const { grid, picked } = shown;
-    const at = placeInGrid(grid, place);
+    const { plot, picked } = shown;
+    const at = plot.placeInPlot(place);
     if (!isOpen && swell.get() < 0.05) {
       column.set(at.column);
       row.set(at.row);
@@ -284,9 +271,9 @@ export function createHeatmapLens(
       fingerRow.set(at.row);
     }
     setOpen(true);
-    const index = indexOfPlace(at);
-    if (index !== picked) onPick(grid.start + index);
-    column.to(at.column);
+    const index = plot.indexOf(at);
+    if (index !== picked) onPick(plot.start + index);
+    column.to(at.column, isHeld && plot.isTight ? light : undefined);
     row.to(at.row);
     fingerColumn.to(at.column);
     fingerRow.to(at.row);
@@ -305,9 +292,9 @@ export function createHeatmapLens(
     play();
   }
 
-  function pointOf(event: PointerEvent, grid: HeatmapGrid): Point {
+  function pointOf(event: PointerEvent, plot: Plot): Point {
     const box = svg.getBoundingClientRect();
-    const units = grid.width / box.width;
+    const units = plot.width / box.width;
 
     return {
       x: (event.clientX - box.left) * units,
@@ -315,26 +302,14 @@ export function createHeatmapLens(
     };
   }
 
-  /** The grown cell under a tap, which the lens has moved away from its place. */
-  function grownCellAt({ x, y }: Point): Place | null {
-    if (!isOpen) return null;
-    const index = drawn.findIndex(
-      (cell) =>
-        cell.size > TARGET_SIZE &&
-        Math.max(Math.abs(cell.x - x), Math.abs(cell.y - y)) <
-          cell.size / 2 + 3,
-    );
-
-    return index < 0 ? null : placeOfIndex(index);
-  }
-
   /**
-   * Picks the day under the finger in the resting grid. The lens grows around
-   * the finger, so this is also the day that the visitor sees there.
+   * Picks the day under the finger. The press starts on the day that the
+   * finger touched, which the growing marks can move away from under it, and
+   * the drag brings the two together again.
    */
-  function follow({ from, at, start }: Press, grid: HeatmapGrid) {
-    const origin = placeAt(grid, from);
-    const place = placeAt(grid, at);
+  function follow({ from, at, start }: Press, plot: Plot) {
+    const origin = plot.placeAt(from);
+    const place = plot.placeAt(at);
     const moved = Math.hypot(at.x - from.x, at.y - from.y);
     const kept = unit(1 - moved / CATCH_UP_PX);
     aim(
@@ -350,28 +325,31 @@ export function createHeatmapLens(
     if (press === null || shown === null) return;
     clearTimeout(holdTimer);
     press.isPicking = true;
-    follow(press, shown.grid);
+    follow(press, shown.plot);
   }
 
-  function hover(event: PointerEvent, grid: HeatmapGrid) {
-    const point = pointOf(event, grid);
-    const margin = 2 * grid.pitch;
+  function hover(event: PointerEvent, plot: Plot) {
+    const point = pointOf(event, plot);
     const isNear =
-      point.y > grid.top - margin &&
-      point.y < grid.top + 7 * grid.pitch + margin;
-    if (isNear) aim(placeAt(grid, point), false);
+      point.y > plot.top - HOVER_REACH && point.y < plot.bottom + HOVER_REACH;
+    if (isNear) aim(plot.placeAt(point), false);
     else close();
   }
 
   function onPointerDown(event: PointerEvent) {
     if (event.pointerType === "mouse" || shown === null || press !== null)
       return;
-    const from = pointOf(event, shown.grid);
+    const { plot } = shown;
+    const from = pointOf(event, plot);
     press = {
       id: event.pointerId,
       from,
       at: from,
-      start: grownCellAt(from) ?? placeAt(shown.grid, from),
+      movedAt: event.timeStamp,
+      rest: null,
+      start: isOpen
+        ? (painter.grownAt(plot, from) ?? plot.placeAt(from))
+        : plot.restingPlaceAt(from),
       isPicking: false,
     };
     holdTimer = setTimeout(pick, HOLD_MS);
@@ -380,11 +358,14 @@ export function createHeatmapLens(
   function onPointerMove(event: PointerEvent) {
     if (shown === null) return;
     if (event.pointerType === "mouse") {
-      hover(event, shown.grid);
+      hover(event, shown.plot);
       return;
     }
     if (press?.id !== event.pointerId) return;
-    press.at = pointOf(event, shown.grid);
+    if (event.timeStamp - press.movedAt > LIFT_MS)
+      press.rest = { at: press.at, until: event.timeStamp };
+    press.movedAt = event.timeStamp;
+    press.at = pointOf(event, shown.plot);
     const across = Math.abs(press.at.x - press.from.x);
     const along = Math.abs(press.at.y - press.from.y);
     if (press.isPicking || (across > SIDEWAYS_PX && across > along)) pick();
@@ -392,14 +373,19 @@ export function createHeatmapLens(
 
   function onPointerUp(event: PointerEvent) {
     if (press?.id !== event.pointerId) return;
+    const { rest, at } = press;
+    if (
+      rest !== null &&
+      event.timeStamp - rest.until < LIFT_MS &&
+      Math.hypot(rest.at.x - at.x, rest.at.y - at.y) < LIFT_PX
+    )
+      press.at = rest.at;
     pick();
     press = null;
     if (shown === null) return;
+    const { plot } = shown;
     aim(
-      {
-        column: Math.round(column.target),
-        row: Math.round(row.target),
-      },
+      plot.placeOf(plot.indexOf({ column: column.target, row: row.target })),
       false,
     );
   }
@@ -424,21 +410,18 @@ export function createHeatmapLens(
 
   function onKeyDown(event: KeyboardEvent) {
     if (shown === null) return;
-    const last = shown.grid.count - 1;
-    const from = isOpen && shown.picked !== null ? shown.picked : last;
-    const targets: Partial<Record<string, number>> = {
-      ArrowLeft: from - 7,
-      ArrowRight: from + 7,
-      ArrowUp: from - 1,
-      ArrowDown: from + 1,
-      Home: 0,
-      End: last,
-    };
+    const { plot, picked } = shown;
+    const last = plot.count - 1;
+    const from = isOpen && picked !== null ? picked : last;
+    const step = plot.steps[event.key];
+    const target =
+      step === undefined
+        ? { Home: 0, End: last }[event.key]
+        : clamp(from + step, 0, last);
     if (event.key === "Escape") close();
-    const target = targets[event.key];
     if (target === undefined) return;
     event.preventDefault();
-    aim(placeOfIndex(clamp(target, 0, last)), false);
+    aim(plot.placeOf(target), false);
   }
 
   function onPressOutside(event: PointerEvent) {
@@ -463,9 +446,9 @@ export function createHeatmapLens(
 
   return {
     /** Takes what React has just drawn. */
-    show(next: Shown) {
+    show(next: Shown<Plot>) {
       shown = next;
-      scale = svg.getBoundingClientRect().width / next.grid.width;
+      scale = svg.getBoundingClientRect().width / next.plot.width;
       labelSize = {
         width: parts.label.offsetWidth,
         height: parts.label.offsetHeight,

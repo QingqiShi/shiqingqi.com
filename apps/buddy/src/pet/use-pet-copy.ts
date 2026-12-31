@@ -1,6 +1,6 @@
 import { t } from "@tuja/i18n";
 import type { PetCopy } from "./types.ts";
-import { useHeatmapCopy } from "./use-heatmap-copy.ts";
+import { useChartCopy } from "./use-chart-copy.ts";
 
 export function usePetCopy(): PetCopy {
   return {
@@ -516,18 +516,7 @@ export function usePetCopy(): PetCopy {
       streakUnit: t({ en: "days", zh: "天" }),
       cacheHit: t({ en: "Cache hits", zh: "缓存命中" }),
     },
-    trend: {
-      peak: t({ en: "Peak {value}", zh: "峰值 {value}" }),
-      average: t({ en: "7-day avg {value}", zh: "7 日均线 {value}" }),
-    },
-    merges: {
-      added: t({ en: "Added", zh: "新增" }),
-      deleted: t({ en: "Removed", zh: "删除" }),
-      prs: t({ en: "PRs", zh: "PR" }),
-      noneToday: t({ en: "No merges today", zh: "今天还没合并" }),
-      today: t({ en: "{n} today", zh: "今天 {n} 个" }),
-    },
-    heatmap: useHeatmapCopy(),
+    ...useChartCopy(),
     view: {
       fiveHour: t({ en: "5 hours", zh: "5 小时" }),
       sevenDay: t({ en: "This week", zh: "本周" }),

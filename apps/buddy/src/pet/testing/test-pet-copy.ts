@@ -40,13 +40,19 @@ export const testPetCopy: PetCopy = {
   },
   quotaBar: { usedUp: "out", over: "over {pct}" },
   tiles: { cost: "cost", streak: "streak", streakUnit: "d", cacheHit: "hit" },
-  trend: { peak: "peak {value}", average: "avg {value}" },
+  trend: {
+    peak: "peak {value}",
+    average: "avg {value}",
+    dayAverage: "{value}",
+  },
   merges: {
     added: "+",
     deleted: "-",
     prs: "PRs",
     noneToday: "none",
     today: "{n} today",
+    count: "{n} merged",
+    none: "none",
   },
   heatmap: {
     less: "less",

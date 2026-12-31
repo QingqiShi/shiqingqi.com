@@ -1,14 +1,10 @@
 import { clamp } from "./clamp.ts";
 import { fillTemplate } from "./fill-template.ts";
 import { formatTokens, formatUsd, withCommas } from "./format-tokens.ts";
-import {
-  DAY_MS,
-  dayFromNumber,
-  dayNumber,
-  localTime,
-  weekdayOf,
-} from "./local-time.ts";
+import { dayFromNumber, dayNumber, weekdayOf } from "./local-time.ts";
+import { readingOf } from "./reading-of.ts";
 import { textWidth } from "./svg.ts";
+import type { LensPlot, LensReading, Place, Point } from "./types.ts";
 import type { PetCopy, PetGithub, UsageDay } from "./types.ts";
 
 export const HEAT_WEEKS = 53;
@@ -55,11 +51,6 @@ export function heatmapGrid(width: number, today: string): HeatmapGrid {
   };
 }
 
-/** A point of the drawing. */
-export type Point = { x: number; y: number };
-/** A place in the resting grid, counted in cells. It can be between two cells. */
-export type Place = { column: number; row: number };
-
 export function placeOfIndex(index: number): Place {
   return { column: Math.floor(index / 7), row: index % 7 };
 }
@@ -88,6 +79,27 @@ export function placeAt(grid: HeatmapGrid, { x, y }: Point): Place {
   return {
     column: (x - grid.cell / 2) / grid.pitch,
     row: (y - grid.top - grid.cell / 2) / grid.pitch,
+  };
+}
+
+export type HeatmapPlot = LensPlot & { grid: HeatmapGrid };
+
+export function heatmapPlot(grid: HeatmapGrid): HeatmapPlot {
+  return {
+    grid,
+    width: grid.width,
+    top: grid.top,
+    bottom: grid.top + 7 * grid.pitch,
+    start: grid.start,
+    count: grid.count,
+    isTight: false,
+    steps: { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 },
+    placeAt: (point) => placeAt(grid, point),
+    restingPlaceAt: (point) => placeAt(grid, point),
+    placeInPlot: (place) => placeInGrid(grid, place),
+    placeOf: placeOfIndex,
+    indexOf: indexOfPlace,
+    pointOf: (place) => centerOf(grid, place),
   };
 }
 
@@ -140,28 +152,10 @@ export function heatmapKey(grid: HeatmapGrid, copy: PetCopy) {
   };
 }
 
-/** What one day of a heatmap says. */
-export type HeatmapDay = {
-  date: string;
+export type HeatmapDay = LensReading & {
   /** The shade, from 0 to 4, or null for a day before the first one with data. */
   level: number | null;
-  /** The number that the cell shows once it is large enough, or null when nobody knows it. */
-  figure: string | null;
-  /** What the label adds to the date. */
-  note: string | null;
-  /** The day in words, for a screen reader. */
-  spoken: string;
 };
-
-function dateText(day: number, copy: PetCopy) {
-  const { month, date, weekday } = localTime(day * DAY_MS, 0);
-
-  return fillTemplate(copy.heatmap.date, {
-    month: copy.months[month - 1] ?? "",
-    d: date,
-    weekday: copy.weekdays[weekday] ?? "",
-  });
-}
 
 function daysOf(
   grid: HeatmapGrid,
@@ -170,14 +164,8 @@ function daysOf(
 ): HeatmapDay[] {
   return Array.from({ length: grid.count }, (_, i) => {
     const { said, ...day } = read(grid.start + i);
-    const date = dateText(grid.start + i, copy);
-    const words = [date, said, day.note ?? ""];
 
-    return {
-      ...day,
-      date,
-      spoken: words.filter((word) => word !== "").join(" · "),
-    };
+    return { ...day, ...readingOf(grid.start + i, { ...day, said }, copy) };
   });
 }
 

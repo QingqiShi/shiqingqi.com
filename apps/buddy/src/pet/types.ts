@@ -107,13 +107,15 @@ export type PetCopy = {
     streakUnit: string;
     cacheHit: string;
   };
-  trend: { peak: string; average: string };
+  trend: { peak: string; average: string; dayAverage: string };
   merges: {
     added: string;
     deleted: string;
     prs: string;
     noneToday: string;
     today: string;
+    count: string;
+    none: string;
   };
   heatmap: {
     less: string;
@@ -154,3 +156,60 @@ export type PetCopy = {
 };
 
 export type Range = "30" | "all";
+
+/** A point of the drawing. */
+export type Point = { x: number; y: number };
+
+/**
+ * A place in a chart at rest. The column counts days or weeks, and can be between two of them. The
+ * row counts the days of a week in a heatmap. In a chart with one mark a day, it is the height.
+ */
+export type Place = { column: number; row: number };
+
+/** The centre and the size of a mark. */
+export type LensCell = Point & {
+  size: number;
+  /** The radius of a corner over the size. A cell of a heatmap sets the default. */
+  corner?: number;
+};
+
+export type LensFocus = Place & {
+  /** 0 while the chart rests and 1 when the marks are fully grown. */
+  swell: number;
+};
+
+/** What a day lens needs to know about the chart that it reads. */
+export type LensPlot = {
+  width: number;
+  /** The edges of the marks. */
+  top: number;
+  bottom: number;
+  /** The day number of the first day. */
+  start: number;
+  /** The number of days. The last one is today. */
+  count: number;
+  /** Whether the marks are so narrow that the lens has to keep right under a moving finger. */
+  isTight: boolean;
+  /** How many days each arrow key moves. */
+  steps: Partial<Record<string, number>>;
+  /** The place under a finger while the lens is open. It can lie outside the chart. */
+  placeAt: (point: Point) => Place;
+  /** The place under a point while the chart rests. */
+  restingPlaceAt: (point: Point) => Place;
+  /** The nearest place that has a day. */
+  placeInPlot: (place: Place) => Place;
+  placeOf: (index: number) => Place;
+  indexOf: (place: Place) => number;
+  pointOf: (place: Place) => Point;
+};
+
+/** What a chart says about one day. */
+export type LensReading = {
+  date: string;
+  /** The number that the mark shows once it is large enough, or null when it has none. */
+  figure: string | null;
+  /** What the label adds to the date. */
+  note: string | null;
+  /** The day in words, for a screen reader. */
+  spoken: string;
+};

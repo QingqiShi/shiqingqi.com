@@ -1,45 +1,44 @@
 import { mix, unit } from "@tuja/ui/motion/mix";
 import { clamp } from "./clamp.ts";
-import { centerOf, type HeatmapGrid, type Place } from "./heatmap-grid.ts";
-import { type LensCell } from "./lens-cells.ts";
 import { svg } from "./svg.ts";
+import type { LensCell, Point } from "./types.ts";
 
 /** The size of the drop that carries the number over the finger. */
 const DROP_SIZE = 56;
 /** How far over the finger the centre of the drop hangs, so that a fingertip does not cover it. */
 const DROP_RISE = 62;
 
-function roundedSquare({ x, y, size }: LensCell) {
+function roundedSquare({ x, y, size, corner: share = 0.25 }: LensCell) {
   const half = size / 2;
-  const corner = size * 0.25;
+  const corner = size * share;
   const side = size - 2 * corner;
 
   return svg`M${x - half + corner},${y - half}h${side}q${corner},0 ${corner},${corner}v${side}q0,${corner} ${-corner},${corner}h${-side}q${-corner},0 ${-corner},${-corner}v${-side}q0,${-corner} ${corner},${-corner}z`;
 }
 
 export type LensDrop = LensCell & {
-  /** The outline of the drop, down to the cell that it comes from. */
+  /** The outline of the drop, down to the mark that it comes from. */
   outline: string;
-  /** The outline of that cell. */
+  /** The outline of that mark. */
   source: string;
 };
 
 /**
- * The pressed cell, pulled up over the finger. At a `pull` of 0 it lies on
- * its cell, and at 1 it hangs over the finger, with a neck down to the cell.
+ * The pressed mark, pulled up over the finger. At a `pull` of 0 it lies on
+ * its mark, and at 1 it hangs over the finger, with a neck down to the mark.
+ * It stays between the sides of a chart of this width.
  */
 export function lensDrop(
-  grid: HeatmapGrid,
+  width: number,
   cell: LensCell,
-  finger: Place,
+  finger: Point,
   pull: number,
 ): LensDrop {
-  const over = centerOf(grid, finger);
   const size = mix(cell.size, DROP_SIZE, pull);
   const half = size / 2;
-  const overX = clamp(over.x, DROP_SIZE / 2, grid.width - DROP_SIZE / 2);
-  const x = mix(cell.x, overX, pull);
-  const y = mix(cell.y, over.y - DROP_RISE, pull);
+  const dropX = clamp(finger.x, DROP_SIZE / 2, width - DROP_SIZE / 2);
+  const x = mix(cell.x, dropX, pull);
+  const y = mix(cell.y, finger.y - DROP_RISE, pull);
   const corner = size * 0.27;
   const foot = cell.size * 0.34;
   const footY = cell.y - cell.size * 0.2;
