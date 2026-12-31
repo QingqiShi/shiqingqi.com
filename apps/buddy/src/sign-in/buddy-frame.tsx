@@ -17,28 +17,34 @@ import { BuddyLogo } from "#src/pwa/buddy-logo.tsx";
 export function BuddyFrame({
   brand,
   homeHref,
+  trailing,
   children,
 }: {
   /** The app name, translated by the caller. */
   brand: string;
   homeHref: string;
+  /** Shown at the other end of the wordmark's row. */
+  trailing?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <NavigationStack label={brand}>
       <div css={[stack.section, styles.column]}>
-        <Link
-          href={homeHref}
-          {...stylex.props(
-            a11y.focusRing,
-            row.tight,
-            typeRole.label,
-            styles.brand,
-          )}
-        >
-          <BuddyLogo css={styles.logo} />
-          {brand}
-        </Link>
+        <div css={[row.item, styles.top]}>
+          <Link
+            href={homeHref}
+            {...stylex.props(
+              a11y.focusRing,
+              row.tight,
+              typeRole.label,
+              styles.brand,
+            )}
+          >
+            <BuddyLogo css={styles.logo} />
+            {brand}
+          </Link>
+          {trailing}
+        </div>
         {children}
       </div>
     </NavigationStack>
@@ -58,8 +64,10 @@ const styles = stylex.create({
     inlineSize: controlSize._9,
     blockSize: controlSize._9,
   },
+  top: {
+    justifyContent: "space-between",
+  },
   brand: {
-    alignSelf: "flex-start",
     fontWeight: font.weight_6,
     color: color.mutedForeground,
     textDecoration: "none",
