@@ -117,13 +117,11 @@ const TURNS: Record<MapArrow["points"], string> = {
 function LinePiece({
   piece,
   stroke,
-  scale,
   isWeak,
   tone,
 }: {
   piece: MapPiece;
   stroke: number;
-  scale: number;
   isWeak: boolean;
   tone: StyleProp;
 }) {
@@ -146,7 +144,7 @@ function LinePiece({
           ? styles.upright(width)
           : piece.corner === "across"
             ? styles.across(width)
-            : styles[piece.corner](width, `${String(8 * scale)}px`),
+            : styles[piece.corner](width, "8px"),
         tone,
         styles.open,
       ]}
@@ -154,15 +152,7 @@ function LinePiece({
   );
 }
 
-function LineArrow({
-  arrow,
-  scale,
-  tone,
-}: {
-  arrow: MapArrow;
-  scale: number;
-  tone: StyleProp;
-}) {
+function LineArrow({ arrow, tone }: { arrow: MapArrow; tone: StyleProp }) {
   return (
     <span
       css={[
@@ -174,7 +164,7 @@ function LineArrow({
         css={[
           transition.colors,
           tone,
-          styles.arrow(`${String(scale < 1 ? 5 : 8)}px`, TURNS[arrow.points]),
+          styles.arrow("8px", TURNS[arrow.points]),
         ]}
       />
     </span>
@@ -186,15 +176,12 @@ export function MapGrid({
   layout,
   weakest,
   isLit = null,
-  scale = 1,
   children,
 }: {
   layout: MapLayout;
   weakest: Pick<WeakestPoint, "from" | "step"> | null;
   /** Whether a link stands out; null when all lines look the same. */
   isLit?: ((link: Pick<ReasoningLink, "from" | "to">) => boolean) | null;
-  /** The scale that the layout was made with. */
-  scale?: number;
   children: ReactNode;
 }) {
   const { columns, gap, channels, outer, routes } = layout;
@@ -214,17 +201,14 @@ export function MapGrid({
       {routes.map((route) => {
         const isWeak = isWeakestLink({ weakest }, route);
         const stands = isLit?.(route) ?? false;
-        const stroke = scale === 1 && (isWeak || stands) ? 2 : 1;
+        const stroke = isWeak || stands ? 2 : 1;
         const tone = [
           styles.line,
           stands && styles.lit,
           isWeak && styles.weak,
           isLit !== null && !stands && styles.faded,
         ];
-        const { pieces, arrows } = piecesOf(route, {
-          stroke,
-          scale,
-        });
+        const { pieces, arrows } = piecesOf(route, stroke);
         return (
           <span key={`${route.from} ${route.to}`} aria-hidden>
             {pieces.map((piece, index) => (
@@ -232,18 +216,12 @@ export function MapGrid({
                 key={index}
                 piece={piece}
                 stroke={stroke}
-                scale={scale}
                 isWeak={isWeak}
                 tone={tone}
               />
             ))}
             {arrows.map((arrow) => (
-              <LineArrow
-                key={arrow.points}
-                arrow={arrow}
-                scale={scale}
-                tone={tone}
-              />
+              <LineArrow key={arrow.points} arrow={arrow} tone={tone} />
             ))}
           </span>
         );

@@ -66,7 +66,7 @@ function viewShownOn(body: unknown): ShownOn {
         : [`${path}/counter: the counter-case and your answer`]),
       `${path}/market: what the market believes`,
       status === "held"
-        ? "/research: the title, and the map in small for the view of the whole market"
+        ? "/research: the title"
         : "/research/dropped: the title",
       "The page of each stock whose case rests on the view: the title",
     ],

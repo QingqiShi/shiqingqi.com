@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { asc, desc, inArray, sql } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { caseReasonColumn } from "../decisions/case-reason-column.ts";
 import { aheadPct } from "../decisions/change-pct.ts";
@@ -12,14 +12,10 @@ import { cashViewRecord } from "../decisions/load-cash-views.ts";
 import { trackCases } from "../decisions/load-current-cases.ts";
 import { nextCheck } from "../decisions/next-check.ts";
 import { readRecordPrices } from "../decisions/read-record-prices.ts";
-import { reasoningOf } from "../decisions/reasoning-of.ts";
 import { instrumentOf } from "../ledger/instrument-of.ts";
 import type { MarketProvider } from "../market/types.ts";
 import { MARKET_VIEW } from "../runner/runner-tool-inputs.ts";
 import { BENCHMARK_SYMBOL } from "../trading-terms.ts";
-import { layOutMap } from "../ui/lay-out-map.ts";
-import { SMALL_MAP_SCALE } from "../ui/small-map-scale.ts";
-import type { SmallMapData } from "../ui/small-map.tsx";
 import { loadFundNow } from "./load-fund-state.ts";
 import { marketToday } from "./market-today.ts";
 import { heldOn, stocksOn, weightOf, type HeldStock } from "./stocks-on.ts";
@@ -56,16 +52,11 @@ export interface HeldView extends ViewRowView {
   holdings: HeldStock[];
 }
 
-/** The view of the whole market, with its map in small. */
-export interface MarketView extends ViewRowView {
-  map: SmallMapData;
-}
-
 export interface ResearchPage {
   /** Today's date in New York. */
   today: string;
   /** The view of the whole market; null when the manager holds none. */
-  market: MarketView | null;
+  market: ViewRowView | null;
   /** The other views that the manager holds, the one with the most of the fund on it first. */
   views: HeldView[];
   droppedViews: number;
@@ -125,29 +116,6 @@ export async function loadViewRows(
   return { held: ofStatus("held"), dropped: ofStatus("dropped") };
 }
 
-/** The map of a version of a view, in small. */
-async function loadSmallMap(db: FundDb, id: string): Promise<SmallMapData> {
-  const [row] = await db
-    .select({
-      name: investmentViews.name,
-      version: investmentViews.version,
-      reasoning: investmentViews.reasoning,
-      chain: investmentViews.chain,
-      weakestLink: investmentViews.weakestLink,
-    })
-    .from(investmentViews)
-    .where(eq(investmentViews.id, id));
-  const reasoning = reasoningOf(row);
-  const { step, from } = reasoning.weakest;
-  return {
-    layout: layOutMap(reasoning, SMALL_MAP_SCALE),
-    pushes: Object.fromEntries(
-      reasoning.steps.map(({ id: stepId, push }) => [stepId, push]),
-    ),
-    weakest: { step, from },
-  };
-}
-
 /** The team's views, what the fund has on each, and the stocks it wants to buy, watches and passed on. */
 export async function loadResearch(
   db: FundDb,
@@ -177,7 +145,7 @@ export async function loadResearch(
   const { positions } = fund.portfolio;
   const held = new Set(positions.map((position) => position.symbol));
   const market = views.held.find(({ name }) => name === MARKET_VIEW);
-  const [unbought, trackedPasses, map] = await Promise.all([
+  const [unbought, trackedPasses] = await Promise.all([
     unboughtRows(
       db,
       cases
@@ -189,7 +157,6 @@ export async function loadResearch(
       cases.filter((row) => row.decision === "pass"),
       { provider, now, today },
     ),
-    market === undefined ? null : loadSmallMap(db, market.id),
   ]);
   const instrumentFor = instrumentOf(fund.instruments);
   const stock = ({ symbol }: { symbol: string }): ResearchStock => ({
@@ -198,7 +165,7 @@ export async function loadResearch(
   });
   return {
     today,
-    market: market === undefined || map === null ? null : { ...market, map },
+    market: market ?? null,
     views: views.held
       .filter((view) => view !== market)
       .map((view) => ({
