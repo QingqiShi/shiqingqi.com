@@ -115,7 +115,15 @@ export type PetCopy = {
     noneToday: string;
     today: string;
   };
-  heatmap: { less: string; more: string };
+  heatmap: {
+    less: string;
+    more: string;
+    date: string;
+    tokens: string;
+    contributions: string;
+    contributed: string;
+    notStarted: string;
+  };
   view: {
     fiveHour: string;
     sevenDay: string;

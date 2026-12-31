@@ -1,85 +1,8 @@
 import { expect, test } from "vitest";
 import { buildDays, buildView, tilesInputFor } from "./build-view.ts";
 import { MINUTE_MS } from "./local-time.ts";
-import type { PetCopy, PublicPetState, Range } from "./types.ts";
-
-const COPY: PetCopy = {
-  petName: "Miao",
-  weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-  months: [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ],
-  minutes: "{m}m",
-  hours: "{h}h",
-  hoursMinutes: "{h}h {m}m",
-  agoMinutes: "{n}m ago",
-  agoHours: "{n}h ago",
-  agoDays: "{n}d ago",
-  levelNames: ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
-  levelLabel: "Lv{lv}",
-  lines: {
-    happy: ["happy"],
-    worry: ["worry"],
-    sleep: ["sleep"],
-    away: ["away since {ago}"],
-    celebrating: ["prCelebration {pr}"],
-    night: ["night"],
-    streak: ["streak"],
-    levelup: ["levelup"],
-    broken: ["broken"],
-    water: ["water {watered}"],
-    pat: ["pat {patted}"],
-  },
-  quotaBar: { usedUp: "out", over: "over {pct}" },
-  tiles: { cost: "cost", streak: "streak", streakUnit: "d", cacheHit: "hit" },
-  trend: { peak: "peak {value}", average: "avg {value}" },
-  merges: {
-    added: "+",
-    deleted: "-",
-    prs: "PRs",
-    noneToday: "none",
-    today: "{n} today",
-  },
-  heatmap: { less: "less", more: "more" },
-  view: {
-    fiveHour: "5h",
-    sevenDay: "sevenDay",
-    resetDone: "reset",
-    resetIn: "in {time}",
-    resetAt: "at {time}",
-    usedUp: "out",
-    usedUpUntil: "out until {time}",
-    basisFiveHourRecent: "a",
-    basisFiveHourAverage: "b",
-    basisSevenDayRecent: "c",
-    basisSevenDayAverage: "d",
-    forecastUsedUp: "{basis} full {time}",
-    forecastFiveHour: "{basis} {pct}",
-    forecastSevenDay: "{basis} left {pct}",
-    recent: "last {n}",
-    sinceThisYear: "since {month} {d}",
-    sinceOtherYear: "since {month} {d}, {y}",
-    tokensRecent: "30-day",
-    tokensAll: "all-time",
-    merged: "{prs} in {days}",
-    used: "{active} of {span}",
-    nextLevel: "{tokens} to go",
-    trend: "{peak} {average}",
-    github: "{n}",
-    updated: "updated {ago}",
-  },
-};
+import { testPetCopy } from "./testing/test-pet-copy.ts";
+import type { PublicPetState, Range } from "./types.ts";
 
 const NOW = Date.parse("2026-11-06T13:00:00Z");
 
@@ -117,7 +40,7 @@ function stateWith(overrides: Partial<PublicPetState>): PublicPetState {
 }
 
 function viewOf(state: PublicPetState, range: Range = "30") {
-  return buildView(state, { now: NOW, range, copy: COPY });
+  return buildView(state, { now: NOW, range, copy: testPetCopy });
 }
 
 test("the pet sleeps with its away lines when the Mac has not uploaded for 30 minutes, or never", () => {
@@ -157,12 +80,12 @@ test("the owner's time zone decides today and day or night, not the viewer's", (
 test("the tiles add up the range the visitor picked", () => {
   const state = stateWith({});
   const days = (range: Range) => buildDays(state, "2026-11-06", range);
-  expect(tilesInputFor(days("30"), 320, COPY)).toMatchObject({
+  expect(tilesInputFor(days("30"), 320, testPetCopy)).toMatchObject({
     tokens: 500,
     todayUsd: 0.5,
     cacheHitRate: 0.5,
   });
-  expect(tilesInputFor(days("all"), 320, COPY)).toMatchObject({
+  expect(tilesInputFor(days("all"), 320, testPetCopy)).toMatchObject({
     tokens: 1500,
     cacheHitRate: 130 / 200,
   });

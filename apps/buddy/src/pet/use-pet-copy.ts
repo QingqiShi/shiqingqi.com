@@ -1,5 +1,6 @@
 import { t } from "@tuja/i18n";
 import type { PetCopy } from "./types.ts";
+import { useHeatmapCopy } from "./use-heatmap-copy.ts";
 
 export function usePetCopy(): PetCopy {
   return {
@@ -526,10 +527,7 @@ export function usePetCopy(): PetCopy {
       noneToday: t({ en: "No merges today", zh: "今天还没合并" }),
       today: t({ en: "{n} today", zh: "今天 {n} 个" }),
     },
-    heatmap: {
-      less: t({ en: "Less", zh: "少" }),
-      more: t({ en: "More", zh: "多" }),
-    },
+    heatmap: useHeatmapCopy(),
     view: {
       fiveHour: t({ en: "5 hours", zh: "5 小时" }),
       sevenDay: t({ en: "This week", zh: "本周" }),
