@@ -16,6 +16,9 @@ apps/buddy/drizzle/meta/
 apps/fund/drizzle/meta/
 apps/agents/drizzle/meta/
 
+# The default words of the AI agents, which must stay as they are
+apps/*/agents/
+
 # Vendored third-party code (preserve upstream formatting)
 packages/system-palette-codegen/src/vendor/
 

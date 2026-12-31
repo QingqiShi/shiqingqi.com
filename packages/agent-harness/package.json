@@ -8,7 +8,7 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "codegen": "tsx codegen/generate-seeded-values.ts",
+    "codegen": "tsx codegen/generate-default-values.ts",
     "build:tsc": "tsc --noEmit",
     "lint": "eslint --max-warnings 0 .",
     "pretest": "pnpm run codegen",
@@ -18,11 +18,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.4",
-    "@tuja/server-db": "workspace:*",
     "@tuja/tsconfig": "workspace:*",
     "@types/node": "catalog:",
-    "drizzle-orm": "^0.45.4",
     "tsx": "catalog:",
     "vitest": "catalog:"
   }

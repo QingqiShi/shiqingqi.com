@@ -1,4 +1,4 @@
-import { seededValues } from "@tuja/agent-harness/seeded-values";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import type { AgentHarness, HarnessChoice } from "@tuja/agent-harness/types";
 import { choiceOf, valueOf } from "@tuja/agent-harness/value-of";
 import { expect, it } from "vitest";
@@ -32,7 +32,7 @@ function choicesOf({ model, effort, subagents }: AgentHarness) {
 // An agent refuses to run without one of these, so a part that is new in an
 // app's code needs a migration here.
 it.each(AGENTS)("gives $id a value for every part", (agent) => {
-  const values = seededValues(agent.id);
+  const values = defaultValues(agent.id);
   for (const { key } of textsOf(agent)) {
     expect(valueOf(values, key).trim(), key).not.toBe("");
   }

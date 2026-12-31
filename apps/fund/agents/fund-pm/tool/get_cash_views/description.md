@@ -1,0 +1,1 @@
+Returns every cash view, newest first. A cash view is the portfolio manager's judgement that keeps cash in the fund, with the date on which it can be checked. Each comes with the fund's cash share and the S&P 500's close when it was written, the S&P 500's return since, and its outcome once it is scored.

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { seededValues } from "@tuja/agent-harness/seeded-values";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import { afterEach, beforeEach } from "vitest";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
 import { LogsFolder } from "../logs-folder.ts";
@@ -93,7 +93,7 @@ export async function openTeam(
     roster,
     server,
     research: fakeSourceProvider({}),
-    values: seededValues("fund-pm"),
+    values: defaultValues("fund-pm"),
     sessions: {
       run: (call) =>
         withRetries(

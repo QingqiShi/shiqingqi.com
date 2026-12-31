@@ -1,0 +1,1 @@
+Saves the summary of this session: what the investor reads about it. Write it when your other work is done; a later call replaces it whole until the session ends, and edit_text changes a passage of it. The site shows it as Markdown on the session's page, and only how it opens on the first page and in the lists of sessions. The answer shows those pages.

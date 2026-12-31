@@ -7,6 +7,7 @@
   },
   "scripts": {
     "codegen": "npm-run-all codegen:*",
+    "agents:register": "pnpm codegen:harness-values && tsx --import ../../packages/agent-harness/register/stub-server-only.mts ../../packages/agent-harness/register/register-agents.mts",
     "codegen:harness-values": "pnpm --filter @tuja/agent-harness codegen",
     "codegen:i18n": "tsx ../../packages/i18n-codegen/src/generator.ts --root . --include ../../packages/auth-ui",
     "codegen:wgsl": "node --experimental-strip-types --no-warnings ../../packages/ui/codegen/generate-wgsl.ts",

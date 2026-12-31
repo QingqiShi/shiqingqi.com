@@ -1,0 +1,1 @@
+Returns the notes that the fund's investor wrote to you for this session, newest first, each with the time it was written. A later session does not get them again, unless this one stops before it ends.

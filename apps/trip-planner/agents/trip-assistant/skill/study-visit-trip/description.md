@@ -1,0 +1,1 @@
+How to plan visits to companies, farms, schools, projects or institutions - fixed appointments, contacts, the group's transport, and time for notes and follow-up. Use with the planning guide when the trip is a study tour, site visit, business inspection or field trip.

@@ -1,0 +1,1 @@
+How to pace the days of a trip and choose what goes in them - how much fits in a day, arrival and departure days, moves between places, sights and tickets, older people and children, meals and rain. Use when the user asks to plan, fill, reorder, calm down or rebalance days, asks whether a day is too full, or has more sights than time.

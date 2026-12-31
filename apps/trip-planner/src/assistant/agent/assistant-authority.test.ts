@@ -1,4 +1,4 @@
-import { seededValues } from "@tuja/agent-harness/seeded-values";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { z } from "zod";
@@ -94,7 +94,7 @@ async function turnInSampleTrip(
     files: new Map(),
     fileData: new Map(),
     fileReader: unexpectedFileReader,
-    values: seededValues(HARNESS_IDS.assistant),
+    values: defaultValues(HARNESS_IDS.assistant),
     signal: new AbortController().signal,
     turnId: crypto.randomUUID(),
   };

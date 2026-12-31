@@ -1,0 +1,1 @@
+Asks the user one question and ends your turn; their answer comes as their next message. Use it when two readings of a request are equally likely, or when something is missing that you cannot choose for them. When one reading is clearly the most likely, do that and say what you took the request to mean. One question can ask for several missing things together.

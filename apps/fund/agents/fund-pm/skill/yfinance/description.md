@@ -1,0 +1,1 @@
+How to get Yahoo Finance's data in your own Python code with the yfinance library: quotes and valuation, financial statements, analysts' estimates, price targets and rating changes, earnings dates, news, holders, options, screeners and price history, for one stock or hundreds.

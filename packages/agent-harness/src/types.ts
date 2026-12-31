@@ -30,7 +30,7 @@ export interface HarnessTool {
   /** The key of the switch that takes the tool away from the agent. A tool without one is always on. */
   enabledKey?: string;
   /** The JSON Schema of the input, when the app defines it. */
-  input?: unknown;
+  input?: Record<string, unknown>;
 }
 
 export interface ToolGroup {

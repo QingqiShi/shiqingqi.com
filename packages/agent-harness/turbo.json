@@ -3,13 +3,13 @@
   "extends": ["//"],
   "tasks": {
     "transit": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/agents/drizzle/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/*/agents/**"]
     },
     "codegen": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/agents/drizzle/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/*/agents/**"]
     },
     "build": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/agents/drizzle/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/*/agents/**"]
     }
   }
 }

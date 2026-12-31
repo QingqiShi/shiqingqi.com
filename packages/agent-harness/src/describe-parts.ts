@@ -2,7 +2,7 @@ import { harnessKeys } from "./harness-keys.ts";
 import type { HarnessSkill, HarnessTool, Label } from "./types.ts";
 
 /** A tool that the app defines. */
-function ownTool(name: string, input?: unknown): HarnessTool {
+function ownTool(name: string, input?: Record<string, unknown>): HarnessTool {
   return {
     name,
     description: { key: harnessKeys.toolDescription(name) },

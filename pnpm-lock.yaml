@@ -1620,21 +1620,12 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@electric-sql/pglite':
-        specifier: 0.6.4
-        version: 0.6.4
-      '@tuja/server-db':
-        specifier: workspace:*
-        version: link:../server-db
       '@tuja/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(@electric-sql/pglite@0.6.4)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(@upstash/redis@1.41.1)(pg@8.23.1)
       tsx:
         specifier: 'catalog:'
         version: 4.23.16

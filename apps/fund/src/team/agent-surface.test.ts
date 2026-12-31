@@ -1,4 +1,4 @@
-import { seededValues } from "@tuja/agent-harness/seeded-values";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { HARNESS_IDS } from "#src/fund/runner/harness-ids.ts";
@@ -35,7 +35,7 @@ const roster = new Roster();
 const pm = roster.pm();
 const folders = teamFolders({});
 const server = new ServerClient("http://server.invalid", "not-a-secret");
-const values = seededValues(HARNESS_IDS.portfolioManager);
+const values = defaultValues(HARNESS_IDS.portfolioManager);
 const team = new Team({
   values,
   folders,

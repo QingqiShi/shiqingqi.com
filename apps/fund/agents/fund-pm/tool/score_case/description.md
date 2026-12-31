@@ -1,0 +1,1 @@
+Records whether one version of a case to own was right or wrong, with a note on what showed it. Only a case to own has a proof, so only its versions are scored. A version can be scored from its proofBy date on, and only once. id is the id of the version, from get_cases.

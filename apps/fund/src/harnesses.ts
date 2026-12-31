@@ -1,8 +1,8 @@
 import { CLAUDE_OPTIONS } from "@tuja/agent-harness/claude-options";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import { describeParts } from "@tuja/agent-harness/describe-parts";
 import { groupTools } from "@tuja/agent-harness/group-tools";
 import { harnessKeys } from "@tuja/agent-harness/harness-keys";
-import { seededValues } from "@tuja/agent-harness/seeded-values";
 import type {
   AgentHarness,
   HarnessSubagent,
@@ -61,7 +61,7 @@ function managerTools() {
       (id) => id,
       () => {},
     ),
-    values: seededValues(HARNESS_IDS.portfolioManager),
+    values: defaultValues(HARNESS_IDS.portfolioManager),
     log: () => {},
   }).map(({ name, inputSchema }) =>
     ownTool(
