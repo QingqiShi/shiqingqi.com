@@ -1,0 +1,177 @@
+import { harnessKeys, OFF } from "@tuja/agent-harness/harness-keys";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { z } from "zod";
+import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
+import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
+import { changeProject, inProject } from "#src/projects/in-project.ts";
+import { projects } from "#src/projects/projects-schema.ts";
+import { currentValues } from "#src/values/current-values.ts";
+import { saveValues } from "#src/values/save-values.ts";
+import { agentAnswer } from "./agent-answer.ts";
+import { agentDefinition } from "./agent-definition.ts";
+import { registeredAgents } from "./registered-agents.ts";
+
+const MINE = "00000000-0000-4000-8000-00000000000a";
+const THEIRS = "00000000-0000-4000-8000-00000000000b";
+const AGENT = "support";
+
+const definition: z.input<typeof agentDefinition> = {
+  name: "Support",
+  model: { options: ["small", "large"], default: "small" },
+  prompt: [
+    { id: "role", title: "Role", text: "You help." },
+    { id: "refunds", title: "Refunds", text: "Refunds take {{days}} days." },
+  ],
+  tools: [
+    { name: "find_order", description: "Finds an order." },
+    { name: "refund", description: "Pays an order back." },
+  ],
+};
+
+let db: TestDb;
+
+beforeEach(async () => {
+  db = await createTestDb();
+  await db.insert(projects).values([{ id: MINE }, { id: THEIRS }]);
+});
+
+afterEach(async () => {
+  await db.close();
+});
+
+function register(projectId: string, given = definition) {
+  return changeProject(db, projectId, (scope) =>
+    registeredAgents.register(scope, AGENT, agentDefinition.parse(given)),
+  );
+}
+
+function edit(projectId: string, key: string, value: string) {
+  return changeProject(db, projectId, (scope) =>
+    saveValues(scope, AGENT, [{ key, value }]),
+  );
+}
+
+function read(projectId: string) {
+  return inProject(db, projectId, async (scope) => {
+    const harness = await registeredAgents.find(scope, AGENT);
+    return harness && agentAnswer(harness, await currentValues(scope, AGENT));
+  });
+}
+
+describe("an agent that an app registers", () => {
+  it("answers with the words that it was registered with", async () => {
+    await register(MINE);
+
+    expect(await read(MINE)).toMatchObject({
+      model: "small",
+      prompt: "You help.\n\nRefunds take {{days}} days.",
+      tools: [
+        { name: "find_order", description: "Finds an order." },
+        { name: "refund", description: "Pays an order back." },
+      ],
+    });
+  });
+
+  it("keeps the user's edits when the app registers it again, and follows its new parts", async () => {
+    await register(MINE);
+    await edit(MINE, harnessKeys.prompt("role"), "You help kindly.");
+    await register(MINE, {
+      ...definition,
+      prompt: [
+        { id: "role", title: "Role", text: "You help fast." },
+        { id: "tone", title: "Tone", text: "Be brief." },
+      ],
+    });
+
+    expect((await read(MINE))?.prompt).toBe("You help kindly.\n\nBe brief.");
+  });
+
+  it("leaves out a tool that the user turned off", async () => {
+    await register(MINE);
+    await edit(MINE, harnessKeys.toolEnabled("refund"), OFF);
+
+    expect((await read(MINE))?.tools.map(({ name }) => name)).toEqual([
+      "find_order",
+    ]);
+  });
+
+  it("keeps a tool off in a sub-agent when the app stops listing the tool for the agent itself", async () => {
+    const withSubagent = {
+      ...definition,
+      subagents: [
+        {
+          id: "clerk",
+          name: "Clerk",
+          model: definition.model,
+          prompt: definition.prompt,
+          tools: ["find_order", "refund"],
+        },
+      ],
+    };
+    await register(MINE, withSubagent);
+    await edit(MINE, harnessKeys.toolEnabled("refund"), OFF);
+    await register(MINE, { ...withSubagent, tools: [] });
+
+    expect((await read(MINE))?.subagents[0].tools).toEqual(["find_order"]);
+  });
+
+  it("goes back to the default model when the app no longer offers the chosen one", async () => {
+    await register(MINE);
+    await edit(MINE, harnessKeys.model, "large");
+    await register(MINE, {
+      ...definition,
+      model: { options: ["tiny", "small"], default: "small" },
+    });
+
+    expect((await read(MINE))?.model).toBe("small");
+  });
+
+  it("is out of reach of another project", async () => {
+    await register(MINE);
+
+    expect(await read(THEIRS)).toBeUndefined();
+    expect(
+      await changeProject(db, THEIRS, (scope) =>
+        registeredAgents.remove(scope, AGENT),
+      ),
+    ).toBe(false);
+    expect(await read(MINE)).toBeDefined();
+  });
+
+  it("goes with its words, but the words of an agent of this repository stay", async () => {
+    await register(MINE);
+    await changeProject(db, MINE, (scope) =>
+      registeredAgents.remove(scope, AGENT),
+    );
+    await changeProject(db, FIRST_PARTY_PROJECT_ID, (scope) =>
+      registeredAgents.remove(scope, "fund-pm"),
+    );
+
+    expect(
+      await inProject(db, MINE, (scope) => currentValues(scope, AGENT)),
+    ).toEqual({});
+    expect(
+      await inProject(db, FIRST_PARTY_PROJECT_ID, (scope) =>
+        currentValues(scope, "fund-pm"),
+      ),
+    ).not.toEqual({});
+  });
+});
+
+describe("an API key", () => {
+  it("opens only its own project, until the user removes it", async () => {
+    const now = new Date();
+    const key = await changeProject(db, MINE, apiKeyStore.create);
+    if (key === null) throw new Error("No key was made.");
+    const [{ id }] = await inProject(db, MINE, apiKeyStore.list);
+
+    expect(await apiKeyStore.projectOf(db, key, now)).toBe(MINE);
+    expect(await apiKeyStore.projectOf(db, `${key}x`, now)).toBeNull();
+
+    await changeProject(db, THEIRS, (scope) => apiKeyStore.remove(scope, id));
+    expect(await apiKeyStore.projectOf(db, key, now)).toBe(MINE);
+    await changeProject(db, MINE, (scope) => apiKeyStore.remove(scope, id));
+    expect(await apiKeyStore.projectOf(db, key, now)).toBeNull();
+  });
+});

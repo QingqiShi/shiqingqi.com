@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { signedInRoute } from "#src/auth/signed-in-route.ts";
+import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
+import { acceptsChange } from "#src/console/accepts-change.ts";
+import { agentsOf } from "#src/console/agents-of.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
-import { inProject } from "#src/projects/in-project.ts";
+import { changeProject } from "#src/projects/in-project.ts";
 import { saveValues } from "#src/values/save-values.ts";
 
 const bodySchema = z.object({
@@ -16,13 +18,25 @@ const bodySchema = z.object({
     .max(100),
 });
 
-/** Saves the user's changes to one agent. */
+/** Saves the user's changes to one agent. It drops a change of a part that the app has removed since the user made it. */
 export const POST = signedInRoute(
   bodySchema,
   async ({ agentId, changes }, { projectId }) => {
-    await inProject(getAgentsDb(), projectId, (scope) =>
-      saveValues(scope, agentId, changes),
+    const result = await changeProject(
+      getAgentsDb(),
+      projectId,
+      async (scope) => {
+        const agent = (await agentsOf(scope)).find(({ id }) => id === agentId);
+        if (!agent) return "no_such_agent";
+        return saveValues(
+          scope,
+          agentId,
+          changes.filter((change) => acceptsChange(agent, change)),
+        );
+      },
     );
+    if (result === "no_such_agent") return json({ error: result }, 404);
+    if (result === "project_full") return json({ error: result }, 507);
     return new Response(null, { status: 204 });
   },
 );

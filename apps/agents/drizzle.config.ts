@@ -9,6 +9,8 @@ export default defineConfig({
     "./src/projects/projects-schema.ts",
     "./src/db/auth-schema.ts",
     "./src/values/values-schema.ts",
+    "./src/api-keys/api-keys-schema.ts",
+    "./src/integration/registered-agents-schema.ts",
   ],
   out: "./drizzle",
   dbCredentials: {

@@ -16,9 +16,11 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlSize, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
 import { agentPath } from "./agent-path.ts";
+import { isFirstPartyAgent } from "./agents-of.ts";
 import { modelName } from "./model-name.ts";
 import type { OpenedAgent } from "./open-agent.ts";
 import { PART_NAMES, type PartPage } from "./part-names.ts";
+import { RemoveAgent } from "./remove-agent.tsx";
 import { settingLabel } from "./setting-label.ts";
 
 const ICONS = {
@@ -109,7 +111,7 @@ export function AgentOverview({ agent, values, locale }: OpenedAgent) {
       <PageHeader
         size="sm"
         title={agent.name[locale]}
-        description={agent.purpose[locale]}
+        description={agent.purpose?.[locale]}
       />
       <div>
         <Link
@@ -150,6 +152,7 @@ export function AgentOverview({ agent, values, locale }: OpenedAgent) {
           })}
         </div>
       </div>
+      {isFirstPartyAgent(agent.id) ? null : <RemoveAgent agentId={agent.id} />}
     </>
   );
 }

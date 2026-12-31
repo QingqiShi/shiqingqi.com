@@ -67,6 +67,9 @@ export const draftStore = {
       set(now.with(index, draft));
     }
   },
+  removeAgent: (agentId: string) => {
+    set(draftStore.read().filter((each) => each.agentId !== agentId));
+  },
   remove: (draft: Pick<Draft, "agentId" | "key">) => {
     set(draftStore.read().filter((each) => !isOf(each, draft)));
   },

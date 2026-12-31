@@ -1,6 +1,7 @@
 "use client";
 
 import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
+import { PlugsConnectedIcon } from "@phosphor-icons/react/dist/ssr/PlugsConnected";
 import * as stylex from "@stylexjs/stylex";
 import type { Label } from "@tuja/agent-harness/types";
 import { t } from "@tuja/i18n";
@@ -23,6 +24,7 @@ import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlSize } from "@tuja/ui/tokens.stylex";
 import { useRouter, useSelectedLayoutSegments } from "next/navigation";
 import type { ReactNode } from "react";
+import { ALL_TOOLS } from "#src/integration/all-tools.ts";
 import { AgentsLogo } from "#src/pwa/agents-logo.tsx";
 import { agentPath } from "./agent-path.ts";
 import { PartSkeleton } from "./part-skeleton.tsx";
@@ -78,6 +80,8 @@ export function ConsoleFrame({
   const parts = segments.slice(2);
   const title = t({ en: "Agents", zh: "智能体" });
   const agent = agents.find(({ id }) => id === agentId);
+  const helpers = agents.filter(({ isHelper }) => isHelper);
+  const helpersLabel = t({ en: "Helpers", zh: "小助手" });
   const settings = t({ en: "Settings", zh: "设置" });
 
   /** The pages from the agent to the page that shows. */
@@ -86,10 +90,12 @@ export function ConsoleFrame({
       ? []
       : [
           { label: agent.name[locale], path: agentPath(agent.id) },
-          ...parts.map((segment, index) => {
+          ...parts.flatMap((segment, index) => {
             const path = parts.slice(0, index + 1);
+            const page = path.join("/");
+            if (page === `tools/${ALL_TOOLS.id}`) return [];
             return {
-              label: agent.titles[path.join("/")]?.[locale] ?? segment,
+              label: agent.titles[page]?.[locale] ?? segment,
               path: agentPath(agent.id, ...path),
             };
           }),
@@ -100,6 +106,12 @@ export function ConsoleFrame({
       : (trail.at(-2) ?? { label: title, path: "/" });
   const settingsLinks = (
     <NavList>
+      <NavLink
+        href={getLocalePath("/connect", locale)}
+        icon={<PlugsConnectedIcon weight="bold" />}
+      >
+        {t({ en: "Connect an app", zh: "接入 app" })}
+      </NavLink>
       <NavLink
         href={getLocalePath("/settings", locale)}
         icon={<GearSixIcon weight="bold" />}
@@ -139,12 +151,11 @@ export function ConsoleFrame({
                   currentId={agentId ?? agents.at(0)?.id}
                 />
               </NavGroup>
-              <NavGroup label={t({ en: "Helpers", zh: "小助手" })}>
-                <AgentLinks
-                  agents={agents.filter(({ isHelper }) => isHelper)}
-                  currentId={agentId}
-                />
-              </NavGroup>
+              {helpers.length === 0 ? null : (
+                <NavGroup label={helpersLabel}>
+                  <AgentLinks agents={helpers} currentId={agentId} />
+                </NavGroup>
+              )}
             </NavList>
             <StackedOnly>{settingsLinks}</StackedOnly>
           </nav>

@@ -19,10 +19,9 @@ export interface OpenedAgent {
   locale: SupportedLocale;
 }
 
-/** The agent of a page and its values, for a signed-in user. Without `agent`, it is the first agent of the user's project. */
-export async function openAgent(
+async function open(
   params: Promise<{ locale: string; agent?: string }>,
-): Promise<OpenedAgent> {
+): Promise<OpenedAgent | undefined> {
   const given = await params;
   const locale = validateLocale(given.locale);
   setLocale(locale);
@@ -30,20 +29,29 @@ export async function openAgent(
     locale,
     given.agent === undefined ? "/" : agentPath(given.agent),
   );
-  const agents = agentsOf(projectId);
-  const agent =
-    given.agent === undefined
-      ? agents.at(0)
-      : agents.find(({ id }) => id === given.agent);
-  if (!agent) notFound();
-  return {
-    projectId,
-    agent,
-    locale,
-    values: await inProject(getAgentsDb(), projectId, (scope) =>
-      currentValues(scope, agent.id),
-    ),
-  };
+  const opened = await inProject(getAgentsDb(), projectId, async (scope) => {
+    const agents = await agentsOf(scope);
+    const agent =
+      given.agent === undefined
+        ? agents.at(0)
+        : agents.find(({ id }) => id === given.agent);
+    return agent && { agent, values: await currentValues(scope, agent.id) };
+  });
+  return opened && { ...opened, projectId, locale };
+}
+
+/** The agent of a page and its values, for a signed-in user. */
+export async function openAgent(
+  params: Promise<{ locale: string; agent: string }>,
+): Promise<OpenedAgent> {
+  return orNotFound(await open(params));
+}
+
+/** The first agent of the user's project, or undefined when the project has none. */
+export function openFirstAgent(
+  params: Promise<{ locale: string }>,
+): Promise<OpenedAgent | undefined> {
+  return open(params);
 }
 
 /** The value, or the 404 page when the code has no such part. */

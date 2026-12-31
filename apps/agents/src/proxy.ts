@@ -44,13 +44,13 @@ function validateReferer(request: NextRequest): NextResponse | null {
   return null;
 }
 
-// The servers of the other apps read the values here and send no Referer. The
-// handler checks the `AGENTS_READ_SECRET` bearer token instead.
-const VALUES_READ_PATH_PREFIX = "/api/values/";
+// Servers call these and send no Referer. Each handler checks a bearer token
+// instead: `AGENTS_READ_SECRET` or a project's API key.
+const SERVER_PATH_PREFIXES = ["/api/values/", "/api/v1/"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith(VALUES_READ_PATH_PREFIX)) {
+  if (SERVER_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
     return NextResponse.next();
   }
   if (pathname.startsWith("/api/")) {
@@ -62,5 +62,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Every path but the static files that the app serves.
-  matcher: ["/((?!_next/|fonts/|robots\\.txt$).*)"],
+  matcher: ["/((?!_next/|fonts/|robots\\.txt$|integrate\\.md$).*)"],
 };

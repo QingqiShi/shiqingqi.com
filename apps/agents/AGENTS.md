@@ -1,6 +1,8 @@
 # Agents
 
-In Agents (智能体), the user reads the prompt, tools, skills and sub-agents of every AI agent in the user's other apps, and edits their wording. The words, and the choice of models, are only in this app's database. The code of the other apps decides which parts an agent has, and reads their values through `@tuja/agent-harness`.
+In Agents (智能体), a person reads the prompt, tools, skills and sub-agents of their AI agents, and edits their wording. The words, and the choice of models, are only in this app's database. The code of the app that runs an agent decides which parts it has.
+
+An agent comes here in one of two ways. The apps of this repository describe theirs in `src/harnesses.ts`, and read the values through `@tuja/agent-harness`: most of this file is about them. Any other app registers its agents through the public API (`src/integration`, `/api/v1/`), which `public/integrate.md` documents.
 
 ## Change the words of an agent
 
@@ -27,9 +29,11 @@ A `{{name}}` in a text stands for what only the code knows, such as a limit. The
 - In `turbo.json`, `build` depends on `transit` and not on `^build`: a change to another app's agents then builds this app again, without a build of that app.
 - A prompt section that the code can leave out has a `condition` in the code, next to the code that leaves it out. The console shows it. Without it, the user takes the section for a part that the agent always reads.
 - The key of a part, such as `prompt/role`, finds its value. When you rename a key in the code or take away an option such as a model, add the new value in a migration.
-- Every value belongs to a project, and so does every user. The agents of this repository are in the project `FIRST_PARTY_PROJECT_ID`. Read and write values only in `inProject` (`src/projects/in-project.ts`), and take the project from the session, never from a request. Row-level security is the second guard, and the owner of the tables bypasses it, so each query also names the project.
-- The table `harness_values` is also the history that the user sees. Never update or delete a row.
-- The other apps send no `Referer`, so `src/proxy.ts` lets every request under `/api/values/` through. A new route under that path must check the read secret itself.
+- Every value belongs to a project, and so does every user. The agents of this repository are in the project `FIRST_PARTY_PROJECT_ID`. Read rows only in `inProject` and change them only in `changeProject` (`src/projects/in-project.ts`), and take the project from the session, never from a request. Row-level security is the second guard, and the owner of the tables bypasses it, so each query also names the project.
+- `public/integrate.md` is what people and their coding agents read to connect an app. Apps that you cannot change call the API, so only add to what it accepts and answers, and update the guide in the same PR.
+- No one can register an agent with the id of an agent of this repository. A version of this app from before projects reads a value by the agent's id alone, so after a rollback Paper Fund would read the words of another project. For the same reason, never roll back to a version from before `0007_projects`.
+- The table `harness_values` is also the history that the user sees. Never update or delete a row. The one exception is an agent that an app registered: a user can delete it, and its rows go with it.
+- The other apps send no `Referer`, so `src/proxy.ts` lets every request under `/api/values/` and `/api/v1/` through. A new route there must check the read secret, or be an `apiRoute`, which checks the API key.
 
 ## Working locally
 
