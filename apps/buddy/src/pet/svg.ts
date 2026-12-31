@@ -106,13 +106,7 @@ export function ld(light: string, dark: string) {
   return svg`light-dark(${light},${dark})`;
 }
 
-/** The text and track colours that each drawing shares. */
+/** The text and track colours of a drawing. */
 export function paletteCss(id: string) {
-  return svg`.t1-${id}{fill:${ld("#1f1e1d", "#ececec")}}.t2-${id}{fill:${ld("#5e5d59", "#a6a39b")}}.t3-${id}{fill:${drawingInk.label}}.bg-${id}{fill:${ld("rgba(0,0,0,0.045)", "rgba(255,255,255,0.055)")}}.tr-${id}{fill:${drawingInk.track}}.bar-${id}{fill:${ld("rgba(0,0,0,0.12)", "rgba(255,255,255,0.14)")}}.str-${id}{stroke:${ld("rgba(0,0,0,0.08)", "rgba(255,255,255,0.08)")}}`;
-}
-
-export function todayCss(id: string) {
-  return svg`.tdp-${id}{animation:tdp-${id} 1.6s ease-in-out infinite}@keyframes tdp-${id}{0%,100%{opacity:1}50%{opacity:.35}}
-.tdr-${id}{fill:none;animation:tdr-${id} 1.6s ease-out infinite}@keyframes tdr-${id}{0%{r:3;opacity:1}100%{r:9;opacity:0}}
-@media (prefers-reduced-motion: reduce){.tdp-${id}{animation:none}.tdr-${id}{animation:none;opacity:0}}`;
+  return svg`.t1-${id}{fill:${ld("#1f1e1d", "#ececec")}}.tr-${id}{fill:${drawingInk.track}}`;
 }

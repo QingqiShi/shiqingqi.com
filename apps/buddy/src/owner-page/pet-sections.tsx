@@ -19,25 +19,22 @@ import {
   resetText,
   tilesInputFor,
   trendDays,
-  trendText,
   updatedText,
   usedText,
 } from "#src/pet/build-view.ts";
 import { fillTemplate } from "#src/pet/fill-template.ts";
-import { withCommas } from "#src/pet/format-tokens.ts";
 import {
   githubHeatmapDays,
   heatmapGrid,
   usageHeatmapDays,
 } from "#src/pet/heatmap-grid.ts";
-import { mergesSvg } from "#src/pet/merges-svg.ts";
 import { quotaBarSvg, levelOf } from "#src/pet/quota-bar-svg.ts";
-import { trendSvg } from "#src/pet/trend-svg.ts";
 import type { PetCopy, PublicPetState, Range } from "#src/pet/types.ts";
+import { DailyMerges } from "./daily-merges.tsx";
+import { DailyTokens } from "./daily-tokens.tsx";
 import { Drawing } from "./drawing.tsx";
 import { Heatmap } from "./heatmap.tsx";
 import { PetTiles } from "./pet-tiles.tsx";
-import { Record } from "./record.tsx";
 import { useContentWidth } from "./use-content-width.ts";
 
 type View = ReturnType<typeof buildView>;
@@ -116,42 +113,22 @@ export function PetSections({
             <div css={stack.group}>
               {tiles === null ? null : <PetTiles tiles={tiles} copy={copy} />}
               {trend.length < 2 ? null : (
-                <Record title={t({ en: "Daily tokens", zh: "每日 token" })}>
-                  <Drawing
-                    svg={trendSvg(width, trend, isFirstRange, copy) ?? ""}
-                    alt={fillTemplate(
-                      t({
-                        en: "Daily tokens over the last {n} days. {stats}",
-                        zh: "每日 token，最近 {n} 天，{stats}",
-                      }),
-                      { n: trend.length, stats: trendText(trend, copy) },
-                    )}
-                  />
-                </Record>
+                <DailyTokens
+                  width={width}
+                  days={trend}
+                  isIntro={isFirstRange}
+                  copy={copy}
+                />
               )}
               {days.merged.prs === 0 ? null : (
-                <Record
-                  title={t({ en: "Daily merges", zh: "每日合并" })}
+                <DailyMerges
                   aside={mergedText(days, copy)}
-                >
-                  <Drawing
-                    svg={
-                      mergesSvg(width, days.mergeDays, isFirstRange, copy) ?? ""
-                    }
-                    alt={fillTemplate(
-                      t({
-                        en: "{prs} PRs merged in the last {days} days: {added} lines added, {deleted} removed",
-                        zh: "最近 {days} 天合并 {prs} 个 PR：新增 {added} 行，删除 {deleted} 行",
-                      }),
-                      {
-                        days: days.mergeDays.length,
-                        prs: days.merged.prs,
-                        added: withCommas(days.merged.additions),
-                        deleted: withCommas(days.merged.deletions),
-                      },
-                    )}
-                  />
-                </Record>
+                  width={width}
+                  days={days.mergeDays}
+                  totals={days.merged}
+                  isIntro={isFirstRange}
+                  copy={copy}
+                />
               )}
             </div>
           </Section>

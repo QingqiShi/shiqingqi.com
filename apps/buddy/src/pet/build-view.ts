@@ -40,7 +40,7 @@ import { lineKindsFor, moodOf } from "./mood-of.ts";
 import type { SceneBox, SceneInput } from "./scene-svg.ts";
 import { BUBBLE_ROWS, bubbleUnits } from "./scene-svg.ts";
 import { brokenStreakOf, streakOf } from "./streak-of.ts";
-import { trendStats } from "./trend-svg.ts";
+import { trendStats } from "./trend-plot.ts";
 import type { UsageDay, PetLimit, PublicPetState } from "./types.ts";
 import type { LineKind, PetCopy, Range } from "./types.ts";
 import { wrapText } from "./wrap-text.ts";
