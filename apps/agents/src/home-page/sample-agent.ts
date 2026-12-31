@@ -1,4 +1,4 @@
-import { agentDefinition } from "#src/integration/agent-definition.ts";
+import { agentDefinition } from "@tuja/agent-harness/agent-definition";
 import { harnessOfDefinition } from "#src/integration/harness-of-definition.ts";
 
 /** A made-up agent for the picture on the home page. */

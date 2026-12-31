@@ -1,10 +1,11 @@
+import { WHOLE_PROMPT_ID } from "@tuja/agent-harness/agent-definition";
 import type { AgentHarness, Label } from "@tuja/agent-harness/types";
 import { partOfKey } from "./agent-path.ts";
 import { PART_NAMES } from "./part-names.ts";
 
 /** The page that shows the sections of a prompt as one text. */
 export const WHOLE_PROMPT = {
-  id: "full",
+  id: WHOLE_PROMPT_ID,
   title: { en: "Whole prompt", zh: "全文" },
 } satisfies { id: string; title: Label };
 

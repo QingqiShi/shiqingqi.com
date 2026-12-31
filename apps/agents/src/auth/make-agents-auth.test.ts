@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { agentDefinition } from "@tuja/agent-harness/agent-definition";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
 import { apiKeys } from "#src/api-keys/api-keys-schema.ts";
 import { users } from "#src/db/auth-schema.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { agentDefinition } from "#src/integration/agent-definition.ts";
 import { registeredAgents as agentsTable } from "#src/integration/registered-agents-schema.ts";
 import { registeredAgents } from "#src/integration/registered-agents.ts";
 import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";

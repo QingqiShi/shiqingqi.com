@@ -3,6 +3,7 @@
 import { GearSixIcon } from "@phosphor-icons/react/dist/ssr/GearSix";
 import { PlugsConnectedIcon } from "@phosphor-icons/react/dist/ssr/PlugsConnected";
 import * as stylex from "@stylexjs/stylex";
+import { ALL_TOOLS } from "@tuja/agent-harness/all-tools";
 import type { Label } from "@tuja/agent-harness/types";
 import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
@@ -24,7 +25,6 @@ import { row, stack } from "@tuja/ui/primitives/stack.stylex";
 import { controlSize } from "@tuja/ui/tokens.stylex";
 import { useRouter, useSelectedLayoutSegments } from "next/navigation";
 import type { ReactNode } from "react";
-import { ALL_TOOLS } from "#src/integration/all-tools.ts";
 import { AgentsLogo } from "#src/pwa/agents-logo.tsx";
 import { agentPath } from "./agent-path.ts";
 import { PartSkeleton } from "./part-skeleton.tsx";

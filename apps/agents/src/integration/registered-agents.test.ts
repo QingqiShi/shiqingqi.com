@@ -1,3 +1,4 @@
+import { agentDefinition } from "@tuja/agent-harness/agent-definition";
 import { harnessKeys, OFF } from "@tuja/agent-harness/harness-keys";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
@@ -9,7 +10,6 @@ import { projects } from "#src/projects/projects-schema.ts";
 import { currentValues } from "#src/values/current-values.ts";
 import { saveValues } from "#src/values/save-values.ts";
 import { agentAnswer } from "./agent-answer.ts";
-import { agentDefinition } from "./agent-definition.ts";
 import { registeredAgents } from "./registered-agents.ts";
 
 const MINE = "00000000-0000-4000-8000-00000000000a";
@@ -85,6 +85,49 @@ describe("an agent that an app registers", () => {
     });
 
     expect((await read(MINE))?.prompt).toBe("You help kindly.\n\nBe brief.");
+  });
+
+  it("keeps every value that the project had before the first registration", async () => {
+    const before = {
+      [harnessKeys.model]: "large",
+      [harnessKeys.prompt("role")]: "Edited.",
+      [harnessKeys.prompt("dropped")]: "A part that is gone.",
+      [harnessKeys.toolEnabled("refund")]: OFF,
+    };
+    for (const [key, value] of Object.entries(before)) {
+      await edit(MINE, key, value);
+    }
+    await register(MINE);
+
+    expect((await read(MINE))?.values).toMatchObject(before);
+  });
+
+  it("leaves a section that only the app's code can place to the app", async () => {
+    await register(MINE, {
+      ...definition,
+      prompt: [
+        { id: "role", title: "Role", text: "You help.{{note}}" },
+        {
+          id: "browser",
+          title: "Browser",
+          text: "You have a browser.",
+          insertedAs: { name: "note", before: "\n- " },
+        },
+        {
+          id: "map",
+          title: "Map",
+          text: "This is a map.",
+          condition: "Only for a map",
+        },
+      ],
+    });
+    const answer = await read(MINE);
+
+    expect(answer?.prompt).toBe("You help.{{note}}");
+    expect(answer?.values).toMatchObject({
+      [harnessKeys.prompt("browser")]: "You have a browser.",
+      [harnessKeys.prompt("map")]: "This is a map.",
+    });
   });
 
   it("leaves out a tool that the user turned off", async () => {

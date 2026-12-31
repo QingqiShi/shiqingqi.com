@@ -12,10 +12,13 @@ export function isFirstPartyAgent(id: string): boolean {
   return FIRST_PARTY_AGENTS.some((agent) => agent.id === id);
 }
 
-/** Every agent of the project, in the order in which the console lists them. */
+/** Every agent of the project. An agent of this repository comes from its code only until its app registers it. They are in the order in which the console lists them. */
 export async function agentsOf(scope: ProjectScope): Promise<AgentHarness[]> {
   const registered = await registeredAgents.list(scope);
-  return scope.projectId === FIRST_PARTY_PROJECT_ID
-    ? [...FIRST_PARTY_AGENTS, ...registered]
-    : registered;
+  if (scope.projectId !== FIRST_PARTY_PROJECT_ID) return registered;
+  const isRegistered = new Set(registered.map(({ id }) => id));
+  return [
+    ...FIRST_PARTY_AGENTS.filter(({ id }) => !isRegistered.has(id)),
+    ...registered,
+  ];
 }

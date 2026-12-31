@@ -1,3 +1,4 @@
+import type { AgentDefinition } from "@tuja/agent-harness/agent-definition";
 import type { AgentHarness } from "@tuja/agent-harness/types";
 import { and, asc, count, eq } from "drizzle-orm";
 import type {
@@ -7,7 +8,6 @@ import type {
 import { currentValues } from "#src/values/current-values.ts";
 import { saveValues } from "#src/values/save-values.ts";
 import { harnessValues } from "#src/values/values-schema.ts";
-import type { AgentDefinition } from "./agent-definition.ts";
 import { choicesOf } from "./choices-of.ts";
 import { harnessOfDefinition } from "./harness-of-definition.ts";
 import { registeredAgents as table } from "./registered-agents-schema.ts";

@@ -1,6 +1,7 @@
 import type { HarnessTool, ToolGroup } from "./types.ts";
 
-const OTHER = {
+/** The group of the tools that no group names. */
+export const OTHER_TOOLS = {
   id: "other",
   name: { en: "Other", zh: "其他" },
 } satisfies Omit<ToolGroup, "tools">;
@@ -18,6 +19,6 @@ export function groupTools(
         (name) => tools.find((tool) => tool.name === name) ?? [],
       ),
     })),
-    { ...OTHER, tools: tools.filter((tool) => !named.has(tool.name)) },
+    { ...OTHER_TOOLS, tools: tools.filter((tool) => !named.has(tool.name)) },
   ].filter((group) => group.tools.length > 0);
 }

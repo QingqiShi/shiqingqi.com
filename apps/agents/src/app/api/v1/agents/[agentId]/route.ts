@@ -1,12 +1,13 @@
+import { agentDefinition, partId } from "@tuja/agent-harness/agent-definition";
 import { json } from "#src/auth/signed-in-route.ts";
 import { agentPath } from "#src/console/agent-path.ts";
 import { isFirstPartyAgent } from "#src/console/agents-of.ts";
 import { BASE_URL } from "#src/constants.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
 import { agentAnswer } from "#src/integration/agent-answer.ts";
-import { agentDefinition, partId } from "#src/integration/agent-definition.ts";
 import { apiRoute } from "#src/integration/api-route.ts";
 import { registeredAgents } from "#src/integration/registered-agents.ts";
+import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 import { changeProject, inProject } from "#src/projects/in-project.ts";
 import { currentValues } from "#src/values/current-values.ts";
 
@@ -43,7 +44,9 @@ export const GET = apiRoute<Params>(
 export const PUT = apiRoute<Params>(async (request, { agentId }, projectId) => {
   // An earlier version of this app reads the words of this repository's agents
   // by their id alone, so after a rollback it would read another project's.
-  if (!partId.safeParse(agentId).success || isFirstPartyAgent(agentId)) {
+  const isTaken =
+    isFirstPartyAgent(agentId) && projectId !== FIRST_PARTY_PROJECT_ID;
+  if (!partId.safeParse(agentId).success || isTaken) {
     return json(
       { error: "The agent cannot have this id. Choose another one." },
       400,
