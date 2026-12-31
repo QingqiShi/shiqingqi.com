@@ -26,16 +26,18 @@ import {
 import { fillTemplate } from "#src/pet/fill-template.ts";
 import { withCommas } from "#src/pet/format-tokens.ts";
 import {
-  githubHeatmap,
-  heatmapSvg,
-  usageHeatmap,
-} from "#src/pet/heatmap-svg.ts";
+  githubHeatmapDays,
+  heatmapGrid,
+  usageHeatmapDays,
+} from "#src/pet/heatmap-grid.ts";
 import { mergesSvg } from "#src/pet/merges-svg.ts";
 import { quotaBarSvg, levelOf } from "#src/pet/quota-bar-svg.ts";
 import { trendSvg } from "#src/pet/trend-svg.ts";
 import type { PetCopy, PublicPetState, Range } from "#src/pet/types.ts";
 import { Drawing } from "./drawing.tsx";
+import { Heatmap } from "./heatmap.tsx";
 import { PetTiles } from "./pet-tiles.tsx";
+import { Record } from "./record.tsx";
 import { useContentWidth } from "./use-content-width.ts";
 
 type View = ReturnType<typeof buildView>;
@@ -72,6 +74,7 @@ export function PetSections({
   const tiles = tilesInputFor(days, width, copy);
   const trend = trendDays(days);
   const used = usedText(days, copy);
+  const heatmap = { width, today, isIntro: isFirstData, copy };
   const hasLimits = view.windows.length > 0;
   const hasRange = tiles !== null || trend.length >= 2 || days.merged.prs > 0;
   const hasHistory =
@@ -157,47 +160,15 @@ export function PetSections({
       {hasHistory ? (
         <div css={[stack.group, isTwoColumns && styles.historyArea]}>
           {state.firstDay === null || used === null ? null : (
-            <Record
-              title={t({ en: "Claude usage", zh: "Claude 使用" })}
-              aside={used}
-            >
-              <Drawing
-                svg={heatmapSvg(
-                  { width, today, isIntro: isFirstData, copy },
-                  usageHeatmap(state.days, state.firstDay),
-                )}
-                alt={fillTemplate(
-                  t({
-                    en: "Claude usage, {used}",
-                    zh: "Claude 使用，{used}",
-                  }),
-                  { used },
-                )}
-              />
-            </Record>
+            <UsageHeatmap
+              days={state.days}
+              firstDay={state.firstDay}
+              used={used}
+              {...heatmap}
+            />
           )}
           {state.github === null ? null : (
-            <Record
-              title={t({
-                en: "GitHub contributions",
-                zh: "GitHub 贡献",
-              })}
-              aside={githubText(state.github.total, copy)}
-            >
-              <Drawing
-                svg={heatmapSvg(
-                  { width, today, isIntro: isFirstData, copy },
-                  githubHeatmap(state.github.start, state.github.levels),
-                )}
-                alt={fillTemplate(
-                  t({
-                    en: "GitHub contributions, {total}",
-                    zh: "GitHub 贡献，{total}",
-                  }),
-                  { total: githubText(state.github.total, copy) },
-                )}
-              />
-            </Record>
+            <GithubHeatmap github={state.github} {...heatmap} />
           )}
         </div>
       ) : null}
@@ -298,30 +269,66 @@ function Section({
   );
 }
 
-/** One record: a small title, a note at its end, and the drawing. */
-function Record({
-  title,
-  aside,
-  children,
-}: {
-  title: string;
-  aside?: string;
-  children: ReactNode;
-}) {
+type YearProps = {
+  width: number;
+  today: string;
+  isIntro: boolean;
+  copy: PetCopy;
+};
+
+type UsageHeatmapProps = YearProps & {
+  days: PublicPetState["days"];
+  firstDay: string;
+  used: string;
+};
+
+function UsageHeatmap({
+  days,
+  firstDay,
+  used,
+  width,
+  today,
+  isIntro,
+  copy,
+}: UsageHeatmapProps) {
+  const grid = heatmapGrid(width, today);
+
   return (
-    <div css={stack.tight}>
-      <div css={styles.between}>
-        <Heading level={3} look="h4">
-          {title}
-        </Heading>
-        {aside === undefined ? null : (
-          <Text as="span" look="caption" tone="muted" align="end">
-            {aside}
-          </Text>
-        )}
-      </div>
-      {children}
-    </div>
+    <Heatmap
+      title={t({ en: "Claude usage", zh: "Claude 使用" })}
+      aside={used}
+      look="clay"
+      grid={grid}
+      days={usageHeatmapDays(grid, days, firstDay, copy)}
+      isIntro={isIntro}
+      copy={copy}
+    />
+  );
+}
+
+type GithubHeatmapProps = YearProps & {
+  github: NonNullable<PublicPetState["github"]>;
+};
+
+function GithubHeatmap({
+  github,
+  width,
+  today,
+  isIntro,
+  copy,
+}: GithubHeatmapProps) {
+  const grid = heatmapGrid(width, today);
+
+  return (
+    <Heatmap
+      title={t({ en: "GitHub contributions", zh: "GitHub 贡献" })}
+      aside={githubText(github.total, copy)}
+      look="green"
+      grid={grid}
+      days={githubHeatmapDays(grid, github, copy)}
+      isIntro={isIntro}
+      copy={copy}
+    />
   );
 }
 

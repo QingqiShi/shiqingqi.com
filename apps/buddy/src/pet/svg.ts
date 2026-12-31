@@ -1,3 +1,4 @@
+import { drawingInk } from "./drawing-ink.stylex.ts";
 import { hashOf } from "./hash-of.ts";
 
 /**
@@ -15,7 +16,7 @@ export function svg(
   return out;
 }
 
-const FONT =
+export const FONT =
   "-apple-system, system-ui, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
 /**
@@ -107,7 +108,7 @@ export function ld(light: string, dark: string) {
 
 /** The text and track colours that each drawing shares. */
 export function paletteCss(id: string) {
-  return svg`.t1-${id}{fill:${ld("#1f1e1d", "#ececec")}}.t2-${id}{fill:${ld("#5e5d59", "#a6a39b")}}.t3-${id}{fill:${ld("#8a8780", "#7a776f")}}.bg-${id}{fill:${ld("rgba(0,0,0,0.045)", "rgba(255,255,255,0.055)")}}.tr-${id}{fill:${ld("rgba(0,0,0,0.07)", "rgba(255,255,255,0.08)")}}.bar-${id}{fill:${ld("rgba(0,0,0,0.12)", "rgba(255,255,255,0.14)")}}.str-${id}{stroke:${ld("rgba(0,0,0,0.08)", "rgba(255,255,255,0.08)")}}`;
+  return svg`.t1-${id}{fill:${ld("#1f1e1d", "#ececec")}}.t2-${id}{fill:${ld("#5e5d59", "#a6a39b")}}.t3-${id}{fill:${drawingInk.label}}.bg-${id}{fill:${ld("rgba(0,0,0,0.045)", "rgba(255,255,255,0.055)")}}.tr-${id}{fill:${drawingInk.track}}.bar-${id}{fill:${ld("rgba(0,0,0,0.12)", "rgba(255,255,255,0.14)")}}.str-${id}{stroke:${ld("rgba(0,0,0,0.08)", "rgba(255,255,255,0.08)")}}`;
 }
 
 export function todayCss(id: string) {
