@@ -31,6 +31,7 @@ export const lunchFlowSchemas = {
         provider: z.string(),
         currency: currency.optional(),
         status: z.string().optional(),
+        last_synced_at: z.iso.datetime({ offset: true }).nullish().catch(null),
       }),
     ),
     total: z.number(),

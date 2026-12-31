@@ -148,6 +148,9 @@ export function createLunchFlowClient(
         provider: account.provider,
         currency: account.currency ?? null,
         status: account.status ?? null,
+        lastRefreshedAt: account.last_synced_at
+          ? new Date(account.last_synced_at)
+          : null,
       }));
     },
 

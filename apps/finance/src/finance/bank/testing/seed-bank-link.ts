@@ -104,6 +104,7 @@ export function providerAccount(
     provider: "gocardless",
     currency: "GBP",
     status: "ACTIVE",
+    lastRefreshedAt: null,
     ...overrides,
   };
 }
