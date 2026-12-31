@@ -6,7 +6,7 @@ Your app still calls the model and runs the tools itself. Agents never sees a co
 
 There is no library to install. You need an API key and two HTTP requests:
 
-1. **Get a key.** A coding agent does this with one command, and a person approves the key once.
+1. **Get a key.** A coding agent does this, and a person approves the key once.
 2. **Register** each agent when your app deploys: `PUT /api/v1/agents/<id>`.
 3. **Read** the agent when your app runs it: `GET /api/v1/agents/<id>`.
 
@@ -14,31 +14,46 @@ A coding agent can do all of this. The person only opens one link and approves.
 
 ## 1. Get a key
 
-Save this script outside your repository, read it, and run it in the folder of your app. It needs Node.js 20 or later. It saves the key without printing it, so the key never shows in a conversation or a log.
+Write a short script that asks for a key and saves it, and run it in the folder of your app. The key then goes from our answer straight to where your app reads it, and never shows in a conversation or a log. The script does three things:
 
-```bash
-curl -fsS https://agents.qingqi.dev/new-key.mjs -o /tmp/new-key.mjs
-```
+1. **Ask for a key.** Send `POST https://agents.qingqi.dev/api/v1/keys` with the JSON body `{ "app": "My shop" }`. It needs no account. The answer has status 201:
 
-Tell it where the key goes. `--save-to` adds `AGENTS_API_KEY` to a file that Git ignores. The command after `--` gets the key on its standard input, so any tool that stores a secret can take it. You can use both at once:
+   ```json
+   {
+     "key": "agents_…",
+     "ending": "k3Xa",
+     "approveUrl": "https://agents.qingqi.dev/connect/…",
+     "expiresAt": "2027-01-07T12:00:00.000Z"
+   }
+   ```
 
-```bash
-node /tmp/new-key.mjs --app "My shop" --save-to .env.local -- vercel env add AGENTS_API_KEY --environment production --sensitive --yes
-```
+2. **Save `key` as `AGENTS_API_KEY`** where the server of your app reads its secrets, such as the settings of your hosting, and in the local environment file if you need it there. Give the key to a command on its standard input, not as an argument, because other programs on the computer can see arguments. For example, `vercel env add AGENTS_API_KEY --environment production --sensitive --yes` reads it from there.
+3. **Print only `ending` and `approveUrl`.** Never print the key. When a command fails, take the key out of its output before you print that.
 
-The script prints a link and the last four characters of the key. **Give both to the person right away, and go on with the steps below.** The person opens the link, signs in or signs up, checks that the page shows the same characters, and approves.
+Let the script check these before it asks for a key:
 
-Until then, each request with the key gets status 403, with the link again as `approveUrl`. Deploy the app after the approval. An approval link works for 7 days. After that, run the script again.
+- Git ignores the file that gets the key (`git check-ignore`), and only its owner can read the file.
+- No `AGENTS_API_KEY` is in that place yet, so that a second run does not replace a key that works.
+
+The key is new, and it opens nothing until a person approves it. If your script could not save it, run the script again. Nobody can use the lost key.
+
+If your own rules do not let you save a key, give the person your script and the one command that runs it. Then go on with the steps below.
+
+**Give the person the link and the last four characters.** The person opens the link, signs in or signs up, checks that the page shows the same characters, and approves.
+
+**Do not wait for the approval.** Write the code for steps 2 and 3 now, so that the app is ready to deploy when the person approves.
+
+Until the person approves, each request with the key gets status 403, with the link again as `approveUrl`. A wrong key gets 401. Deploy the app after the approval. An approval link works for 7 days. After that, run the script again.
 
 Send the key with each request as `Authorization: Bearer $AGENTS_API_KEY`. Keep it on the server. Never put it in code that a browser loads, and never commit it.
 
-**A key opens only the agents of its own app**, which is the name after `--app`. Use one key for each app. To replace a key, ask for a new one with the same name, and it opens the same agents.
+**A key opens only the agents of its own app**, which is the `app` in your request. Use one key for each app. To replace a key, ask for a new one with the same name, and it opens the same agents.
 
 A person can also make a key by hand at https://agents.qingqi.dev/connect.
 
 ## 2. Register an agent
 
-Move the prompt and the tool descriptions of the agent out of the code that runs it, into a script that sends them. Run the script on each deployment.
+Move the prompt and the tool descriptions of the agent out of the code that runs it, into a script that sends them. Add the script to the command that deploys your app, so that it runs on each deployment.
 
 ```ts
 const definition = {

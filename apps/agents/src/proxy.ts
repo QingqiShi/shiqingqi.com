@@ -63,7 +63,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Every path but the static files that the app serves.
-  matcher: [
-    "/((?!_next/|fonts/|robots\\.txt$|integrate\\.md$|new-key\\.mjs$).*)",
-  ],
+  matcher: ["/((?!_next/|fonts/|robots\\.txt$|integrate\\.md$).*)"],
 };
