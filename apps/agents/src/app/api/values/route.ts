@@ -7,6 +7,8 @@ import { changeProject } from "#src/projects/in-project.ts";
 import { saveValues } from "#src/values/save-values.ts";
 
 const bodySchema = z.object({
+  /** The project that the page showed. Another tab can have signed in to another account since. */
+  projectId: z.string(),
   agentId: z.string().min(1).max(200),
   changes: z
     .array(
@@ -21,7 +23,8 @@ const bodySchema = z.object({
 /** Saves the user's changes to one agent. It drops a change of a part that the app has removed since the user made it. */
 export const POST = signedInRoute(
   bodySchema,
-  async ({ agentId, changes }, { projectId }) => {
+  async ({ projectId: shown, agentId, changes }, { projectId }) => {
+    if (shown !== projectId) return json({ error: "other_account" }, 409);
     const result = await changeProject(
       getAgentsDb(),
       projectId,

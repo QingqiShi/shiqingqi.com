@@ -5,6 +5,7 @@ import { GraduationCapIcon } from "@phosphor-icons/react/dist/ssr/GraduationCap"
 import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package";
 import { PiggyBankIcon } from "@phosphor-icons/react/dist/ssr/PiggyBank";
 import { PlantIcon } from "@phosphor-icons/react/dist/ssr/Plant";
+import { RobotIcon } from "@phosphor-icons/react/dist/ssr/Robot";
 import { SuitcaseRollingIcon } from "@phosphor-icons/react/dist/ssr/SuitcaseRolling";
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
@@ -15,6 +16,7 @@ import { color } from "@tuja/ui/color.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { space } from "@tuja/ui/tokens.stylex";
+import { AGENTS_ORIGIN } from "#src/agents-origin.mjs";
 import AGSB from "#src/brand/AGSB.webp";
 import { brand } from "#src/brand/brand.stylex.ts";
 import BristolLogo from "#src/brand/bristol-logo.tsx";
@@ -91,6 +93,16 @@ export default async function Home(props: PageProps) {
               description={t({
                 en: "Your Claude pet, live on your phone: a little sprout that grows as you code.",
                 zh: "你的 Claude 宠物，在手机上实时看：一棵随你写代码长大的小苗。",
+              })}
+            />
+            <ProjectCard
+              icon={RobotIcon}
+              href={`${AGENTS_ORIGIN}${getLocalePath("/", locale)}`}
+              css={[styles.card, styles.agents]}
+              name={t({ en: "Agents", zh: "智能体" })}
+              description={t({
+                en: "Edit the prompts, tools and models of your AI agents without a deployment.",
+                zh: "不用重新部署，就能改你的 AI 智能体的提示词、工具和模型。",
               })}
             />
             <ProjectCard
@@ -311,6 +323,9 @@ const styles = stylex.create({
   },
   buddy: {
     [projectCardTokens.brand]: brand.buddy,
+  },
+  agents: {
+    [projectCardTokens.brand]: brand.agents,
   },
   finance: {
     [projectCardTokens.brand]: brand.finance,

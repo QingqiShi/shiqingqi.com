@@ -9,5 +9,6 @@ export const agentsChallengeCookie = makeSignedCookie({
     authChallenges.signIn,
     authChallenges.signUp,
     authChallenges.recovery,
+    authChallenges.deleteAccount,
   ]),
 });

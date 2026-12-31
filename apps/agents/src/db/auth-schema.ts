@@ -2,7 +2,7 @@ import { makeAuthTables } from "@tuja/server-auth/make-auth-tables";
 import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { projects } from "#src/projects/projects-schema.ts";
 
-/** A person who may sign in. `maySignUp` lets only one address sign up. */
+/** A person who signed up. */
 export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
   /** The address that signed up, lower-case and confirmed. A lost passkey is recovered through it. */

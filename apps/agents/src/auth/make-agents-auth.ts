@@ -1,10 +1,11 @@
-import { authBodies } from "@tuja/server-auth/auth-bodies";
+import { randomUUID } from "node:crypto";
 import { HttpError } from "@tuja/server-auth/http-error";
 import {
   makeAuth,
   type AuthRateLimitBucket,
 } from "@tuja/server-auth/make-auth";
 import type { AuthRateLimitResult } from "@tuja/server-auth/make-auth-route-kit";
+import { readRequestCookie } from "@tuja/server-auth/read-request-cookie";
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { makeCodeEmailBuilder } from "@tuja/server-email/make-code-email-builder";
 import type { EmailSender } from "@tuja/server-email/types";
@@ -12,12 +13,14 @@ import { eq } from "drizzle-orm";
 import { users } from "#src/db/auth-schema.ts";
 import type { AgentsDb } from "#src/db/types.ts";
 import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
+import { projects } from "#src/projects/projects-schema.ts";
 import { agentsAuthStore } from "./agents-auth-store.ts";
 import { agentsChallengeCookie } from "./agents-challenge-cookie.ts";
 import { agentsEmailCodeCookie } from "./agents-email-code-cookie.ts";
 import { agentsSessionCookie } from "./agents-session-cookie.ts";
-import { maySignUp } from "./may-sign-up.ts";
+import { isOwnerEmail } from "./is-owner-email.ts";
 import { passkeyRpId } from "./passkey-rp-id.ts";
+import { resolveSession } from "./resolve-session.ts";
 
 interface AuthHandlerDeps {
   /** Null when the app has no database. */
@@ -50,7 +53,35 @@ async function findUserId(tx: AgentsDb, email: string) {
   return user.at(0)?.id ?? null;
 }
 
-/** The app's own settings for the shared sign-in: a user is an email address, and only one address may sign up. */
+/** The project of this repository's agents for its owner, and a new one for anyone else. The sign-up has confirmed the address. */
+async function projectForNewUser(tx: AgentsDb, email: string) {
+  if (isOwnerEmail(email)) return FIRST_PARTY_PROJECT_ID;
+  const id = randomUUID();
+  await tx.insert(projects).values({ id });
+  return id;
+}
+
+async function requireUser(request: Request, { db }: { db: AgentsDb }) {
+  const token = readRequestCookie(request, agentsSessionCookie.name);
+  const session = token ? await resolveSession(db, token) : null;
+  if (!session) throw new HttpError(401, "unauthorized");
+  return session;
+}
+
+/** Deletes the user with their project, and with it the agents, texts and keys. The project of this repository's agents stays, because its apps run on it. */
+export async function deleteUser(tx: AgentsDb, userId: string) {
+  const deleted = await tx
+    .delete(users)
+    .where(eq(users.id, userId))
+    .returning({ email: users.email, projectId: users.projectId });
+  const user = deleted.at(0);
+  if (user && user.projectId !== FIRST_PARTY_PROJECT_ID) {
+    await tx.delete(projects).where(eq(projects.id, user.projectId));
+  }
+  return { email: user?.email ?? null };
+}
+
+/** The app's own settings for the shared sign-in: a user is an email address, and gets a project of their own. */
 export const agentsAuthConfig = {
   appName: "Agents",
   passkeyRpId,
@@ -76,13 +107,13 @@ export const agentsAuthConfig = {
     tx: AgentsDb,
     { userId, email, now }: { userId: string; email: string; now: Date },
   ) => {
-    if (!maySignUp(email)) throw new HttpError(403, "sign_up_closed");
+    const projectId = await projectForNewUser(tx, email);
     const created = await tx
       .insert(users)
       .values({
         id: userId,
         email,
-        projectId: FIRST_PARTY_PROJECT_ID,
+        projectId,
         createdAt: now,
       })
       .onConflictDoNothing()
@@ -94,29 +125,15 @@ export const agentsAuthConfig = {
 } as const;
 
 /**
- * The sign-in routes. A user signs in with a saved passkey. The one address
- * that may sign up gets an emailed code, then registers a passkey. A user who
- * lost every passkey recovers the account with a code sent to the user's
- * email.
+ * The sign-in routes. Anyone can sign up with an emailed code and a passkey,
+ * and signs in with a saved passkey. A user who lost every passkey recovers
+ * the account with a code sent to the user's email. A user can also delete the
+ * account.
  */
 export function makeAgentsAuth(deps: AuthHandlerDeps) {
   const auth = makeAuth({ ...deps, ...agentsAuthConfig });
-  // `createUser` also refuses a sign-up from such an address. This check runs first, so that no code is sent to it.
-  const denySignUp = auth.handle(() =>
-    Promise.reject(new HttpError(403, "sign_up_closed")),
-  );
   return {
     ...auth.handlers,
-    requestSignUp: async (request: Request) => {
-      const body = authBodies.email.safeParse(
-        await request
-          .clone()
-          .json()
-          .catch(() => null),
-      );
-      return body.success && !maySignUp(body.data.email)
-        ? denySignUp(request)
-        : auth.handlers.requestSignUp(request);
-    },
+    ...auth.deleteAccountHandlers({ requireUser, deleteUser }),
   };
 }

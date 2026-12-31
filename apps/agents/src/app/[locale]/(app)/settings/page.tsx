@@ -9,6 +9,8 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
+import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
+import { DeleteAccountButton } from "#src/settings/delete-account-button.tsx";
 import { PreferencesSettings } from "#src/settings/preferences-settings.tsx";
 import { SignOutButton } from "#src/settings/sign-out-button.tsx";
 
@@ -19,7 +21,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
 export default async function Page({ params }: PageProps) {
   const locale = validateLocale((await params).locale);
-  await requirePageSession(locale, "/settings");
+  const { projectId } = await requirePageSession(locale, "/settings");
   const title = t({ en: "Settings", zh: "设置" });
   return (
     <NavigationStack
@@ -35,6 +37,10 @@ export default async function Page({ params }: PageProps) {
       <Section level={2} title={t({ en: "Account", zh: "账号" })}>
         <div css={cluster.tight}>
           <SignOutButton />
+          <DeleteAccountButton
+            projectId={projectId}
+            keepsAgents={projectId === FIRST_PARTY_PROJECT_ID}
+          />
         </div>
       </Section>
     </NavigationStack>

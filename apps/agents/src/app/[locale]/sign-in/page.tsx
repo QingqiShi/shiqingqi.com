@@ -36,8 +36,8 @@ export default async function Page({
       <SignInPanel
         next={next}
         signUpNote={t({
-          en: "Agents is for one person. Only their email can sign up.",
-          zh: "智能体只供一个人使用，只有这个人的邮箱可以注册。",
+          en: "Anyone can sign up. Only you see your agents.",
+          zh: "谁都可以注册。你的智能体只有你自己看得到。",
         })}
       />
     </AuthFrame>
