@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONFIDENCE_LEVELS } from "../decisions/confidence-levels.ts";
 import { segmentNameSchema } from "../streams/segment-name.ts";
 import { RUNNER_EVENTS_VERSION, runnerEventItem } from "./runner-event-item.ts";
 import {
@@ -111,6 +112,8 @@ const scenario = z.strictObject({
   price: z.number(),
   by: day,
 });
+export const confidenceLevel = z.enum(CONFIDENCE_LEVELS);
+
 const scenarios = z.strictObject({
   downside: scenario,
   base: scenario,
@@ -409,7 +412,7 @@ export const RUNNER_TOOL_INPUTS = {
         .min(1)
         .max(3),
       scenarios,
-      confidence: z.number(),
+      confidence: confidenceLevel,
       mainRisk: z.string(),
       bearCase: z.string().optional(),
       bearAnswer: z.string().optional(),
@@ -431,7 +434,7 @@ export const RUNNER_TOOL_INPUTS = {
         .max(3),
       views: z.array(z.string()).max(3).optional(),
       scenarios: scenarios.optional(),
-      confidence: z.number().optional(),
+      confidence: confidenceLevel.optional(),
     }),
   },
   write_pass_case: {
@@ -489,7 +492,7 @@ export const RUNNER_TOOL_INPUTS = {
         .min(1)
         .max(3),
       checkOn: day,
-      confidence: z.number(),
+      confidence: confidenceLevel,
       counterCase: z.string().optional(),
       counterAnswer: z.string().optional(),
       dropReason: z.string().optional(),

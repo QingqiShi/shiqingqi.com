@@ -6,10 +6,12 @@ import { Badge } from "@tuja/ui/components/badge";
 import { Stat, StatGroup } from "@tuja/ui/components/stat";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import type { EdgeKind, ScenariosRecord } from "../decisions/case-record.ts";
+import type { Confidence } from "../decisions/confidence-levels.ts";
 import type { ExpectedReturn } from "../decisions/expected-return.ts";
 import { displayDate } from "./display-date.ts";
 import { formatMoney } from "./format-money.ts";
-import { formatPercent, formatReturn } from "./format-percent.ts";
+import { formatReturn } from "./format-percent.ts";
+import { useConfidenceWord } from "./use-confidence-word.ts";
 
 /** What kind of edge a case claims, in a few words. */
 export function EdgeKindText({ edgeKind }: { edgeKind: EdgeKind }) {
@@ -85,14 +87,23 @@ function ExpectedReturnStat({ expected }: { expected: ExpectedReturn }) {
   );
 }
 
-/** What the stock gains when the manager's judgement is right and how likely that is, then the manager's three prices, each with what it means; each only where the case has it. */
+function ConfidenceStat({ confidence }: { confidence: Confidence }) {
+  return (
+    <Stat
+      label={t({ en: "Confidence", zh: "判断对的把握" })}
+      value={useConfidenceWord(confidence)}
+    />
+  );
+}
+
+/** What the stock gains when the manager's judgement is right and how sure the manager is of that, then the manager's three prices, each with what it means; each only where the case has it. */
 export function ScenarioStats({
   scenarios,
   confidence,
   expected,
 }: {
   scenarios: ScenariosRecord | null | undefined;
-  confidence: number | null | undefined;
+  confidence: Confidence | null | undefined;
   expected: ExpectedReturn | null;
 }) {
   const hasConfidence = confidence !== null && confidence !== undefined;
@@ -101,12 +112,7 @@ export function ScenarioStats({
     <div css={stack.item}>
       <StatGroup look="plain">
         {expected === null ? null : <ExpectedReturnStat expected={expected} />}
-        {hasConfidence ? (
-          <Stat
-            label={t({ en: "Odds of being right", zh: "判断对的把握" })}
-            value={formatPercent(confidence * 100, { digits: 0 })}
-          />
-        ) : null}
+        {hasConfidence ? <ConfidenceStat confidence={confidence} /> : null}
       </StatGroup>
       {scenarios ? (
         <StatGroup look="plain">

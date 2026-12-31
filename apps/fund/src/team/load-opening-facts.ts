@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { MARKET_VIEW } from "#src/fund/runner/runner-tool-inputs.ts";
+import {
+  confidenceLevel,
+  MARKET_VIEW,
+} from "#src/fund/runner/runner-tool-inputs.ts";
 import { longInstant } from "./long-instant.ts";
 import type { ServerClient } from "./server-client.ts";
 import { signed } from "./signed.ts";
@@ -85,7 +88,7 @@ const openingSchema = z.object({
   heldViews: z.array(
     z.object({
       name: z.string(),
-      confidence: z.number(),
+      confidence: confidenceLevel,
       hasMap: z.boolean(),
     }),
   ),
@@ -217,7 +220,7 @@ export function scoreboardLines(
       ? "Passed-on stocks: none yet."
       : `Passed-on stocks: ${String(passed.beatSp500)} of ${String(passed.stocks.length)} beat the S&P 500 since the team passed on them${beaters.length === 0 ? "." : `: ${listed(beaters, (stock) => `${stock.symbol} by ${(stock.beatSp500ByPct ?? 0).toFixed(1)} points`, "get_scoreboard")}.`}`,
     `Scores overdue: ${overdue.length === 0 ? "none" : overdue.join(" and ")}.`,
-    `Purchase limit for one stock: ${String(purchaseLimit.limitPct)}% of the net value, from a hit rate of ${purchaseLimit.hitRate.toFixed(2)} (${String(purchaseLimit.hits)} of ${String(purchaseLimit.judged)} confident cases to own a stock closed at or above the upside price on the upside date).`,
+    `Purchase limit for one stock: ${String(purchaseLimit.limitPct)}% of the net value, from a hit rate of ${purchaseLimit.hitRate.toFixed(2)} (${String(purchaseLimit.hits)} of ${String(purchaseLimit.judged)} high-confidence cases to own a stock closed at or above the upside price on the upside date).`,
   ];
 }
 
@@ -227,7 +230,7 @@ export function viewsLine({ heldViews }: OpeningFacts): string {
   return [
     heldViews.length === 0
       ? "Views held (get_views): none yet."
-      : `Views held (get_views): ${heldViews.map((view) => `${view.name} (confidence ${(view.confidence * 100).toFixed(0)}%)`).join(", ")}.`,
+      : `Views held (get_views): ${heldViews.map((view) => `${view.name} (${view.confidence} confidence)`).join(", ")}.`,
     ...(heldViews.some((view) => view.name === MARKET_VIEW)
       ? []
       : [

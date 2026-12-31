@@ -205,7 +205,7 @@ export function scriptedPm({
         },
       ],
       checkOn: addDays(date, 3 * 365),
-      confidence: 0.6,
+      confidence: "medium",
       ...(dropReason === undefined
         ? {
             counterCase:
@@ -238,7 +238,7 @@ export function scriptedPm({
         base: { price: 600, by: addDays(date, 365) },
         upside: { price: 900, by: addDays(date, 365) },
       },
-      confidence: 0.6,
+      confidence: "medium",
       mainRisk: "big tech",
       ...(bear
         ? {

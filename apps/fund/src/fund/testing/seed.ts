@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
+import type { Confidence } from "../decisions/confidence-levels.ts";
 import {
   investmentCases,
   investmentViews,
@@ -179,7 +180,7 @@ export const seed = {
             baseBy: "2027-06-30",
             upsidePrice: 400,
             upsideBy: "2027-06-30",
-            confidence: 0.6,
+            confidence: "medium" as const,
             mainRisk,
             views,
             bearCase,
@@ -225,8 +226,8 @@ export const seed = {
     name: string,
     {
       status = "held",
-      confidence = 0.6,
-    }: { status?: InvestmentView["status"]; confidence?: number } = {},
+      confidence = "medium",
+    }: { status?: InvestmentView["status"]; confidence?: Confidence } = {},
   ): Promise<InvestmentView> => {
     const existing = await db
       .select({ version: investmentViews.version })

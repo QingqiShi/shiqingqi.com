@@ -225,6 +225,13 @@
       "when": 1798669024458,
       "tag": "0031_bet_in_own_cases",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798723359981,
+      "tag": "0032_confidence_levels",
+      "breakpoints": true
     }
   ]
 }

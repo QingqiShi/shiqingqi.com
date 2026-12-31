@@ -399,7 +399,7 @@ async function main() {
   checks.check(
     "V. the PM's opening lists the views it holds, with their confidence",
     answer("d2-opening").includes(
-      `\n\nViews held (get_views): ${heldView} (confidence 60%).\n`,
+      `\n\nViews held (get_views): ${heldView} (medium confidence).\n`,
     ),
     answer("d2-opening").slice(0, 1200),
   );

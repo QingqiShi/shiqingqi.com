@@ -1,18 +1,14 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { investmentCases } from "../decisions/decisions-schema.ts";
 import { addDays } from "../ledger/add-days.ts";
 import { loadPriceSplits } from "../ledger/load-price-splits.ts";
 import { getCloses } from "../market/get-closes.ts";
 import { splitRatio } from "../orders/order-units.ts";
-import {
-  CONFIDENT,
-  purchaseLimit,
-  type PurchaseLimit,
-} from "./purchase-limit.ts";
+import { purchaseLimit, type PurchaseLimit } from "./purchase-limit.ts";
 
 /**
- * The purchase limit for one stock, from how the confident cases to own a
+ * The purchase limit for one stock, from how the high-confidence cases to own a
  * stock turned out at the market. Every version counts, also one that a
  * later version replaced, once the stock has a final close on or after its
  * upside date. It is a hit when the last close on or before the upside
@@ -36,7 +32,7 @@ export async function loadPurchaseLimit(
     .where(
       and(
         eq(investmentCases.decision, "own"),
-        gte(investmentCases.confidence, CONFIDENT),
+        eq(investmentCases.confidence, "high"),
       ),
     );
   const versions = rows.flatMap(

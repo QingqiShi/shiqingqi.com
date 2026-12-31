@@ -83,7 +83,7 @@ function ownCase(words: string, extra: Record<string, unknown> = {}) {
       base: { price: 80, by: "2027-06-01" },
       upside: { price: 120, by: "2027-06-01" },
     },
-    confidence: 0.7,
+    confidence: "high",
     mainRisk: "demand",
     ...extra,
   };

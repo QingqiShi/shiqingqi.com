@@ -298,7 +298,7 @@ async function main() {
           base: { price: close * 1.2, by: addDays(date, 365) },
           upside: { price: close * 1.6, by: addDays(date, 365) },
         },
-        confidence: 0.6,
+        confidence: "medium",
         mainRisk: `${MARK} demand`,
         ...(bear
           ? {

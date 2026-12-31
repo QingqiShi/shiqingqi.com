@@ -12,6 +12,7 @@ import {
   requireText,
 } from "../server-error.ts";
 import type { Agent } from "../types.ts";
+import type { Confidence } from "./confidence-levels.ts";
 import {
   investmentCases,
   type InvestmentCase,
@@ -47,7 +48,7 @@ export interface OwnCaseInput {
   proofBy: string;
   wrongIf: ConditionInput[];
   scenarios: Record<ScenarioName, Scenario>;
-  confidence: number;
+  confidence: Confidence;
   mainRisk: string;
   bearCase?: string;
   bearAnswer?: string;
@@ -61,7 +62,7 @@ export interface WatchCaseInput {
   waitingFor: ConditionInput[];
   views?: string[];
   scenarios?: Record<ScenarioName, Scenario>;
-  confidence?: number;
+  confidence?: Confidence;
 }
 
 /** A pass case: why the fund does not own a stock, and what would end that reason. */
@@ -126,7 +127,7 @@ function readViews(names: readonly string[] | undefined): string[] {
 
 function readScenarios(
   scenarios: Record<ScenarioName, Scenario>,
-  confidence: number,
+  confidence: Confidence,
   today: string,
 ) {
   for (const name of SCENARIOS) {
@@ -146,13 +147,6 @@ function readScenarios(
       400,
       "scenario_order",
       `The prices must rise from downside to base to upside: they are ${String(downside.price)}, ${String(base.price)} and ${String(upside.price)}.`,
-    );
-  }
-  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
-    throw new ServerError(
-      400,
-      "invalid_confidence",
-      "confidence is the probability that the judgement is right and the stock reaches the upside price by its date: a number from 0 to 1.",
     );
   }
   return {

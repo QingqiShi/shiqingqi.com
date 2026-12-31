@@ -10,6 +10,7 @@ import {
   requireText,
 } from "../server-error.ts";
 import type { Agent } from "../types.ts";
+import type { Confidence } from "./confidence-levels.ts";
 import {
   investmentViews,
   type InvestmentView,
@@ -29,7 +30,7 @@ export interface ViewInput extends ReasoningInput {
   fundDoes?: string;
   signals: ViewSignal[];
   checkOn: string;
-  confidence: number;
+  confidence: Confidence;
   counterCase?: string;
   counterAnswer?: string;
   dropReason?: string;
@@ -59,17 +60,6 @@ function readView(input: ViewInput, today: string) {
     signal: requireText(item.signal, `signal ${String(index + 1)}`),
     checkBy: date(item.checkBy, `checkBy date of signal ${String(index + 1)}`),
   }));
-  if (
-    !Number.isFinite(input.confidence) ||
-    input.confidence < 0 ||
-    input.confidence > 1
-  ) {
-    throw new ServerError(
-      400,
-      "invalid_confidence",
-      "confidence is the probability that the claim comes true: a number from 0 to 1.",
-    );
-  }
   const counterCase = optionalText(input.counterCase);
   const counterAnswer = optionalText(input.counterAnswer);
   if (held && (counterCase === null || counterAnswer === null)) {

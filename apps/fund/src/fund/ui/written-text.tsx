@@ -2,6 +2,7 @@
 
 import { t } from "@tuja/i18n";
 import { useLocale } from "@tuja/i18n/use-locale";
+import type { Confidence } from "../decisions/confidence-levels.ts";
 import { marketToday } from "../views/market-today.ts";
 import { displayDate } from "./display-date.ts";
 import { SureText } from "./sure-text.tsx";
@@ -13,8 +14,8 @@ export function WrittenText({
 }: {
   /** An ISO instant. */
   writtenAt: string;
-  /** From 0 to 1; null when the text gives none. */
-  confidence: number | null;
+  /** Null when the text gives none. */
+  confidence: Confidence | null;
 }) {
   const locale = useLocale();
   const written = t({ en: "Written {date}", zh: "{date}写" }).replace(

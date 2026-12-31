@@ -1,3 +1,4 @@
+import type { Confidence } from "./confidence-levels.ts";
 import type { CaseCondition, InvestmentCase } from "./decisions-schema.ts";
 import type { TrackedCase } from "./load-current-cases.ts";
 
@@ -46,7 +47,7 @@ interface OwnCaseFields extends CaseRecordBase {
   proofBy: string;
   wrongIf: CaseCondition[];
   scenarios: ScenariosRecord;
-  confidence: number;
+  confidence: Confidence;
   mainRisk: string;
   bearCase: string | null;
   bearAnswer: string | null;
@@ -84,7 +85,7 @@ interface WatchCaseRecord extends CaseRecordBase, EarlierCaseFields {
   waitingFor: CaseCondition[] | null;
   views: string[];
   scenarios: ScenariosRecord | null;
-  confidence: number | null;
+  confidence: Confidence | null;
 }
 
 /** Why the fund does not own a stock, and what would end that reason. */
@@ -96,7 +97,7 @@ interface PassCaseRecord extends CaseRecordBase, EarlierCaseFields {
   /** Only on a version written before pass cases had their own fields. */
   views?: string[];
   scenarios?: ScenariosRecord;
-  confidence?: number;
+  confidence?: Confidence;
 }
 
 /** A case version as the agents read it, in the shape of its decision. */

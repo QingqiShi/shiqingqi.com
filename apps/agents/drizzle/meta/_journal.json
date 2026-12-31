@@ -43,6 +43,13 @@
       "when": 1798669042192,
       "tag": "0005_guide_by_environment",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798723394857,
+      "tag": "0006_confidence_levels",
+      "breakpoints": true
     }
   ]
 }

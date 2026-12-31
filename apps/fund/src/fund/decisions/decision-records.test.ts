@@ -76,7 +76,7 @@ function ownCase(symbol: string, extra: Record<string, unknown> = {}) {
       base: { price: 60, by: "2027-06-10" },
       upside: { price: 75, by: "2027-06-10" },
     },
-    confidence: 0.6,
+    confidence: "medium",
     mainRisk: "  Chip   Demand ",
     ...extra,
   };
@@ -168,7 +168,7 @@ function aView(name: string, extra: Record<string, unknown> = {}) {
       },
     ],
     checkOn: "2027-12-31",
-    confidence: 0.55,
+    confidence: "medium",
     counterCase:
       "Diesel boats last thirty years, so no one replaces them early.",
     counterAnswer: "Fuel is half of a ferry's running cost.",
@@ -230,7 +230,7 @@ describe("cases", () => {
     expect(errorCode(half.body)).toBe("scenarios_half_given");
     const full = await call(
       "write_watch_case",
-      watchCase("ACME", { scenarios, confidence: 0.5 }),
+      watchCase("ACME", { scenarios, confidence: "low" }),
     );
     expect(full.body).toMatchObject({
       version: 2,
