@@ -16,6 +16,8 @@ export interface TripMember {
   userId: string;
   email: string;
   role: "owner" | "editor";
+  /** The member cannot open the trip now, but can again once they recover the account. */
+  accountDeleted: boolean;
 }
 
 /**
@@ -143,6 +145,7 @@ async function listMembers(
         userId: sql<string>`user_id`,
         email: sql<string>`email`,
         role: sql<TripMember["role"]>`role`,
+        accountDeleted: sql<boolean>`account_deleted`,
       })
       .from(sql`public.trips_members_of(${tripId})`)
       .orderBy(sql`role = 'owner' desc, joined_at, user_id`),
@@ -166,7 +169,7 @@ async function removeMember(
 
 /**
  * The ids of the trips that only this user owns. Deleting the user's account
- * deletes these trips for all their members.
+ * closes these trips for all their members.
  */
 async function listTripsOwnedAlone(
   db: TripsDb,

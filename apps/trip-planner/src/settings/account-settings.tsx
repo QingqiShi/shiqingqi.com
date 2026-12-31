@@ -23,7 +23,7 @@ export interface AccountTrip {
 
 interface AccountSettingsProps {
   email: string;
-  /** The trips that only this user owns. Deleting the account deletes them. */
+  /** The trips that only this user owns. Deleting the account closes them for everyone. */
   tripsThatGo: AccountTrip[];
   /** The trips that stay for their other members when the account is deleted. */
   tripsThatStay: AccountTrip[];
@@ -52,7 +52,7 @@ function TripList({
   );
 }
 
-/** The signed-in account: its email and passkeys, signing out, and deleting the account together with the trips that only it owns. */
+/** The signed-in account: its email and passkeys, signing out, and deleting the account, which closes the trips that only it owns. */
 export function AccountSettings({
   email,
   tripsThatGo,
@@ -120,20 +120,24 @@ export function AccountSettings({
           setConfirming(false);
         }}
         onDeleted={() => leave("/")}
+        consequence={t({
+          en: "You are signed out on every device, and your passkeys stop working. This site keeps your email, trips and conversations. To get everything back, enter the same email on the sign-in page.",
+          zh: "你会在所有设备上退出登录，通行密钥失效。邮箱、行程和对话都会保留在本站。想找回来，在登录页输入同一个邮箱就行。",
+        })}
       >
         <TripList
-          title={t({ en: "Trips that are deleted", zh: "会被删除的行程" })}
+          title={t({ en: "Trips that close", zh: "会关闭的行程" })}
           description={t({
-            en: "Only you own these. They are deleted with everything in them, so the people you shared them with lose access too.",
-            zh: "这些行程只有你是所有者。它们会连同全部内容一起删除，你邀请的人也将无法再看到。",
+            en: "Only you own these. The people you shared them with cannot open them either, until you get your account back.",
+            zh: "这些行程只有你是所有者。在你找回账号之前，你邀请的人也打不开。",
           })}
           trips={tripsThatGo}
         />
         <TripList
-          title={t({ en: "Trips that stay", zh: "会保留的行程" })}
+          title={t({ en: "Trips that stay open", zh: "照常使用的行程" })}
           description={t({
-            en: "You leave these. They stay for their other members.",
-            zh: "你会退出这些行程，它们仍为其他成员保留。",
+            en: "Their other members keep using these. You are back in them once you get your account back.",
+            zh: "其他成员可以继续使用。找回账号后，你也会回到这些行程里。",
           })}
           trips={tripsThatStay}
         />

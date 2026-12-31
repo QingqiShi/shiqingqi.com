@@ -1,9 +1,11 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
+import { ApiError } from "@tuja/auth-ui/api-error";
 import { t } from "@tuja/i18n";
 import { Button } from "@tuja/ui/components/button";
 import { Card } from "@tuja/ui/components/card";
+import { Disclosure } from "@tuja/ui/components/disclosure";
 import { Heading } from "@tuja/ui/components/heading";
 import { Text } from "@tuja/ui/components/text";
 import { Textarea } from "@tuja/ui/components/textarea";
@@ -13,6 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   assistantApi,
   MAX_MEMORY_FILE_CHARS,
+  type DeletedMemoryFile,
   type MemoryFile,
   type MemoryScopeName,
 } from "#src/assistant/assistant-api.ts";
@@ -201,16 +204,92 @@ function MemoryEntry({
   );
 }
 
+function DeletedEntry({
+  tripId,
+  scope,
+  file,
+  onRestored,
+}: {
+  tripId: string;
+  scope: MemoryScopeName;
+  file: DeletedMemoryFile;
+  onRestored: () => void;
+}) {
+  const [isSaving, setIsSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const name = memoryName(file.path);
+
+  const restore = async () => {
+    setIsSaving(true);
+    setFailure(null);
+    try {
+      await assistantApi.restoreMemory({ tripId, scope, id: file.id });
+      onRestored();
+    } catch (error) {
+      setFailure(error instanceof ApiError ? error.code : "request_failed");
+    }
+    setIsSaving(false);
+  };
+
+  return (
+    <Card padding="sm" css={stack.tight}>
+      <div css={[row.tight, styles.entryHead]}>
+        <Text as="span" look="label" verbatim css={styles.entryName}>
+          {name}
+        </Text>
+        <Button
+          size="xs"
+          look="ghost"
+          loading={isSaving}
+          aria-label={t({ en: "Restore {name}", zh: "恢复 {name}" }).replace(
+            "{name}",
+            () => name,
+          )}
+          onClick={() => {
+            void restore();
+          }}
+        >
+          {t({ en: "Restore", zh: "恢复" })}
+        </Button>
+      </div>
+      <AssistantText text={file.content} />
+      {failure === null ? null : (
+        <div role="alert">
+          <Text as="p" look="bodySmall" tone="destructive">
+            {failure === "exists"
+              ? t({
+                  en: "Another note has this name now. Delete that one first.",
+                  zh: "现在有一条同名的记忆，先删掉那一条再恢复。",
+                })
+              : failure === "full"
+                ? t({
+                    en: "There is no room for one more note. Delete another one first.",
+                    zh: "记忆已经满了，先删掉一条别的再恢复。",
+                  })
+                : t({
+                    en: "That did not go through. Try again.",
+                    zh: "操作没有成功，请再试一次。",
+                  })}
+          </Text>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function MemoryGroup({
   title,
   description,
   empty,
+  deleted,
   children,
 }: {
   title: string;
   description: string;
   /** What will show in the group, while it is empty. */
   empty: string | null;
+  /** The deleted notes of the group, each with a way to bring it back. */
+  deleted: ReactNode[];
   children: ReactNode;
 }) {
   return (
@@ -230,11 +309,22 @@ function MemoryGroup({
           {empty}
         </Text>
       )}
+      {deleted.length === 0 ? null : (
+        <Disclosure
+          look="inline"
+          summary={t({
+            en: "Deleted notes ({count})",
+            zh: "已删除的记忆（{count}）",
+          }).replace("{count}", String(deleted.length))}
+        >
+          <div css={stack.item}>{deleted}</div>
+        </Disclosure>
+      )}
     </section>
   );
 }
 
-/** The trip's memory and the user's own, to read, change and delete. */
+/** The trip's memory and the user's own, to read, change, delete and restore. */
 export function MemoryScreen({ tripId }: { tripId: string }) {
   const { loaded, reload } = useLoad(() => assistantApi.memory(tripId));
   if (loaded.status !== "ok") {
@@ -250,6 +340,16 @@ export function MemoryScreen({ tripId }: { tripId: string }) {
         onChanged={reload}
       />
     ));
+  const deletedEntries = (scope: MemoryScopeName) =>
+    loaded.value.deleted[scope].map((file) => (
+      <DeletedEntry
+        key={file.id}
+        tripId={tripId}
+        scope={scope}
+        file={file}
+        onRestored={reload}
+      />
+    ));
   const { trip, personal } = loaded.value;
   return (
     <div css={stack.group}>
@@ -259,6 +359,7 @@ export function MemoryScreen({ tripId }: { tripId: string }) {
           en: "Plans and agreements for this trip. Every member of the trip sees these, and their assistant uses them.",
           zh: "这趟行程的安排和约定。行程的每位成员都能看到，他们的助手也会用到。",
         })}
+        deleted={deletedEntries("trip")}
         empty={
           trip.length === 0
             ? t({
@@ -276,6 +377,7 @@ export function MemoryScreen({ tripId }: { tripId: string }) {
           en: "Your own tastes and habits, for all your trips. Only you see these, and only your assistant uses them.",
           zh: "你自己的口味和习惯，适用于你的所有行程。只有你能看到，也只有你的助手会用到。",
         })}
+        deleted={deletedEntries("personal")}
         empty={
           personal.length === 0
             ? t({

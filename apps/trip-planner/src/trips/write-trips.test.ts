@@ -4,6 +4,7 @@ import { users } from "#src/db/auth-schema.ts";
 import {
   tripInvites,
   tripMembers,
+  tripPlaces,
   tripRevisions,
   trips,
 } from "#src/db/schema.ts";
@@ -11,7 +12,7 @@ import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { asViewer } from "./as-viewer.ts";
 import type { DraftOp } from "./ops/apply-ops.ts";
 import { withExpect } from "./ops/apply-ops.ts";
-import { readTrips } from "./read-trips.ts";
+import { readDeletedTrips, readTrips } from "./read-trips.ts";
 import { writeTrips } from "./write-trips.ts";
 
 let db: TestDb;
@@ -133,6 +134,47 @@ it("puts the saves of one author within 10 minutes in one revision, and starts a
   expect((await tripOf(owner, tripId)).days[0].title).toBe("Rome");
 });
 
+it("keeps a day that its author adds and removes within 10 minutes", async () => {
+  const owner = await addUser();
+  const tripId = await writeTrips.create(db, owner, NEW_TRIP);
+  const [day] = (await tripOf(owner, tripId)).days;
+
+  const removed = await writeTrips.change(
+    db,
+    owner,
+    tripId,
+    withExpect(await tripOf(owner, tripId), [{ op: "removeDay", id: day.id }]),
+  );
+
+  expect(removed).toMatchObject({ status: "applied", revision: 2 });
+  const [first] = await db
+    .select({ document: tripRevisions.document })
+    .from(tripRevisions)
+    .where(eq(tripRevisions.tripId, tripId))
+    .orderBy(asc(tripRevisions.revision));
+  expect(first.document).toMatchObject({ days: [{ id: day.id }, {}, {}] });
+});
+
+it("refuses a save that was under way when its author's account was deleted", async () => {
+  const owner = await addUser();
+  const editor = await addUser();
+  const tripId = await writeTrips.create(db, owner, NEW_TRIP);
+  await db
+    .insert(tripMembers)
+    .values({ tripId, userId: editor, role: "editor" });
+
+  const saved = await asViewer(db, editor, async (tx) => {
+    await tx.execute(sql`reset role`);
+    await tx.execute(
+      sql`update users set deleted_at = now() where id = ${editor}`,
+    );
+    await tx.execute(sql`set local role trips_app`);
+    return writeTrips.changeIn(tx, tripId, []);
+  });
+
+  expect(saved).toEqual({ status: "not_found" });
+});
+
 it("lets an editor change a trip, in a revision of the editor's own", async () => {
   const owner = await addUser();
   const editor = await addUser();
@@ -150,7 +192,7 @@ it("lets an editor change a trip, in a revision of the editor's own", async () =
   ]);
 });
 
-it("keeps the newest 100 revisions of a trip", async () => {
+it("keeps every revision of a trip", async () => {
   const owner = await addUser();
   const other = await addUser();
   const tripId = await writeTrips.create(db, owner, NEW_TRIP);
@@ -169,8 +211,7 @@ it("keeps the newest 100 revisions of a trip", async () => {
 
   await renameFirstDay(owner, tripId, "Arrive");
   const kept = await revisionsOf(tripId);
-  expect(kept).toHaveLength(100);
-  expect(kept[0].revision).toBe(2);
+  expect(kept).toHaveLength(101);
   expect(kept.at(-1)).toEqual({ revision: 101, authorId: owner });
 });
 
@@ -225,27 +266,52 @@ it("lets no one who is not a member, and no one signed out, change a trip", asyn
   expect((await tripOf(owner, tripId)).title).toBe(NEW_TRIP.title);
 });
 
-it("deletes a trip with its revisions, members and invites for an owner only", async () => {
+it("closes a deleted trip for all its members, and opens it again with everything in it, for an owner only", async () => {
   const owner = await addUser();
   const editor = await addUser();
   const tripId = await writeTrips.create(db, owner, NEW_TRIP);
   await db
     .insert(tripMembers)
     .values({ tripId, userId: editor, role: "editor" });
+  await renameFirstDay(editor, tripId, "Arrive");
+  const revisions = await revisionsOf(tripId);
+  const places = [{ tripId, query: "Colosseum", searchedAt: new Date() }];
+  await asViewer(db, editor, (tx) => tx.insert(tripPlaces).values(places));
   await db.insert(tripInvites).values({
     tripId,
     tokenHash: crypto.randomUUID(),
     expiresAt: new Date(Date.now() + 60_000),
   });
+  const seenBy = (userId: string) =>
+    asViewer(db, userId, async (tx) => ({
+      trips: await tx.$count(trips),
+      revisions: await tx.$count(tripRevisions),
+      members: await tx.$count(tripMembers),
+      places: await tx.$count(tripPlaces),
+    }));
+  const open = { trips: 1, revisions: 2, members: 1, places: 1 };
+  const closed = { trips: 0, revisions: 0, members: 0, places: 0 };
+  expect(await seenBy(editor)).toEqual(open);
 
   expect(await writeTrips.remove(db, editor, tripId)).toBe(false);
-  expect(await db.$count(trips, eq(trips.id, tripId))).toBe(1);
-
   expect(await writeTrips.remove(db, owner, tripId)).toBe(true);
-  expect(await db.$count(trips, eq(trips.id, tripId))).toBe(0);
-  expect(await db.$count(tripRevisions, eq(tripRevisions.tripId, tripId))).toBe(
-    0,
-  );
-  expect(await db.$count(tripMembers, eq(tripMembers.tripId, tripId))).toBe(0);
+
+  for (const member of [owner, editor]) {
+    expect(await seenBy(member)).toEqual(closed);
+    expect(await writeTrips.change(db, member, tripId, [])).toEqual({
+      status: "not_found",
+    });
+  }
   expect(await db.$count(tripInvites, eq(tripInvites.tripId, tripId))).toBe(0);
+  expect(await readDeletedTrips(db, editor)).toEqual([]);
+  expect(await readDeletedTrips(db, owner)).toMatchObject([
+    { id: tripId, title: NEW_TRIP.title },
+  ]);
+
+  expect(await writeTrips.undelete(db, editor, tripId)).toBe(false);
+  expect(await writeTrips.undelete(db, owner, tripId)).toBe(true);
+  expect(await seenBy(owner)).toEqual(open);
+  expect(await seenBy(editor)).toEqual(open);
+  expect(await revisionsOf(tripId)).toEqual(revisions);
+  expect(await readDeletedTrips(db, owner)).toEqual([]);
 });

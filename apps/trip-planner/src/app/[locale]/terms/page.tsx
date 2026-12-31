@@ -23,8 +23,8 @@ export default function Page() {
     <LegalPage
       title={t({ en: "Terms and privacy", zh: "服务条款和隐私政策" })}
       updated={t({
-        en: "Last changed on 20 December 2026.",
-        zh: "最后更新于 2026 年 12 月 20 日。",
+        en: "Last changed on 31 December 2026.",
+        zh: "最后更新于 2026 年 12 月 31 日。",
       })}
     >
       <LegalSection title={t({ en: "Terms", zh: "服务条款" })}>
@@ -74,8 +74,8 @@ export default function Page() {
         </Text>
         <Text as="p">
           {t({
-            en: "To remove your data, delete your account in Settings.",
-            zh: "如需删除你的数据，请在“设置”中删除账号。",
+            en: "When you delete a trip, a note or your account, nobody can open it any more, but this site keeps it, so that you can bring it back. The same is true of your email address. To get a deleted account back, enter the same email on the sign-in page.",
+            zh: "你删除行程、记忆或账号后，谁都不能再打开它们，但本站会保留这些内容，方便你找回。你的邮箱地址也会保留。想找回已删除的账号，在登录页输入同一个邮箱就行。",
           })}
         </Text>
       </LegalSection>

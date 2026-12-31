@@ -27,6 +27,7 @@ export interface TripMemberSummary {
   userId: string;
   email: string;
   role: "owner" | "editor";
+  accountDeleted: boolean;
 }
 
 export interface TripInviteSummary {
@@ -127,8 +128,21 @@ export function ShareTrip({
     owner: t({ en: "Owner", zh: "所有者" }),
     editor: t({ en: "Editor", zh: "编辑者" }),
   };
+  const accountDeletedLabel = t({
+    en: "Account deleted. Can come back until you remove them.",
+    zh: "账号已删除。移除之前，恢复账号后仍可回来。",
+  });
+  const ownerDeletedLabel = t({
+    en: "Account deleted. Can come back.",
+    zh: "账号已删除，恢复账号后仍可回来。",
+  });
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const isBusy = sending !== null || isRefreshing;
+
+  function memberNote({ accountDeleted, role }: TripMemberSummary) {
+    if (!accountDeleted) return undefined;
+    return role === "owner" ? ownerDeletedLabel : accountDeletedLabel;
+  }
 
   /** Sends a change, then fetches the members and the links from the server again. */
   function send(key: string, change: () => Promise<void>) {
@@ -203,6 +217,7 @@ export function ShareTrip({
                   key={member.userId}
                   wrap
                   detail={roleLabels[member.role]}
+                  extra={memberNote(member)}
                   actions={
                     member.role === "owner" ? undefined : (
                       <Button

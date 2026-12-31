@@ -1,7 +1,8 @@
 import { createSoftwareAuthenticator } from "@tuja/server-auth/testing/create-software-authenticator";
 import type { Email } from "@tuja/server-email/types";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { memories } from "#src/assistant/store/memories.ts";
 import {
   emailCodes,
   passkeys,
@@ -10,18 +11,15 @@ import {
   signUps,
   users,
 } from "#src/db/auth-schema.ts";
-import {
-  tripInvites,
-  tripMembers,
-  tripRevisions,
-  trips,
-} from "#src/db/schema.ts";
+import { tripInvites, tripMembers } from "#src/db/schema.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { tripSharing } from "#src/share/trip-sharing.ts";
 import { asViewer } from "#src/trips/as-viewer.ts";
 import { importTrip } from "#src/trips/import-trip.ts";
+import { readDeletedTrips, readTrips } from "#src/trips/read-trips.ts";
 import sample from "#src/trips/sample-trip.json";
+import { writeTrips } from "#src/trips/write-trips.ts";
 import { makeTripsAuth, type AuthHandlers } from "./make-trips-auth.ts";
 import { resolveSession } from "./resolve-session.ts";
 import { tripsSessionCookie } from "./trips-session-cookie.ts";
@@ -148,7 +146,7 @@ async function deleteAccount(
   return browser.post("deleteAccountVerify", { response }, routes);
 }
 
-function isSignedIn({ browser }: Person) {
+function isSignedIn({ browser }: Pick<Person, "browser">) {
   const token = browser.jar.get(tripsSessionCookie.name) ?? "";
   return resolveSession(db, token, {
     now: new Date(),
@@ -176,12 +174,27 @@ async function inviteBy({ userId }: Person, tripId: string) {
   return made.invite.id;
 }
 
-function membersOf(tripId: string) {
-  return db
-    .select({ userId: tripMembers.userId, role: tripMembers.role })
-    .from(tripMembers)
-    .where(eq(tripMembers.tripId, tripId))
-    .orderBy(tripMembers.role, tripMembers.userId);
+/** The ids of the trips that the user can open. */
+async function tripsOf({ userId }: Person) {
+  return (await readTrips(db, userId)).map(({ id }) => id).sort();
+}
+
+/** Opens the emailed recovery link in a new browser. `finish` saves a new passkey there. */
+async function startRecovery(email: string) {
+  const browser = newBrowser();
+  const device = createSoftwareAuthenticator();
+  await browser.post("requestRecovery", { email });
+  await Promise.all(afterTasks);
+  const token = /\/recover\/([\w-]+)/.exec(sent.at(-1)?.text ?? "")?.[1];
+  const { body } = await browser.post("recoveryOptions", { token });
+  return {
+    browser,
+    finish: async () =>
+      browser.post("recoveryVerify", {
+        token,
+        response: await device.register(optionsIn(body), ORIGIN),
+      }),
+  };
 }
 
 function invitesOf(tripIds: string[]) {
@@ -192,7 +205,7 @@ function invitesOf(tripIds: string[]) {
     .then((rows) => rows.map(({ id }) => id).sort());
 }
 
-it("deletes the trips that only the user owns, leaves the others, and changes no other user", async () => {
+it("closes the trips that only the user owns, ends all access, and brings everything back when the user recovers by email", async () => {
   const mara = await signUp("mara");
   const noor = await signUp("noor");
   const ines = await signUp("ines");
@@ -200,6 +213,8 @@ it("deletes the trips that only the user owns, leaves the others, and changes no
     [mara, "owner"],
     [ines, "editor"],
   ]);
+  const deletedBefore = await addTrip("mara-deleted", [[mara, "owner"]]);
+  await writeTrips.remove(db, mara.userId, deletedBefore);
   const shared = await addTrip("mara-noor", [
     [mara, "owner"],
     [noor, "owner"],
@@ -212,8 +227,10 @@ it("deletes the trips that only the user owns, leaves the others, and changes no
   await inviteBy(mara, alone);
   await inviteBy(mara, shared);
   const noorsInvite = await inviteBy(noor, shared);
-  const noorsMembers = await membersOf(joined);
-  // Mara asked for a recovery and has not used it: it is deleted with the account.
+  await asViewer(db, mara.userId, (tx) =>
+    memories.write(tx, "personal", "seats.md", "Aisle."),
+  );
+  // Mara asked for a recovery and has not used it: it is erased with the access.
   await mara.browser.post("requestRecovery", { email: mara.email });
   await Promise.all(afterTasks);
   expect(await db.$count(recoveries, eq(recoveries.userId, mara.userId))).toBe(
@@ -225,29 +242,28 @@ it("deletes the trips that only the user owns, leaves the others, and changes no
   ]);
   expect((await deleteAccount(mara)).status).toBe(200);
 
-  expect(
-    await db
-      .select({ id: trips.id })
-      .from(trips)
-      .where(inArray(trips.id, [alone, shared, joined])),
-  ).toEqual(expect.arrayContaining([{ id: shared }, { id: joined }]));
-  expect(await db.$count(trips, eq(trips.id, alone))).toBe(0);
-  expect(await db.$count(tripRevisions, eq(tripRevisions.tripId, alone))).toBe(
-    0,
-  );
-  expect(await membersOf(alone)).toEqual([]);
-  expect(await membersOf(shared)).toEqual(
-    [
-      { userId: ines.userId, role: "editor" },
-      { userId: noor.userId, role: "owner" },
-    ].sort((a, b) => a.role.localeCompare(b.role)),
-  );
-  expect(await membersOf(joined)).toEqual(
-    noorsMembers.filter(({ userId }) => userId !== mara.userId),
+  expect(await tripsOf(mara)).toEqual([]);
+  expect(await tripsOf(ines)).toEqual([shared]);
+  expect(await tripsOf(noor)).toEqual([shared, joined].sort());
+  expect(await writeTrips.change(db, ines.userId, alone, [])).toEqual({
+    status: "not_found",
+  });
+  expect(await tripSharing.listMembers(db, noor.userId, joined)).toMatchObject([
+    { userId: noor.userId, accountDeleted: false },
+    { userId: mara.userId, accountDeleted: true },
+  ]);
+  expect(await tripSharing.listTripsOwnedAlone(db, noor.userId)).toEqual(
+    expect.arrayContaining([shared, joined]),
   );
   expect(await invitesOf([alone, shared, joined])).toEqual([noorsInvite]);
+  // Work that began before the deletion runs as Mara and gets nothing.
+  expect(
+    await asViewer(db, mara.userId, (tx) => memories.list(tx, "personal")),
+  ).toEqual([]);
+  await expect(
+    db.delete(users).where(eq(users.id, mara.userId)),
+  ).rejects.toThrow();
 
-  expect(await db.$count(users, eq(users.id, mara.userId))).toBe(0);
   expect(await db.$count(passkeys, eq(passkeys.userId, mara.userId))).toBe(0);
   expect(await db.$count(sessions, eq(sessions.userId, mara.userId))).toBe(0);
   expect(await db.$count(recoveries, eq(recoveries.userId, mara.userId))).toBe(
@@ -257,34 +273,61 @@ it("deletes the trips that only the user owns, leaves the others, and changes no
   expect(await db.$count(signUps, eq(signUps.email, mara.email))).toBe(0);
   expect(await isSignedIn(mara)).toBe(false);
   expect((await mara.browser.post("deleteAccountOptions")).status).toBe(401);
+  for (const other of [noor, ines]) expect(await isSignedIn(other)).toBe(true);
 
-  for (const other of [noor, ines]) {
-    expect(await isSignedIn(other)).toBe(true);
-    expect(await db.$count(passkeys, eq(passkeys.userId, other.userId))).toBe(
-      1,
-    );
-  }
+  // Opening the emailed link is not enough; the recovery must be complete.
+  const { browser, finish } = await startRecovery(mara.email);
+  expect(await tripsOf(ines)).toEqual([shared]);
+  expect((await finish()).status).toBe(200);
+
+  expect(await isSignedIn({ browser })).toBe(true);
+  expect(await tripsOf(mara)).toEqual([alone, shared, joined].sort());
+  expect(await tripsOf(ines)).toEqual([alone, shared].sort());
+  expect(
+    await asViewer(db, mara.userId, (tx) => memories.list(tx, "personal")),
+  ).toHaveLength(1);
+  expect(await readDeletedTrips(db, mara.userId)).toMatchObject([
+    { id: deletedBefore },
+  ]);
 });
 
-it("takes an editor out of the trip and leaves the trip as it was", async () => {
-  const owner = await signUp("owner");
-  const editor = await signUp("editor");
-  const trip = await addTrip("editor-leaves", [
-    [owner, "owner"],
-    [editor, "editor"],
+it("opens a trip again when either of two owners who both deleted their accounts comes back", async () => {
+  const mara = await signUp("mara");
+  const noor = await signUp("noor");
+  const ines = await signUp("ines");
+  const trip = await addTrip("two-owners", [
+    [mara, "owner"],
+    [noor, "owner"],
+    [ines, "editor"],
   ]);
-  const invite = await inviteBy(owner, trip);
 
-  expect(await tripSharing.listTripsOwnedAlone(db, editor.userId)).toEqual([]);
-  expect((await deleteAccount(editor)).status).toBe(200);
+  await deleteAccount(mara);
+  expect(await tripsOf(ines)).toEqual([trip]);
+  await deleteAccount(noor);
+  expect(await tripsOf(ines)).toEqual([]);
 
-  expect(await membersOf(trip)).toEqual([
-    { userId: owner.userId, role: "owner" },
+  const { finish } = await startRecovery(noor.email);
+  await finish();
+  expect(await tripsOf(ines)).toEqual([trip]);
+  expect(await tripsOf(noor)).toEqual([trip]);
+  expect(await tripsOf(mara)).toEqual([]);
+});
+
+it("does not let a member back into a trip that they were removed from while their account was deleted", async () => {
+  const mara = await signUp("mara");
+  const noor = await signUp("noor");
+  const trip = await addTrip("removed-meanwhile", [
+    [noor, "owner"],
+    [mara, "editor"],
   ]);
-  expect(await invitesOf([trip])).toEqual([invite]);
-  expect(await db.$count(tripRevisions, eq(tripRevisions.tripId, trip))).toBe(
-    1,
-  );
+  await deleteAccount(mara);
+
+  expect(
+    await tripSharing.removeMember(db, noor.userId, trip, mara.userId),
+  ).toBe(true);
+  await (await startRecovery(mara.email)).finish();
+
+  expect(await tripsOf(mara)).toEqual([]);
 });
 
 it("deletes nothing for a visitor who is not signed in, or when the passkey or the check belongs to another user", async () => {
@@ -332,9 +375,6 @@ it("deletes nothing for a visitor who is not signed in, or when the passkey or t
     ),
   ).rejects.toThrow();
 
-  expect(
-    await db.$count(users, inArray(users.id, [mara.userId, noor.userId])),
-  ).toBe(2);
   expect(await isSignedIn(mara)).toBe(true);
   expect(await isSignedIn(noor)).toBe(true);
 });
@@ -371,11 +411,5 @@ it("keeps a user whose session ended while the request was under way", async () 
     db.delete(sessions).where(eq(sessions.userId, owner.userId));
 
   expect((await deleteAccount(owner, racing)).status).toBe(401);
-  expect(await db.$count(users, eq(users.id, owner.userId))).toBe(1);
-  expect(
-    await db.$count(
-      tripMembers,
-      and(eq(tripMembers.tripId, trip), eq(tripMembers.userId, owner.userId)),
-    ),
-  ).toBe(1);
+  expect(await tripsOf(owner)).toEqual([trip]);
 });

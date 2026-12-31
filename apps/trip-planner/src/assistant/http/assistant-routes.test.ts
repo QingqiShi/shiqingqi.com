@@ -309,7 +309,7 @@ it("keeps personal memory to its owner and trip memory to members", async () => 
   expect((await cy.call("memoryList", { tripId })).status).toBe(404);
 });
 
-it("tells the assistant that the user deleted a memory file, so that it does not write it again", async () => {
+it("tells the assistant that the user deleted or restored a memory file, so that it does not undo that", async () => {
   const file = { tripId, scope: "personal", path: "seats.md" };
   await ana.call("memoryWrite", { ...file, content: "Aisle seats." });
   const { conversation } = await (
@@ -328,6 +328,21 @@ it("tells the assistant that the user deleted a memory file, so that it does not
     event: { type: "memory", action: "deleted", path: "seats.md" },
   });
   expect(JSON.stringify(last)).toContain("/memories/me/seats.md");
+
+  const { personal, deleted } = await (
+    await ana.call<MemoryLists>("memoryList", { tripId })
+  ).body();
+  expect(personal.map(({ path }) => path)).not.toContain("seats.md");
+  const { id } = deleted.personal[0];
+  const back = { tripId, scope: "personal", id };
+  expect((await ben.call("memoryRestore", back)).status).toBe(404);
+  expect((await ana.call("memoryRestore", back)).status).toBe(200);
+  const after = await asViewer(db, ana.userId, (tx) =>
+    conversationMessages.read(tx, conversation.id),
+  );
+  expect(after.at(-1)).toMatchObject({
+    event: { type: "memory", action: "restored", path: "seats.md" },
+  });
 });
 
 it("keeps a non-member from sending to or reading a trip's assistant", async () => {

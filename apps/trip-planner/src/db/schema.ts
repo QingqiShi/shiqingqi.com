@@ -26,17 +26,28 @@ function createdAt() {
   return timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 }
 
-/** A trip. Its id is its path, as in `/<id>`. */
+/** Null while the row is in use. Nothing that a user made is erased: a deletion sets the time, and a restore clears it. */
+function deletedAt() {
+  return timestamp("deleted_at", { withTimezone: true });
+}
+
+/**
+ * A trip. Its id is its path, as in `/<id>`. It is open while no owner
+ * deleted it and one of its owners has an account that is not deleted
+ * (`trips_is_open` in `drizzle/0015_soft_delete.sql`). A trip that is not open
+ * shows to nobody.
+ */
 export const trips = pgTable("trips", {
   id: uuid("id").primaryKey().defaultRandom(),
   createdAt: createdAt(),
+  deletedAt: deletedAt(),
 });
 
 /**
  * The saves of a trip, each a whole document. The newest revision is the
  * trip. A save by the same author within 10 minutes of the start of the
- * newest revision goes into that revision, and a trip keeps its newest 100
- * revisions (`trips_save` in `drizzle/0006_trip_writes.sql`).
+ * newest revision goes into that revision, unless it removes something
+ * (`trips_save` in `drizzle/0015_soft_delete.sql`).
  */
 export const tripRevisions = pgTable(
   "trip_revisions",
@@ -44,14 +55,12 @@ export const tripRevisions = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     tripId: uuid("trip_id")
       .notNull()
-      .references(() => trips.id, { onDelete: "cascade" }),
+      .references(() => trips.id),
     revision: integer("revision").notNull(),
     /** A `Trip`. Parse it with `tripSchema`; never use it as stored. */
     document: jsonb("document").notNull(),
-    /** Who saved it; null for an imported trip and after the user is deleted. */
-    authorId: uuid("author_id").references(() => users.id, {
-      onDelete: "set null",
-    }),
+    /** Who saved it; null for an imported trip. */
+    authorId: uuid("author_id").references(() => users.id),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -62,19 +71,22 @@ export const tripRevisions = pgTable(
 
 /**
  * Who can open a trip. Row-level security shows a trip, its revisions and
- * its member rows only to these users (`drizzle/0002_members.sql`).
+ * its member rows only to these users, while the trip is open
+ * (`drizzle/0015_soft_delete.sql`). The row of a member whom an owner removed
+ * stays, with the person's conversations, for when the person joins again.
  */
 export const tripMembers = pgTable(
   "trip_members",
   {
     tripId: uuid("trip_id")
       .notNull()
-      .references(() => trips.id, { onDelete: "cascade" }),
+      .references(() => trips.id),
     userId: uuid("user_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id),
     role: text("role", { enum: ["owner", "editor"] }).notNull(),
     createdAt: createdAt(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.tripId, t.userId] })],
 );
@@ -92,7 +104,7 @@ export const tripPlaces = pgTable(
   {
     tripId: uuid("trip_id")
       .notNull()
-      .references(() => trips.id, { onDelete: "cascade" }),
+      .references(() => trips.id),
     query: text("query").notNull(),
     placeId: text("place_id"),
     lat: doublePrecision("lat"),
@@ -114,7 +126,8 @@ export const tripPlaces = pgTable(
  * A link that lets one person join a trip as an editor. The link holds a
  * random token and the row holds only its hash. The row goes when the person
  * joins, when an owner ends the link (`drizzle/0003_invites.sql`), or when
- * the owner who made it deletes the account (`drizzle/0004_delete_account.sql`).
+ * an owner deletes the trip or the owner who made it deletes the account
+ * (`drizzle/0015_soft_delete.sql`).
  */
 export const tripInvites = pgTable("trip_invites", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -134,7 +147,6 @@ export const tripInvites = pgTable("trip_invites", {
  * One row for each request to change or draft a trip with a model: the
  * counts, never the text. A member cannot read or write the rows; the app
  * writes one only through `trips_log_ai_run` (`drizzle/0007_ai_runs.sql`).
- * A row stays after its user or its trip is deleted.
  */
 export const aiRuns = pgTable("ai_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -167,8 +179,8 @@ export const aiRuns = pgTable("ai_runs", {
 /**
  * One conversation between the assistant and one user, in one trip or, before
  * the trip is made, in no trip. Only its user reads it, and while it has a
- * trip, the user must be a member of that trip: removing the member removes
- * the rows (`drizzle/0009_assistant.sql`).
+ * trip, the user must be a member of that trip: a member who is removed no
+ * longer sees it (`drizzle/0015_soft_delete.sql`).
  */
 export const assistantConversations = pgTable(
   "assistant_conversations",
@@ -176,10 +188,8 @@ export const assistantConversations = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: uuid("user_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    tripId: uuid("trip_id").references(() => trips.id, {
-      onDelete: "cascade",
-    }),
+      .references(() => users.id),
+    tripId: uuid("trip_id").references(() => trips.id),
     startedAt: timestamp("started_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -200,7 +210,7 @@ export const assistantConversations = pgTable(
       name: "assistant_conversations_member_fk",
       columns: [t.tripId, t.userId],
       foreignColumns: [tripMembers.tripId, tripMembers.userId],
-    }).onDelete("cascade"),
+    }),
     index("assistant_conversations_user_trip_idx").on(
       t.userId,
       t.tripId,
@@ -226,7 +236,7 @@ export const assistantMessages = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     conversationId: uuid("conversation_id")
       .notNull()
-      .references(() => assistantConversations.id, { onDelete: "cascade" }),
+      .references(() => assistantConversations.id),
     seq: integer("seq").notNull(),
     /** `model`: a message as the model SDK gave it. `event`: a later event that the app wrote. */
     kind: text("kind", { enum: ["model", "event"] }).notNull(),
@@ -256,8 +266,7 @@ export const MAX_ASSISTANT_FILE_BYTES = 8 * 1024 * 1024;
  * The files of a conversation: each image, PDF and long pasted text of a
  * user's message, and each part that the model read from one, such as some
  * pages of a PDF. Messages name them by id, so that the message rows stay
- * small. Only the conversation's user reads them, and they go when the
- * conversation goes (`drizzle/0014_assistant_files.sql`).
+ * small. Only the conversation's user reads them.
  */
 export const assistantFiles = pgTable(
   "assistant_files",
@@ -265,7 +274,7 @@ export const assistantFiles = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     conversationId: uuid("conversation_id")
       .notNull()
-      .references(() => assistantConversations.id, { onDelete: "cascade" }),
+      .references(() => assistantConversations.id),
     mediaType: text("media_type").notNull(),
     data: bytea("data").notNull(),
     createdAt: createdAt(),
@@ -307,14 +316,12 @@ export const assistantChanges = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     conversationId: uuid("conversation_id")
       .notNull()
-      .references(() => assistantConversations.id, { onDelete: "cascade" }),
+      .references(() => assistantConversations.id),
     /** Null only for a research card of a conversation that has no trip yet. */
-    tripId: uuid("trip_id").references(() => trips.id, {
-      onDelete: "cascade",
-    }),
+    tripId: uuid("trip_id").references(() => trips.id),
     askerId: uuid("asker_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id),
     kind: text("kind", { enum: assistantChangeKinds }).notNull(),
     status: text("status", { enum: assistantChangeStatuses }).notNull(),
     /** The ops as the server stored them. */
@@ -328,13 +335,10 @@ export const assistantChanges = pgTable(
     /** The research card that this change is an action of, and which action. */
     parentId: uuid("parent_id").references(
       (): AnyPgColumn => assistantChanges.id,
-      { onDelete: "cascade" },
     ),
     actionKey: text("action_key"),
     toolCallId: text("tool_call_id"),
-    decidedBy: uuid("decided_by").references(() => users.id, {
-      onDelete: "set null",
-    }),
+    decidedBy: uuid("decided_by").references(() => users.id),
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -343,7 +347,7 @@ export const assistantChanges = pgTable(
       name: "assistant_changes_member_fk",
       columns: [t.tripId, t.askerId],
       foreignColumns: [tripMembers.tripId, tripMembers.userId],
-    }).onDelete("cascade"),
+    }),
     index("assistant_changes_conversation_idx").on(t.conversationId),
     index("assistant_changes_asker_trip_idx").on(t.askerId, t.tripId),
     uniqueIndex("assistant_changes_action_key").on(t.parentId, t.actionKey),
@@ -353,36 +357,32 @@ export const assistantChanges = pgTable(
 /**
  * The assistant's memory, as small files by path. A row with a trip is the
  * memory of that trip, which its members read; a row with a user is that
- * user's own memory across trips.
+ * user's own memory across trips. A path can have one file in use and any
+ * number of deleted ones.
  */
 export const assistantMemories = pgTable(
   "assistant_memories",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    tripId: uuid("trip_id").references(() => trips.id, {
-      onDelete: "cascade",
-    }),
-    userId: uuid("user_id").references(() => users.id, {
-      onDelete: "cascade",
-    }),
+    tripId: uuid("trip_id").references(() => trips.id),
+    userId: uuid("user_id").references(() => users.id),
     path: text("path").notNull(),
     content: text("content").notNull(),
-    /** Who wrote it last; null after that user is deleted. */
-    updatedBy: uuid("updated_by").references(() => users.id, {
-      onDelete: "set null",
-    }),
+    /** Who wrote it last. */
+    updatedBy: uuid("updated_by").references(() => users.id),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    deletedAt: deletedAt(),
   },
   (t) => [
     uniqueIndex("assistant_memories_trip_path_key")
       .on(t.tripId, t.path)
-      .where(sql`${t.tripId} is not null`),
+      .where(sql`${t.tripId} is not null and ${t.deletedAt} is null`),
     uniqueIndex("assistant_memories_user_path_key")
       .on(t.userId, t.path)
-      .where(sql`${t.userId} is not null`),
+      .where(sql`${t.userId} is not null and ${t.deletedAt} is null`),
     check(
       "assistant_memories_one_scope",
       sql`(${t.tripId} is null) <> (${t.userId} is null)`,

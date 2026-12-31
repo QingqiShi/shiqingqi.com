@@ -52,6 +52,11 @@ async function findUserId(tx: TripsDb, email: string) {
   return user.at(0)?.id ?? null;
 }
 
+/** Brings a deleted account back with its trips and conversations. The user must have proved that the email is theirs. */
+async function restoreUser(tx: TripsDb, userId: string) {
+  await tx.update(users).set({ deletedAt: null }).where(eq(users.id, userId));
+}
+
 /** The parts of the shared sign-in that Trips supplies. A Trips user is an email address and nothing more. */
 export const tripsAuthConfig = {
   appName: "Trips",
@@ -87,6 +92,7 @@ export const tripsAuthConfig = {
     return {};
   },
   signIn: () => Promise.resolve({}),
+  afterRecovery: restoreUser,
 } as const;
 
 export type AuthHandlers = ReturnType<typeof makeTripsAuth>;
@@ -105,17 +111,18 @@ async function requireUser(
 }
 
 /**
- * Runs `trips_forget_user`, which removes the user from every trip, then
- * deletes the user. A trip that only this user owns is deleted. A trip with
- * another owner stays.
+ * Runs `trips_forget_user`, which marks the account as deleted. That closes
+ * the trips that only this user owns, for all their members, and takes the
+ * user out of the others. Everything that the user made stays, and
+ * `restoreUser` brings it back.
  */
 async function deleteUser(tx: TripsDb, userId: string) {
   await tx.execute(sql`select public.trips_forget_user(${userId})`);
-  const deleted = await tx
-    .delete(users)
-    .where(eq(users.id, userId))
-    .returning({ email: users.email });
-  return { email: deleted.at(0)?.email ?? null };
+  const user = await tx
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, userId));
+  return { email: user.at(0)?.email ?? null };
 }
 
 /** Sets the user's email. Returns false when another user already has it. */
@@ -136,8 +143,8 @@ async function changeEmail(
  * The auth routes of Trips:
  * - sign-in with a saved passkey;
  * - sign-up with an emailed code, then a passkey;
- * - recovery, for a user who lost every passkey, with a code sent to the
- *   user's email;
+ * - recovery, for a user who lost every passkey or deleted the account, with
+ *   a code sent to the user's email;
  * - for a signed-in user: adding a passkey, changing the email with an
  *   emailed code, and deleting the account after a check with one of the
  *   user's passkeys.

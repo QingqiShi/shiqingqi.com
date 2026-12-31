@@ -10,6 +10,7 @@ import {
   tripMembers,
 } from "#src/db/schema.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import { tripSharing } from "#src/share/trip-sharing.ts";
 import { asViewer, type Transaction } from "#src/trips/as-viewer.ts";
 import { writeTrips } from "#src/trips/write-trips.ts";
 import { changes } from "./changes.ts";
@@ -93,24 +94,6 @@ async function talk(userId: string, tripId: string | null) {
   });
 }
 
-function rowsOf(userId: string) {
-  return Promise.all([
-    db.$count(
-      assistantConversations,
-      eq(assistantConversations.userId, userId),
-    ),
-    db.$count(assistantChanges, eq(assistantChanges.askerId, userId)),
-    db.$count(assistantMemories, eq(assistantMemories.userId, userId)),
-  ]);
-}
-
-function messageCount(conversationId: string) {
-  return db.$count(
-    assistantMessages,
-    eq(assistantMessages.conversationId, conversationId),
-  );
-}
-
 it("shows a conversation, its messages, its changes and a personal memory only to their user", async () => {
   const { owner, editor, tripId } = await tripWithEditor();
   const { conversationId, changeId } = await talk(owner, tripId);
@@ -161,7 +144,7 @@ it("shows a conversation, its messages, its changes and a personal memory only t
   });
 });
 
-it("keeps a conversation's files for its user alone, adds one only for the turn that holds the conversation, and deletes them with the trip", async () => {
+it("keeps a conversation's files for its user alone, adds one only for the turn that holds the conversation", async () => {
   const { owner, editor, tripId } = await tripWithEditor();
   const file = { mediaType: "text/plain", data: new TextEncoder().encode("A") };
   const { conversationId, id } = await as(owner, async (tx) => {
@@ -187,11 +170,6 @@ it("keeps a conversation's files for its user alone, adds one only for the turn 
   await expect(
     as(owner, (tx) => tx.execute(sql`delete from assistant_files`)),
   ).rejects.toThrow();
-
-  await as(owner, (tx) =>
-    tx.execute(sql`select public.trips_delete(${tripId})`),
-  );
-  expect(await db.$count(assistantFiles)).toBe(0);
 });
 
 it("shows a trip's memory to its members only, and lets only them write it", async () => {
@@ -214,68 +192,105 @@ it("shows a trip's memory to its members only, and lets only them write it", asy
   ).toMatchObject({ content: "No car." });
 });
 
-it("deletes a trip's conversations, messages, changes and memory with the trip", async () => {
+/** What the user can read of a trip's assistant, and whether a write goes through. */
+function assistantOf(userId: string, tripId: string) {
+  return as(userId, async (tx) => ({
+    conversations: await tx.$count(
+      assistantConversations,
+      eq(assistantConversations.tripId, tripId),
+    ),
+    messages: await tx.$count(assistantMessages),
+    changes: await tx.$count(assistantChanges),
+    tripMemory: (await memories.list(tx, { tripId })).length,
+    canWrite:
+      (await memories.write(tx, { tripId }, "check.md", "x")) === "written" &&
+      (await memories.remove(tx, { tripId }, "check.md")) === 1,
+  }));
+}
+const OPEN = {
+  conversations: 1,
+  messages: 1,
+  changes: 1,
+  tripMemory: 1,
+  canWrite: true,
+};
+const CLOSED = {
+  conversations: 0,
+  messages: 0,
+  changes: 0,
+  tripMemory: 0,
+  canWrite: false,
+};
+
+it("closes a trip's assistant while the trip is deleted, and gives all of it back after", async () => {
   const { owner, editor, tripId } = await tripWithEditor();
-  const talks = [await talk(owner, tripId), await talk(editor, tripId)];
+  const { conversationId } = await talk(editor, tripId);
   await as(owner, (tx) => memories.write(tx, { tripId }, "plan.md", "No car."));
 
-  await as(owner, (tx) =>
-    tx.execute(sql`select public.trips_delete(${tripId})`),
-  );
+  await writeTrips.remove(db, owner, tripId);
+  expect(await assistantOf(editor, tripId)).toEqual(CLOSED);
+  await as(editor, async (tx) => {
+    expect(await conversations.end(tx, conversationId)).toBe(false);
+    expect(await conversations.takeTurn(tx, conversationId, 60)).toBeNull();
+    // A personal memory is not the trip's.
+    expect(await memories.list(tx, "personal")).toHaveLength(1);
+  });
 
-  for (const table of [
-    assistantConversations,
-    assistantChanges,
-    assistantMemories,
-  ]) {
-    expect(await db.$count(table, eq(table.tripId, tripId))).toBe(0);
-  }
-  for (const { conversationId } of talks) {
-    expect(await messageCount(conversationId)).toBe(0);
-  }
-  // A personal memory is not the trip's.
-  expect(await rowsOf(owner)).toEqual([0, 0, 1]);
+  await writeTrips.undelete(db, owner, tripId);
+  expect(await assistantOf(editor, tripId)).toEqual(OPEN);
 });
 
-it("deletes the conversations and changes of a member who is removed from a trip, and only theirs", async () => {
-  const { owner, editor, tripId } = await tripWithEditor();
-  await talk(owner, tripId);
-  const { conversationId } = await talk(editor, tripId);
-  await as(editor, (tx) =>
-    memories.write(tx, { tripId }, "plan.md", "No car."),
-  );
-
-  const [{ removed }] = await as(owner, (tx) =>
-    tx
-      .select({ removed: sql<boolean>`removed` })
-      .from(sql`public.trips_remove_member(${tripId}, ${editor}) as removed`),
-  );
-  expect(removed).toBe(true);
-
-  expect(await rowsOf(editor)).toEqual([0, 0, 1]);
-  expect(await messageCount(conversationId)).toBe(0);
-  expect(await rowsOf(owner)).toEqual([1, 1, 1]);
-  expect(
-    await db.$count(assistantMemories, eq(assistantMemories.tripId, tripId)),
-  ).toBe(1);
-});
-
-it("deletes every conversation and the personal memory of a deleted account, and keeps the trip memory that it wrote", async () => {
+it("hides a trip's assistant from a member who is removed, and gives it back when the member joins again", async () => {
   const { owner, editor, tripId } = await tripWithEditor();
   await talk(editor, tripId);
-  const { conversationId } = await talk(editor, null);
   await as(editor, (tx) =>
     memories.write(tx, { tripId }, "plan.md", "No car."),
   );
 
-  await db.execute(sql`select public.trips_forget_user(${editor}::uuid)`);
-  await db.delete(users).where(eq(users.id, editor));
+  expect(await tripSharing.removeMember(db, owner, tripId, editor)).toBe(true);
+  expect(await assistantOf(editor, tripId)).toEqual(CLOSED);
 
-  expect(await rowsOf(editor)).toEqual([0, 0, 0]);
-  expect(await messageCount(conversationId)).toBe(0);
-  expect(
-    await as(owner, (tx) => memories.read(tx, { tripId }, "plan.md")),
-  ).toMatchObject({ content: "No car." });
+  const made = await tripSharing.createInvite(db, owner, tripId, new Date());
+  if (typeof made === "string") throw new Error(`No invite: ${made}.`);
+  expect(await tripSharing.acceptInvite(db, editor, made.token)).toBe(tripId);
+  expect(await assistantOf(editor, tripId)).toEqual(OPEN);
+  expect(await tripSharing.isInviteOpen(db, made.token)).toBe(false);
+});
+
+it("restores a deleted memory file for someone who can change it, unless another file has its path", async () => {
+  const { owner, editor, tripId } = await tripWithEditor();
+  const scope = { tripId };
+  const id = await as(owner, async (tx) => {
+    await memories.write(tx, scope, "plan.md", "No car.");
+    await memories.write(tx, "personal", "seats.md", "Aisle.");
+    await memories.remove(tx, scope, "plan.md");
+    await memories.remove(tx, "personal", "seats.md");
+    expect(await memories.read(tx, scope, "plan.md")).toBeNull();
+    await memories.write(tx, scope, "plan.md", "Rent a car.");
+    const [deleted] = await memories.listDeleted(tx, scope);
+    return deleted.id;
+  });
+  const [personal] = await as(owner, (tx) =>
+    memories.listDeleted(tx, "personal"),
+  );
+
+  await as(await addUser(), async (tx) => {
+    expect(await memories.listDeleted(tx, scope)).toEqual([]);
+    expect(await memories.restore(tx, id)).toBe("missing");
+  });
+  await as(editor, async (tx) => {
+    expect(await memories.listDeleted(tx, "personal")).toEqual([]);
+    expect(await memories.restore(tx, personal.id)).toBe("missing");
+    expect(await memories.restore(tx, id)).toBe("exists");
+    await memories.remove(tx, scope, "plan.md");
+    expect(await memories.restore(tx, id)).toBe("restored");
+    expect(await memories.read(tx, scope, "plan.md")).toMatchObject({
+      content: "No car.",
+    });
+    expect(await memories.listDeleted(tx, scope)).toMatchObject([
+      { content: "Rent a car." },
+    ]);
+  });
 });
 
 it("reads a message back exactly as it was written", async () => {

@@ -82,26 +82,3 @@ it("lets the app write a run of the user, keeps the trip only for a member, and 
   );
   expect(await db.$count(aiRuns)).toBe(before);
 });
-
-it("keeps a run when its trip and its user go", async () => {
-  const owner = await addUser();
-  const tripId = await writeTrips.create(db, owner, NEW_TRIP);
-  await logAiRun(db, owner, edit(tripId));
-  const [{ id }] = await db
-    .select({ id: aiRuns.id })
-    .from(aiRuns)
-    .where(eq(aiRuns.userId, owner));
-
-  await db.execute(sql`select public.trips_forget_user(${owner}::uuid)`);
-  await db.delete(users).where(eq(users.id, owner));
-
-  const [kept] = await db
-    .select({
-      tripId: aiRuns.tripId,
-      userId: aiRuns.userId,
-      rounds: aiRuns.rounds,
-    })
-    .from(aiRuns)
-    .where(eq(aiRuns.id, id));
-  expect(kept).toEqual({ tripId: null, userId: null, rounds: 1 });
-});

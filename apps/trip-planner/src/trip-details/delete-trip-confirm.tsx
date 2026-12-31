@@ -42,8 +42,8 @@ export function DeleteTripConfirm({
       </Text>
       <Text as="p" tone="muted">
         {t({
-          en: "This deletes the trip for everyone on it, with its history. You cannot undo this.",
-          zh: "这会为所有成员删除这个行程及其历史记录，且无法恢复。",
+          en: "Everyone on the trip loses access to it. This site keeps the trip and its history, and you can restore it in Settings.",
+          zh: "所有成员都会看不到这个行程。行程和历史记录仍保留在本站，你可以在“设置”里恢复。",
         })}
       </Text>
       {state === "failed" ? (

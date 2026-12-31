@@ -60,6 +60,11 @@ export const tripApi = {
     return (await response.json()) as ChangeAnswer;
   },
 
+  /** Opens a deleted trip of the user again. */
+  async undelete(tripId: string): Promise<void> {
+    await postJson("/api/trips/undelete", { tripId });
+  },
+
   /** Deletes a trip that the user owns. False when the user does not own it. */
   async remove(tripId: string): Promise<boolean> {
     try {
@@ -89,6 +94,10 @@ export function useTripApi(): typeof tripApi {
       const result = await tripApi.change(tripId, ops);
       if (result.status === "applied") router.refresh();
       return result;
+    },
+    async undelete(tripId) {
+      await tripApi.undelete(tripId);
+      router.refresh();
     },
     async remove(tripId) {
       const deleted = await tripApi.remove(tripId);

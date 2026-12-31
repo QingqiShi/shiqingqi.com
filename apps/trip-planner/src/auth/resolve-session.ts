@@ -1,4 +1,6 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
+import { and, eq, isNull } from "drizzle-orm";
+import { users } from "#src/db/auth-schema.ts";
 import type { TripsDb } from "#src/db/types.ts";
 import { tripsAuthStore } from "./trips-auth-store.ts";
 import { tripsSessionCookie } from "./trips-session-cookie.ts";
@@ -16,7 +18,7 @@ interface ResolveSessionOptions {
   allowRefresh: boolean;
 }
 
-/** The live session of a token, or null. */
+/** The live session of a token, or null. A deleted account has none. */
 export function resolveSession(
   db: TripsDb,
   token: string,
@@ -26,7 +28,13 @@ export function resolveSession(
     tripsAuthStore.resolveSession<TripsSession>(tx, token, {
       now,
       maxAgeSeconds: tripsSessionCookie.maxAgeSeconds,
-      sessionOf: (session) => Promise.resolve(session),
+      sessionOf: async (session) => {
+        const user = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.id, session.userId), isNull(users.deletedAt)));
+        return user.length > 0 ? session : null;
+      },
       mayRefresh: () => allowRefresh,
     }),
   );

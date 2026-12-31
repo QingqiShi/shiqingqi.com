@@ -167,11 +167,19 @@ export interface MemoryFile {
   updatedAt: string;
 }
 
+export interface DeletedMemoryFile {
+  id: string;
+  path: string;
+  content: string;
+}
+
 export interface MemoryLists {
   /** The trip's memory, which every member reads. */
   trip: MemoryFile[];
   /** The user's own memory, across all trips. */
   personal: MemoryFile[];
+  /** What was deleted from each, newest first, for a member who can bring it back. */
+  deleted: Record<MemoryScopeName, DeletedMemoryFile[]>;
 }
 
 export type DecideOutcome =

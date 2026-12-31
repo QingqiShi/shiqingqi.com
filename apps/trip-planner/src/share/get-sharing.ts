@@ -24,7 +24,7 @@ export function isInviteOpen(token: string): Promise<boolean> {
   return tripSharing.isInviteOpen(getTripsDb(), token);
 }
 
-/** The ids of the trips that deleting the user's account deletes: the trips that no other user owns. */
+/** The ids of the trips that deleting the user's account closes: the trips that no other user owns. */
 export function getTripsOwnedAlone(userId: string): Promise<string[]> {
   return tripSharing.listTripsOwnedAlone(getTripsDb(), userId);
 }

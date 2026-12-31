@@ -9,6 +9,8 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  /** Null while the account is in use. A deleted account keeps its row, and a recovery through its email clears the time. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
 /** The tables of sign-in that every app has. */
