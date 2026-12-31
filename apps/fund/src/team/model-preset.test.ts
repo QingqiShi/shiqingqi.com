@@ -1,11 +1,11 @@
-import { seededValues } from "@tuja/agent-harness/seeded-values";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import { describe, expect, it } from "vitest";
 import { HARNESS_IDS } from "#src/fund/runner/harness-ids.ts";
 import { modelPreset, presetName } from "./model-preset.ts";
 import { subagents } from "./subagents.ts";
 
 const CHOSEN = {
-  ...seededValues(HARNESS_IDS.portfolioManager),
+  ...defaultValues(HARNESS_IDS.portfolioManager),
   model: "fable",
   effort: "max",
   "subagent/researcher/model": "opus",

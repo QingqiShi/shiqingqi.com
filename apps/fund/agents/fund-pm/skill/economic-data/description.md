@@ -1,0 +1,1 @@
+Where to get economic data in your own code: inflation, jobs, interest rates, the Treasury yield curve, credit spreads, oil and thousands of other series, from FRED, the US Treasury and the New York Fed.

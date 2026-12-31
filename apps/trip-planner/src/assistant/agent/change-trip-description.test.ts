@@ -1,11 +1,14 @@
-import { seededValues } from "@tuja/agent-harness/seeded-values";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import { toolDescription } from "@tuja/agent-harness/value-of";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import { draftOpSchema, itemSchemas } from "#src/trips/ops/op-schema.ts";
 import { HARNESS_IDS } from "./harness-ids.ts";
 
-const OPS = toolDescription(seededValues(HARNESS_IDS.assistant), "change_trip");
+const OPS = toolDescription(
+  defaultValues(HARNESS_IDS.assistant),
+  "change_trip",
+);
 
 interface FieldName {
   name: string;

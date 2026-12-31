@@ -1,0 +1,1 @@
+How to read a booking confirmation for a flight, stay, car or train without mistakes, and where each of its fields goes in the trip. Use when the user gives a booking, as text, a screenshot or a PDF, and it should go into the trip or be checked against it.

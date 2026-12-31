@@ -1,8 +1,8 @@
 import { CLAUDE_OPTIONS } from "@tuja/agent-harness/claude-options";
+import { defaultValues } from "@tuja/agent-harness/default-values";
 import { describeParts } from "@tuja/agent-harness/describe-parts";
 import { groupTools } from "@tuja/agent-harness/group-tools";
 import { harnessKeys } from "@tuja/agent-harness/harness-keys";
-import { seededValues } from "@tuja/agent-harness/seeded-values";
 import type { AgentHarness, Label } from "@tuja/agent-harness/types";
 import { z } from "zod";
 import { TRIP_MODEL_ID } from "#src/ai/get-trip-model.ts";
@@ -44,7 +44,7 @@ const NO_TURN: TurnContext = {
   files: new Map(),
   fileData: new Map(),
   fileReader: () => Promise.reject(new Error("There is no turn.")),
-  values: seededValues(HARNESS_IDS.assistant),
+  values: defaultValues(HARNESS_IDS.assistant),
   signal: new AbortController().signal,
 };
 

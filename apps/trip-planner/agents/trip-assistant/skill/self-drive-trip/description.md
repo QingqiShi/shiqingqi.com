@@ -1,0 +1,1 @@
+How to plan days in a car that the user drives, own or rented - how long to drive, stops, parking, fuel or charging, and where each goes in the trip. Use with the planning guide when the trip or some of its days are a road trip.

@@ -79,8 +79,7 @@ apps/fund/.fund-outbox/
 
 # Generated descriptions of the agents
 apps/agents/src/_generated/harnesses.json
-packages/agent-harness/src/_generated/seeded-values.json
-apps/agents/.agents-values/
+packages/agent-harness/src/_generated/default-values.json
 
 # Generated effect-layer WGSL
 **/src/_generated/wgsl/

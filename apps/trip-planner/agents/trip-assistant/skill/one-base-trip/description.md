@@ -1,0 +1,1 @@
+How to plan a stay that is itself the trip - a resort, beach, island, spa or all-inclusive hotel, or a farm, village or country guesthouse - with quiet days, meals at the stay, and the way in and out. Use with the planning guide when people mainly stay in one place.

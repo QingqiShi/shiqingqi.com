@@ -1,0 +1,1 @@
+Runs the fund's screen now with your conditions. Saves both lists whole as a file in the research folder. Returns your conditions with your reason, how many stocks each list has, which of them you hold or have a case on, and the file's path.

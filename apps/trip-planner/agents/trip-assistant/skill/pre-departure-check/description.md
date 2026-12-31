@@ -1,0 +1,1 @@
+How to make a checklist for before the trip that fits this trip - documents, entry, driving, bookings, money, phone and health - without stating rules that change. Use when the user asks what to prepare, pack, book or check before they leave, or wants such a checklist in the trip.

@@ -1,4 +1,4 @@
-The words of the AI agents (system prompts, tool descriptions and guides) and their models are not in this app's code. They are in the database of the Agents app, under the keys that `src/harnesses.ts` lists. `apps/agents/AGENTS.md` says how to change them. The `{{name}}` in a text is a value that the code fills in, such as a limit.
+The words of the AI agents (system prompts, tool descriptions and guides) and their models come from the Agents app, under the keys that `src/harnesses.ts` lists. The `agents` folder holds only their defaults, for a part that is new and for an app that is not connected. `apps/agents/AGENTS.md` says how to change them. The `{{name}}` in a text is a value that the code fills in, such as a limit.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

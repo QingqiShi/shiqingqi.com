@@ -26,9 +26,7 @@
     "test": "vitest run",
     "agents:generate": "drizzle-kit generate",
     "agents:migrate": "tsx src/db/migrate-cli.ts",
-    "agents:session": "tsx src/db/dev/session-cli.ts",
-    "values:pull": "tsx src/values/dev/pull-values-cli.mts",
-    "values:migration": "tsx src/values/dev/values-migration-cli.mts"
+    "agents:session": "tsx src/db/dev/session-cli.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "catalog:",
