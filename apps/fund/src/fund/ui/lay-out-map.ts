@@ -42,7 +42,7 @@ export interface MapLayout {
   routes: MapRoute[];
 }
 
-/** Every distance of the lines, in pixels, before the scale. */
+/** Every distance of the lines, in pixels. */
 const PORT = 12;
 /** Where the lines leave the bottom of a step, from its middle. No other line stands at these places. */
 const OUT_PORTS = [1, 2, 3, 0.75, 1.75, 2.75, 1.25, 2.25, 3.25, 0.25];
@@ -394,20 +394,16 @@ function stackTracks(
  * step above what it causes or beside it, and the links as lines straight
  * across and straight down. The heights of the steps are not known, so a place down the
  * map counts from a line of its grid. A link that closes a loop goes up.
- * `scale` makes every distance of the lines smaller.
  */
-export function layOutMap(
-  {
-    steps,
-    links,
-    weakest,
-  }: {
-    steps: readonly { id: string }[];
-    links: readonly MapLink[];
-    weakest?: { step: string; from: string | null };
-  },
-  scale = 1,
-): MapLayout {
+export function layOutMap({
+  steps,
+  links,
+  weakest,
+}: {
+  steps: readonly { id: string }[];
+  links: readonly MapLink[];
+  weakest?: { step: string; from: string | null };
+}): MapLayout {
   const places = placeSteps(
     steps.map(({ id }) => id),
     links,
@@ -448,11 +444,11 @@ export function layOutMap(
         ? 0
         : (gap * (spot.gap - columns)) / columns + gap / 2
       : (gap * (2 * spot.column - columns + 1)) / (2 * columns);
-    return { pct, px: (px + spot.px) * scale };
+    return { pct, px: px + spot.px };
   };
   const xAt = (spot: Spot, width: number) => {
     const { pct, px } = across(spot);
-    return (pct * width * scale) / 100 + px;
+    return (pct * width) / 100 + px;
   };
 
   const tracks = rows.map(() => new Map<string, Track>());
@@ -489,16 +485,13 @@ export function layOutMap(
   }
   const channels = tracks.map((channel) => {
     const levels = stackTracks([...channel.values()], xAt);
-    return (
-      scale *
-      (levels === 0
-        ? EMPTY_CHANNEL
-        : FIRST_TRACK + (levels - 1) * TRACK + LAST_TRACK)
-    );
+    return levels === 0
+      ? EMPTY_CHANNEL
+      : FIRST_TRACK + (levels - 1) * TRACK + LAST_TRACK;
   });
   const trackAt = (channel: number, net: string): Down => ({
     line: 2 * channel + 1,
-    px: scale * (FIRST_TRACK + (tracks[channel].get(net)?.level ?? 0) * TRACK),
+    px: FIRST_TRACK + (tracks[channel].get(net)?.level ?? 0) * TRACK,
   });
 
   /** How many lines already use the sides at a gap, in each row. */
@@ -508,14 +501,14 @@ export function layOutMap(
     const used = sides.get(key) ?? 0;
     sides.set(key, used + 1);
     const away = Math.ceil(used / 2) * (used % 2 === 0 ? -1 : 1);
-    return { line: 2 * row, px: scale * (SIDE + away * TRACK) };
+    return { line: 2 * row, px: SIDE + away * TRACK };
   };
   const edgeOf = (column: number, beside: number): Across => ({
     pct: (beside * 100) / columns,
     px:
       beside === column
-        ? (scale * column * gap) / columns
-        : (scale * gap * (column + 1 - columns)) / columns,
+        ? (column * gap) / columns
+        : (gap * (column + 1 - columns)) / columns,
   });
 
   const routes = drawn.map((link): MapRoute => {
@@ -576,12 +569,12 @@ export function layOutMap(
   });
 
   const outerRoom = (count: number) =>
-    count === 0 ? 0 : scale * (LANE_SIDE + (count - 1) * LANE + 2);
+    count === 0 ? 0 : LANE_SIDE + (count - 1) * LANE + 2;
   return {
     columns,
     rows,
     channels,
-    gap: gap * scale,
+    gap,
     outer: { start: outerRoom(counts[0]), end: outerRoom(counts[columns]) },
     routes,
   };

@@ -53,9 +53,9 @@ const moveBy = <Place extends { px: number }>(place: Place, px: number) => ({
 /** The boxes that draw a line, one for each corner, and its arrows. `stroke` is the width of the line in whole pixels: a browser rounds a border to whole pixels, and the borders of two boxes must meet. */
 export function piecesOf(
   { turns, isLoop }: MapRoute,
-  { stroke, scale }: { stroke: number; scale: number },
+  stroke: number,
 ): { pieces: MapPiece[]; arrows: MapArrow[] } {
-  const xAt = ({ pct, px }: Across) => (pct * A_WIDTH * scale) / 100 + px;
+  const xAt = ({ pct, px }: Across) => (pct * A_WIDTH) / 100 + px;
   const box = (
     [left, right]: [Across, Across],
     [top, bottom]: [Down, Down],
@@ -81,11 +81,11 @@ export function piecesOf(
       : "left";
   const moved = (turn: Turn, back: number): Turn =>
     points === "down"
-      ? { x: turn.x, y: { ...turn.y, px: turn.y.px - back * scale } }
+      ? { x: turn.x, y: { ...turn.y, px: turn.y.px - back } }
       : {
           x: {
             ...turn.x,
-            px: turn.x.px + (points === "right" ? -back : back) * scale,
+            px: turn.x.px + (points === "right" ? -back : back),
           },
           y: turn.y,
         };
@@ -117,7 +117,7 @@ export function piecesOf(
           x: a.x,
           y: {
             ...a.y,
-            px: a.y.px + (isAbove(a.y, b.y) ? STUB : -STUB) * scale,
+            px: a.y.px + (isAbove(a.y, b.y) ? STUB : -STUB),
           },
         }
       : {
@@ -169,7 +169,7 @@ export function piecesOf(
     // The lane of a loop is long and most lines go down, so an arrow shows that it goes up.
     const { x } = turns[1];
     const line = turns[0].y.line - 1;
-    arrows.push(arrowAt({ x, y: { line, px: 9 * scale } }, "up"));
+    arrows.push(arrowAt({ x, y: { line, px: 9 } }, "up"));
   }
   return { pieces, arrows };
 }

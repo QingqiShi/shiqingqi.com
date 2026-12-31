@@ -27,7 +27,7 @@ const FIXED = [
 
 /** The pages of the site that the portfolio manager can open, for the tool's description. */
 export const SITE_MAP = `/ is the first page: what waits for the investor to do, the holdings, and how your latest summary opens.
-/research: your view of the whole market with its map in small, the titles of the other views you hold, and the conclusion of each stock that the fund does not own and has not passed on.
+/research: the titles of the views you hold, that of the whole market first, and the conclusion of each stock that the fund does not own and has not passed on.
 /research/questions: the questions that you opened, with your findings, and how you closed the others.
 /research/cash: your newest cash view.
 /research/screen: the screen's conditions and your reason for them.
