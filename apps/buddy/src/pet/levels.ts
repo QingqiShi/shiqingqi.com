@@ -161,6 +161,13 @@ export function levelForTokens(tokens: number) {
   return lv;
 }
 
+/** The tokens still to burn before the next level, or null at the last level. */
+export function tokensToNextLevel(level: number, tokens: number) {
+  if (level >= MAX_LEVEL) return null;
+
+  return Math.max(0, levelInfo(level + 1).thresholdB * 1e9 - tokens);
+}
+
 /** The number of filled pips: the progress from this level's threshold to the next, rounded down. */
 export function pipsFor(level: number, tokens: number) {
   if (level >= MAX_LEVEL) return PIPS;

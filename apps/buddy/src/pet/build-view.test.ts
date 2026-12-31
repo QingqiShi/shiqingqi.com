@@ -74,6 +74,7 @@ const COPY: PetCopy = {
     tokensAll: "all-time",
     merged: "{prs} in {days}",
     used: "{active} of {span}",
+    nextLevel: "{tokens} to go",
     trend: "{peak} {average}",
     github: "{n}",
     updated: "updated {ago}",

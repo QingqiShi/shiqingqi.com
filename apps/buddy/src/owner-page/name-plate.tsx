@@ -15,6 +15,8 @@ type NamePlateDetail = {
   levelLabel: string;
   /** Filled growth pips, of `PIPS`. */
   pips: number;
+  /** How many tokens the next level still takes. Null at the last level. */
+  nextLevel: string | null;
   /** One plain line: awake or asleep, and when the Mac last worked. */
   status: string;
 };
@@ -39,6 +41,11 @@ export function NamePlate({ name, detail }: NamePlateProps) {
               {detail.levelLabel}
             </Text>
             <Pips filled={detail.pips} />
+            {detail.nextLevel === null ? null : (
+              <Text as="span" look="caption" tone="muted">
+                {detail.nextLevel}
+              </Text>
+            )}
           </>
         )}
       </div>

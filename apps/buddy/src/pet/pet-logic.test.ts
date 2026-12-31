@@ -7,7 +7,7 @@ import {
 } from "./calendar.ts";
 import { FIVE_HOUR, SEVEN_DAY, forecast } from "./forecast.ts";
 import { formatLines } from "./format-tokens.ts";
-import { PIPS, levelForTokens, pipsFor } from "./levels.ts";
+import { PIPS, levelForTokens, pipsFor, tokensToNextLevel } from "./levels.ts";
 import { HOUR_MS, MINUTE_MS } from "./local-time.ts";
 import { moodOf } from "./mood-of.ts";
 import { brokenStreakOf, streakOf } from "./streak-of.ts";
@@ -88,6 +88,8 @@ test("the level comes from cumulative tokens, and the pips show the way to the n
   expect(pipsFor(2, 27.4e9)).toBe(3);
   expect(pipsFor(2, 34.99e9)).toBe(6);
   expect(pipsFor(9, 1000e9)).toBe(PIPS);
+  expect(tokensToNextLevel(3, 38.4e9)).toBeCloseTo(21.6e9);
+  expect(tokensToNextLevel(9, 1000e9)).toBe(null);
 });
 
 test("the mood is sleep, then prCelebration, then worry, then happy", () => {

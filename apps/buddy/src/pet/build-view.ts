@@ -17,7 +17,12 @@ import {
 } from "./forecast.ts";
 import { formatTokens, formatUsd, withCommas } from "./format-tokens.ts";
 import { hashOf } from "./hash-of.ts";
-import { levelForTokens, levelLabel, pipsFor } from "./levels.ts";
+import {
+  levelForTokens,
+  levelLabel,
+  pipsFor,
+  tokensToNextLevel,
+} from "./levels.ts";
 import type { LineContext } from "./lines-for.ts";
 import { linesFor } from "./lines-for.ts";
 import {
@@ -136,6 +141,7 @@ export function buildDays(state: PublicPetState, today: string, range: Range) {
     broken: brokenStreakOf(active, today),
     level,
     pips: pipsFor(level, allTotals.tokens),
+    tokensToNextLevel: tokensToNextLevel(level, allTotals.tokens),
   };
 }
 
@@ -460,6 +466,14 @@ export function usedText(view: DayView, copy: PetCopy) {
   ).length;
 
   return fillTemplate(copy.view.used, { span, active });
+}
+
+export function nextLevelText(view: DayView, copy: PetCopy) {
+  if (view.tokensToNextLevel === null) return null;
+
+  return fillTemplate(copy.view.nextLevel, {
+    tokens: formatTokens(view.tokensToNextLevel),
+  });
 }
 
 export function trendText(days: readonly UsageDay[], copy: PetCopy) {

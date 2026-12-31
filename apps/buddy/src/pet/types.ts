@@ -136,6 +136,7 @@ export type PetCopy = {
     tokensAll: string;
     merged: string;
     used: string;
+    nextLevel: string;
     trend: string;
     github: string;
     updated: string;
