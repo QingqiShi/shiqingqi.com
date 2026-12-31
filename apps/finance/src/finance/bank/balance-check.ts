@@ -24,6 +24,8 @@ export class BalanceCheckNotFoundError extends Error {}
 interface FetchedBankBalance {
   linkId: string;
   fetchedAt: Date;
+  /** The day the balance is for: the last day the provider reached the bank. */
+  on: string;
   balance: ProviderBalance;
 }
 
@@ -37,7 +39,7 @@ interface BackingRow {
  * Marks each live link that has usable `new` bank transactions waiting for the AI
  * step, because its ledger is incomplete until they are written, and returns how
  * many wait on each link. Given a `fetched` bank balance, it handles only that
- * link and also stores the balance on it: with the link's sign, dated today, and
+ * link and also stores the balance on it: with the link's sign, dated `on`, and
  * added to the balance history. The stored balance is null when the bank answers
  * in another currency. A link is written only when something changed.
  */
@@ -45,7 +47,7 @@ async function refresh(
   context: ServerWriteContext,
   fetched?: FetchedBankBalance,
 ): Promise<ReadonlyMap<string, number>> {
-  const { scope, today } = context;
+  const { scope } = context;
   const links = (await bankLinkRepository.listLive(scope)).filter(
     (link) => !fetched || link.id === fetched.linkId,
   );
@@ -79,7 +81,7 @@ async function refresh(
       if (bankBalanceMinor !== link.bankBalanceMinor) {
         fields.bankBalanceMinor = bankBalanceMinor;
       }
-      if (link.bankBalanceOn !== today) fields.bankBalanceOn = today;
+      if (link.bankBalanceOn !== fetched.on) fields.bankBalanceOn = fetched.on;
     }
     if (Object.keys(fields).length === 0) continue;
     await bankLinkRepository.patch(scope, link.id, fields);

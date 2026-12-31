@@ -418,6 +418,22 @@ describe("syncBankLinks", () => {
     },
   );
 
+  it("dates the balance to the day Lunch Flow last reached the bank", async () => {
+    fixture.accounts[0].lastRefreshedAt = new Date("2026-10-03T12:00:00Z");
+    fixture.balances["acc-current"] = { amountMinor: 5000, currency: "GBP" };
+
+    await sync();
+
+    const [link] = await db
+      .select()
+      .from(bankLinks)
+      .where(eq(bankLinks.id, currentLinkId));
+    expect(link).toMatchObject({
+      bankBalanceMinor: 5000,
+      bankBalanceOn: "2026-10-03",
+    });
+  });
+
   it("inverts amounts when the link's sign multiplier is -1", async () => {
     await db
       .update(bankLinks)
