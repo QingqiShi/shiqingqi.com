@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { day, instruments, teamSessions } from "../fund-schema.ts";
 import type { ScreenCondition } from "../market/types.ts";
+import { CONFIDENCE_LEVELS } from "./confidence-levels.ts";
 
 /** A condition that a case names, and the date by which it can be checked (null when it has none): what would show a case to own wrong, or what a watch case waits for. */
 export interface CaseCondition {
@@ -228,8 +229,8 @@ export const investmentCases = pgTable(
     baseBy: day("base_by"),
     upsidePrice: doublePrecision("upside_price"),
     upsideBy: day("upside_by"),
-    /** The writer's probability that the judgement is right and the stock reaches the upside price by its date. Given with the scenarios. */
-    confidence: doublePrecision("confidence"),
+    /** How sure the writer is that the judgement is right and the stock reaches the upside price by its date. Given with the scenarios. */
+    confidence: text("confidence", { enum: CONFIDENCE_LEVELS }),
     /** A key such as `china-demand`: trimmed, lowercase, with hyphens for spaces. */
     mainRisk: text("main_risk"),
     bearCase: text("bear_case"),
@@ -292,7 +293,7 @@ export const investmentCases = pgTable(
     ),
     check(
       "investment_cases_confidence_check",
-      sql`${t.confidence} >= 0 and ${t.confidence} <= 1`,
+      sql`${t.confidence} in ('low', 'medium', 'high')`,
     ),
     check(
       "investment_cases_edge_check",
@@ -347,8 +348,8 @@ export const investmentViews = pgTable(
     fundDoes: text("fund_does"),
     signals: jsonb("signals").$type<ViewSignal[]>().notNull(),
     checkOn: day("check_on").notNull(),
-    /** The writer's probability that the claim comes true. */
-    confidence: doublePrecision("confidence").notNull(),
+    /** How sure the writer is that the claim comes true. */
+    confidence: text("confidence", { enum: CONFIDENCE_LEVELS }).notNull(),
     counterCase: text("counter_case"),
     counterAnswer: text("counter_answer"),
     dropReason: text("drop_reason"),
@@ -376,7 +377,7 @@ export const investmentViews = pgTable(
     ),
     check(
       "investment_views_confidence_check",
-      sql`${t.confidence} >= 0 and ${t.confidence} <= 1`,
+      sql`${t.confidence} in ('low', 'medium', 'high')`,
     ),
     check(
       "investment_views_drop_reason_check",

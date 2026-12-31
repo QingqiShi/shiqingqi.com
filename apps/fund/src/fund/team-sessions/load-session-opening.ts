@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { FundDb } from "#src/db/types.ts";
 import { deskNotesSince, previousSessionBegan } from "../book/get-status.ts";
 import { changePct } from "../decisions/change-pct.ts";
+import type { Confidence } from "../decisions/confidence-levels.ts";
 import {
   cashViews,
   investmentCases,
@@ -69,7 +70,7 @@ export interface SessionOpening {
     stocks: CaseMove[];
   } | null;
   /** The views held now, by name, each with its confidence and whether it has a map: a version written before views had one has a straight chain. */
-  heldViews: { name: string; confidence: number; hasMap: boolean }[];
+  heldViews: { name: string; confidence: Confidence; hasMap: boolean }[];
   /** The open questions, the oldest first, each with the stock or the view that it is about, the day it was opened and the day its findings were last written. */
   openQuestions: {
     id: string;

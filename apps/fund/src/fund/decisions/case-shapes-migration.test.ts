@@ -55,7 +55,7 @@ describe("the migration that gives each kind of case its own fields", () => {
       whyWrong: "[made-up] Contracts cover next year.",
       proofBy: "2026-05-15",
       scenarios: { base: { price: 60 } },
-      confidence: 0.5,
+      confidence: "medium",
       mainRisk: "chip-demand",
     });
     const passRecord = trackedRecord(pass);

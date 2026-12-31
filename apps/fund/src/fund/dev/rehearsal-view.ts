@@ -88,7 +88,7 @@ export function rehearsalView(name: string, date: string, mark: string) {
       },
     ],
     checkOn: addDays(date, 3 * 365),
-    confidence: 0.6,
+    confidence: "medium",
     counterCase: `${mark} Most launches fail.`,
     counterAnswer: `${mark} These sell to existing customers.`,
   };

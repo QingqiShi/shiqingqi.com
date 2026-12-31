@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
+import type { Confidence } from "../decisions/confidence-levels.ts";
 import { investmentCases } from "../decisions/decisions-schema.ts";
 import { confirmedSplits, instruments } from "../fund-schema.ts";
 import { seed } from "../testing/seed.ts";
@@ -21,11 +22,11 @@ async function writeCase(
   upside: { price: number; by: string },
   {
     decision = "own",
-    confidence = 0.7,
+    confidence = "high",
     outcome = null,
   }: {
     decision?: "own" | "watch";
-    confidence?: number;
+    confidence?: Confidence;
     outcome?: "right" | "wrong" | null;
   } = {},
 ) {
@@ -92,7 +93,7 @@ describe("loadPurchaseLimit", () => {
       2,
       { price: 30, by: "2026-11-30" },
       {
-        confidence: 0.5,
+        confidence: "medium",
       },
     );
     await writeCase(

@@ -9,9 +9,11 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { border, font, rhythm, space } from "@tuja/ui/tokens.stylex";
 import type { ReactNode } from "react";
+import type { Confidence } from "../decisions/confidence-levels.ts";
 import { weightOf, type HeldStock } from "../views/stocks-on.ts";
 import { formatPercent } from "./format-percent.ts";
 import type { RepeatedHoldings } from "./repeated-holdings.ts";
+import { useConfidenceWord } from "./use-confidence-word.ts";
 
 const HEIGHT = "2.75rem";
 /** More symbols than this do not fit in one line, so they are counted. */
@@ -77,17 +79,26 @@ function StakeBar({ holdings }: { holdings: readonly HeldStock[] }) {
   );
 }
 
-/** A sentence with its figure, for `{pct}`, set apart. */
-function WithFigure({ text, pct }: { text: string; pct: number }) {
-  const [before, after] = text.split("{pct}");
+/** A sentence with its figure, for `{figure}`, set apart. */
+function WithFigure({ text, figure }: { text: string; figure: string }) {
+  const [before, after] = text.split("{figure}");
   return (
     <>
       {before}
       <Text as="span" look="bodySmall" weight="semibold" numeric>
-        {formatPercent(pct, { digits: 0 })}
+        {figure}
       </Text>
       {after}
     </>
+  );
+}
+
+function Sureness({ confidence }: { confidence: Confidence }) {
+  return (
+    <WithFigure
+      text={t({ en: "{figure} confidence", zh: "把握：{figure}" })}
+      figure={useConfidenceWord(confidence)}
+    />
   );
 }
 
@@ -118,8 +129,8 @@ export function ViewStake({
 }: {
   /** The holdings whose current case rests on the view, the largest first. */
   holdings: readonly HeldStock[];
-  /** From 0 to 1; null for a view that the manager dropped. */
-  confidence: number | null;
+  /** Null for a view that the manager dropped. */
+  confidence: Confidence | null;
   repeated?: RepeatedHoldings | null;
   /** What stands in place of the share of the fund when no holding rests on the view. */
   noStake?: ReactNode;
@@ -138,20 +149,17 @@ export function ViewStake({
           ) : (
             <WithFigure
               text={t({
-                en: "{pct} of the fund on it",
-                zh: "押了基金的 {pct}",
+                en: "{figure} of the fund on it",
+                zh: "押了基金的 {figure}",
               })}
-              pct={weightOf(holdings)}
+              figure={formatPercent(weightOf(holdings), { digits: 0 })}
             />
           )}
           {repeated === null ? null : <RepeatedText repeated={repeated} />}
         </Text>
         {confidence === null ? null : (
           <Text as="span" look="bodySmall" tone="muted">
-            <WithFigure
-              text={t({ en: "{pct} sure", zh: "把握 {pct}" })}
-              pct={confidence * 100}
-            />
+            <Sureness confidence={confidence} />
           </Text>
         )}
       </span>
