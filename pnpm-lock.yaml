@@ -341,9 +341,6 @@ importers:
       drizzle-kit:
         specifier: ^0.31.11
         version: 0.31.11
-      fund:
-        specifier: workspace:*
-        version: link:../fund
       jsdom:
         specifier: 'catalog:'
         version: 31.3.0
@@ -365,9 +362,6 @@ importers:
       postcss-preset-env:
         specifier: ^11.6.3
         version: 11.6.3(postcss@8.5.28)
-      trip-planner:
-        specifier: workspace:*
-        version: link:../trip-planner
       tsx:
         specifier: 'catalog:'
         version: 4.23.16

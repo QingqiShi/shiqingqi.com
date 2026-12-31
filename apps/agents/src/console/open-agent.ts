@@ -7,10 +7,10 @@ import { notFound } from "next/navigation";
 import "server-only";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
+import { registeredAgents } from "#src/integration/registered-agents.ts";
 import { inProject } from "#src/projects/in-project.ts";
 import { currentValues } from "#src/values/current-values.ts";
 import { agentPath } from "./agent-path.ts";
-import { agentsOf } from "./agents-of.ts";
 
 export interface OpenedAgent {
   projectId: string;
@@ -30,10 +30,11 @@ async function open(
     given.agent === undefined ? "/" : agentPath(given.agent),
   );
   const opened = await inProject(getAgentsDb(), projectId, async (scope) => {
-    const agents = await agentsOf(scope);
+    const agents = await registeredAgents.list(scope);
     const agent =
       given.agent === undefined
-        ? agents.at(0)
+        ? // The list on the page shows the helpers last.
+          (agents.find(({ isHelper }) => !isHelper) ?? agents.at(0))
         : agents.find(({ id }) => id === given.agent);
     return agent && { agent, values: await currentValues(scope, agent.id) };
   });

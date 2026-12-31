@@ -9,7 +9,6 @@ import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { cluster } from "@tuja/ui/primitives/stack.stylex";
 import type { Metadata } from "next";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
-import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 import { DeleteAccountButton } from "#src/settings/delete-account-button.tsx";
 import { PreferencesSettings } from "#src/settings/preferences-settings.tsx";
 import { SignOutButton } from "#src/settings/sign-out-button.tsx";
@@ -37,10 +36,7 @@ export default async function Page({ params }: PageProps) {
       <Section level={2} title={t({ en: "Account", zh: "账号" })}>
         <div css={cluster.tight}>
           <SignOutButton />
-          <DeleteAccountButton
-            projectId={projectId}
-            keepsAgents={projectId === FIRST_PARTY_PROJECT_ID}
-          />
+          <DeleteAccountButton projectId={projectId} />
         </div>
       </Section>
     </NavigationStack>

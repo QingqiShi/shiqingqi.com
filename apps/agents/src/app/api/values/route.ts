@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { json, signedInRoute } from "#src/auth/signed-in-route.ts";
 import { acceptsChange } from "#src/console/accepts-change.ts";
-import { agentsOf } from "#src/console/agents-of.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
+import { registeredAgents } from "#src/integration/registered-agents.ts";
 import { changeProject } from "#src/projects/in-project.ts";
 import { saveValues } from "#src/values/save-values.ts";
 
@@ -29,7 +29,9 @@ export const POST = signedInRoute(
       getAgentsDb(),
       projectId,
       async (scope) => {
-        const agent = (await agentsOf(scope)).find(({ id }) => id === agentId);
+        const agent = (await registeredAgents.list(scope)).find(
+          ({ id }) => id === agentId,
+        );
         if (!agent) return "no_such_agent";
         return saveValues(
           scope,

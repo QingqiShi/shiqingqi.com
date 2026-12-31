@@ -1,0 +1,1 @@
+ALTER TABLE "harness_values" ALTER COLUMN "project_id" DROP DEFAULT;

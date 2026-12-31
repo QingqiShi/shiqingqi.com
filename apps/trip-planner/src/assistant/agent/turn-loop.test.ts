@@ -160,11 +160,12 @@ it("keeps a whole refused turn out of the history, which would be refused again"
 
 it("starts no turn while the assistant's words cannot be read, and the next message works", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.stubEnv("AGENTS_API_KEY", "agents_key");
   vi.stubEnv("AGENTS_APP_URL", "http://127.0.0.1:1");
   const request = await requestOn(() => textStep("Hello."));
   expect(await runTurn(request)).toEqual({ status: "failed" });
 
-  vi.stubEnv("AGENTS_APP_URL", "");
+  vi.stubEnv("AGENTS_API_KEY", "");
   const next = await runTurn(request);
   if (next.status !== "started") throw new Error(next.status);
   expect(await next.finished).toBe("ok");

@@ -14,8 +14,8 @@ import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { ApiKeys } from "#src/connect/api-keys.tsx";
 import { ConnectPrompt } from "#src/connect/connect-prompt.tsx";
-import { agentsOf } from "#src/console/agents-of.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
+import { registeredAgents } from "#src/integration/registered-agents.ts";
 import { Anchor } from "#src/links/anchor.tsx";
 import { inProject } from "#src/projects/in-project.ts";
 
@@ -33,7 +33,7 @@ export default async function Page({ params }: PageProps) {
     projectId,
     async (scope) => ({
       keys: await apiKeyStore.list(scope),
-      hasAgents: (await agentsOf(scope)).length > 0,
+      hasAgents: (await registeredAgents.list(scope)).length > 0,
     }),
   );
   const day = new Intl.DateTimeFormat(locale, {

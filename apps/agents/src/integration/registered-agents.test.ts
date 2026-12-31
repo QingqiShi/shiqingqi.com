@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 import { changeProject, inProject } from "#src/projects/in-project.ts";
 import { projects } from "#src/projects/projects-schema.ts";
 import { currentValues } from "#src/values/current-values.ts";
@@ -192,23 +191,15 @@ describe("an agent that an app registers", () => {
     expect((await read(MINE))?.prompt).toContain("You help kindly.");
   });
 
-  it("goes with its words, but the words of an agent of this repository stay", async () => {
+  it("goes with its words", async () => {
     await register(MINE);
     await changeProject(db, MINE, (scope) =>
       registeredAgents.remove(scope, AGENT),
-    );
-    await changeProject(db, FIRST_PARTY_PROJECT_ID, (scope) =>
-      registeredAgents.remove(scope, "fund-pm"),
     );
 
     expect(
       await inProject(db, MINE, (scope) => currentValues(scope, AGENT)),
     ).toEqual({});
-    expect(
-      await inProject(db, FIRST_PARTY_PROJECT_ID, (scope) =>
-        currentValues(scope, "fund-pm"),
-      ),
-    ).not.toEqual({});
   });
 });
 

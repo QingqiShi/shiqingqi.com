@@ -2,7 +2,6 @@ import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { PageHeader } from "@tuja/ui/components/page-header";
 import { AgentMap } from "./agent-map.tsx";
 import { agentPath } from "./agent-path.ts";
-import { isFirstPartyAgent } from "./agents-of.ts";
 import type { OpenedAgent } from "./open-agent.ts";
 import { RemoveAgent } from "./remove-agent.tsx";
 
@@ -21,7 +20,7 @@ export function AgentOverview({ agent, values, locale }: OpenedAgent) {
         locale={locale}
         hrefOf={(part) => getLocalePath(agentPath(agent.id, part), locale)}
       />
-      {isFirstPartyAgent(agent.id) ? null : <RemoveAgent agentId={agent.id} />}
+      <RemoveAgent agentId={agent.id} />
     </>
   );
 }
