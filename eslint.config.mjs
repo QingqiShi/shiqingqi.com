@@ -1266,17 +1266,13 @@ export default defineConfig([
       "scripts/**/*.mjs",
       "apps/*/e2e/**/*.mjs",
       "apps/*/babel-plugins.mjs",
-      "apps/agents/public/new-key.mjs",
       "packages/tmdb-codegen/src/generator.js",
     ],
     ...tsEslint.configs.disableTypeChecked,
     languageOptions: {
       parserOptions: { projectService: false },
       globals: {
-        AbortSignal: "readonly",
-        URL: "readonly",
         console: "readonly",
-        fetch: "readonly",
         process: "readonly",
       },
     },
