@@ -1,7 +1,9 @@
 import { makeRateLimiter } from "@tuja/server-clients/make-rate-limiter";
 import "server-only";
-import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
+import { apiKeyStore, type KeyAccess } from "#src/api-keys/api-key-store.ts";
+import { keyRequestStore } from "#src/api-keys/key-request-store.ts";
 import { json } from "#src/auth/signed-in-route.ts";
+import { approvalUrl } from "#src/connect/approval-url.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
 import { hasRedis } from "#src/has-redis.ts";
 
@@ -23,12 +25,12 @@ async function secondsToWait(projectId: string): Promise<number | null> {
   }
 }
 
-/** A route of the public API, for an app's server that sends an API key. `run` gets the project of the key. */
+/** A route of the public API, for an app's server that sends an API key. `run` gets what the key opens. */
 export function apiRoute<Params>(
   run: (
     request: Request,
     params: Params,
-    projectId: string,
+    access: KeyAccess,
   ) => Promise<Response>,
 ) {
   return async (
@@ -39,21 +41,29 @@ export function apiRoute<Params>(
       request.headers.get("Authorization") ?? "",
     )?.[1];
     const db = getAgentsDb();
-    const projectId = key
-      ? await apiKeyStore.projectOf(db, key, new Date())
-      : null;
-    if (projectId === null) {
+    const access = key ? await apiKeyStore.accessOf(db, key, new Date()) : null;
+    if (access === null) {
+      const waiting = key && (await keyRequestStore.idOf(db, key, new Date()));
+      if (waiting) {
+        return json(
+          {
+            error: "A person must approve this API key first.",
+            approveUrl: approvalUrl(waiting),
+          },
+          403,
+        );
+      }
       return json(
         { error: "Send a valid API key as `Authorization: Bearer <key>`." },
         401,
       );
     }
-    const wait = await secondsToWait(projectId);
+    const wait = await secondsToWait(access.projectId);
     if (wait !== null) {
       const response = json({ error: "Too many requests." }, 429);
       response.headers.set("Retry-After", String(wait));
       return response;
     }
-    return run(request, await context.params, projectId);
+    return run(request, await context.params, access);
   };
 }

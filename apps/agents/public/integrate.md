@@ -4,14 +4,39 @@ Agents (https://agents.qingqi.dev) keeps the words and settings of your AI agent
 
 Your app still calls the model and runs the tools itself. Agents never sees a conversation, and it never needs the key of your model provider.
 
-There is no library to install. You need two HTTP requests and an API key:
+There is no library to install. You need an API key and two HTTP requests:
 
-1. **Register** each agent when your app deploys: `PUT /api/v1/agents/<id>`.
-2. **Read** the agent when your app runs it: `GET /api/v1/agents/<id>`.
+1. **Get a key.** A coding agent does this with one command, and a person approves the key once.
+2. **Register** each agent when your app deploys: `PUT /api/v1/agents/<id>`.
+3. **Read** the agent when your app runs it: `GET /api/v1/agents/<id>`.
 
-Send the key with both as `Authorization: Bearer $AGENTS_API_KEY`. A person makes the key at https://agents.qingqi.dev/connect. Keep it on the server. Never put it in code that a browser loads, and never commit it.
+A coding agent can do all of this. The person only opens one link and approves.
 
-## 1. Register an agent
+## 1. Get a key
+
+Save this script outside your repository, read it, and run it in the folder of your app. It needs Node.js 20 or later. It saves the key without printing it, so the key never shows in a conversation or a log.
+
+```bash
+curl -fsS https://agents.qingqi.dev/new-key.mjs -o /tmp/new-key.mjs
+```
+
+Tell it where the key goes. `--save-to` adds `AGENTS_API_KEY` to a file that Git ignores. The command after `--` gets the key on its standard input, so any tool that stores a secret can take it. You can use both at once:
+
+```bash
+node /tmp/new-key.mjs --app "My shop" --save-to .env.local -- vercel env add AGENTS_API_KEY --environment production --sensitive --yes
+```
+
+The script prints a link and the last four characters of the key. **Give both to the person right away, and go on with the steps below.** The person opens the link, signs in or signs up, checks that the page shows the same characters, and approves.
+
+Until then, each request with the key gets status 403, with the link again as `approveUrl`. Deploy the app after the approval. An approval link works for 7 days. After that, run the script again.
+
+Send the key with each request as `Authorization: Bearer $AGENTS_API_KEY`. Keep it on the server. Never put it in code that a browser loads, and never commit it.
+
+**A key opens only the agents of its own app**, which is the name after `--app`. Use one key for each app. To replace a key, ask for a new one with the same name, and it opens the same agents.
+
+A person can also make a key by hand at https://agents.qingqi.dev/connect.
+
+## 2. Register an agent
 
 Move the prompt and the tool descriptions of the agent out of the code that runs it, into a script that sends them. Run the script on each deployment.
 
@@ -57,7 +82,7 @@ if (!response.ok) throw new Error(await response.text());
 
 **Registering again never undoes an edit.** The words in the definition apply only to a part that is new. The parts themselves always follow the definition: a section, tool or skill that you take out is gone from the agent. To give a part new words from code, give it a new id or name.
 
-The answer is `{ "id", "url" }`. A person edits the agent at that URL. An invalid definition gets status 400 with `issues`, and each issue has the `path` of the field and a `message`.
+The answer is `{ "id", "url" }`. A person edits the agent at that URL. When another app in the account has an agent with the same id, the answer is 409. An invalid definition gets status 400 with `issues`, and each issue has the `path` of the field and a `message`.
 
 ### The fields
 
@@ -91,7 +116,7 @@ Most agents need none of these fields.
 
 The `prompt` in the answer leaves out a section with a `condition` or `insertedAs`. Read its text from `values`, and let your code add it.
 
-## 2. Read the agent when it runs
+## 3. Read the agent when it runs
 
 ```ts
 let last;
@@ -168,13 +193,14 @@ Read once per run of the agent, or keep the answer for about 30 seconds in a bus
 
 ## Remove an agent
 
-`DELETE /api/v1/agents/<id>` deletes the agent with its texts and their history. This cannot be undone. A person can do the same on the site.
+`DELETE /api/v1/agents/<id>` deletes an agent of the app with its texts and their history. This cannot be undone. A person can do the same on the site.
 
 ## Limits
 
 | What                         | Limit                                                         |
 | ---------------------------- | ------------------------------------------------------------- |
 | Requests                     | 300 a minute. Above it, the answer is 429 with `Retry-After`. |
+| New keys                     | 20 an hour from one address                                   |
 | Agents                       | 50                                                            |
 | One definition               | 1 MB                                                          |
 | One text                     | 50,000 characters                                             |
@@ -182,6 +208,6 @@ Read once per run of the agent, or keep the answer for about 30 seconds in a bus
 
 ## Check that it works
 
-1. Run the registration script, and open the `url` from the answer.
-2. Change a word of the prompt on the site and save it.
+1. Run the registration script. Status 403 means that the person has not approved the key yet.
+2. Give the person the `url` from the answer. They change a word of the prompt there and save it.
 3. Run the agent, and check that the request to your model has the new word.

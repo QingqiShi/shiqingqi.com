@@ -64,6 +64,13 @@
       "when": 1798734329988,
       "tag": "0008_api",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798740535420,
+      "tag": "0009_keys_of_apps",
+      "breakpoints": true
     }
   ]
 }

@@ -15,6 +15,7 @@ import { registeredAgents } from "./registered-agents.ts";
 const MINE = "00000000-0000-4000-8000-00000000000a";
 const THEIRS = "00000000-0000-4000-8000-00000000000b";
 const AGENT = "support";
+const APP = "My shop";
 
 const definition: z.input<typeof agentDefinition> = {
   name: "Support",
@@ -40,9 +41,9 @@ afterEach(async () => {
   await db.close();
 });
 
-function register(projectId: string, given = definition) {
+function register(projectId: string, given = definition, app = APP) {
   return changeProject(db, projectId, (scope) =>
-    registeredAgents.register(scope, AGENT, agentDefinition.parse(given)),
+    registeredAgents.register(scope, app, AGENT, agentDefinition.parse(given)),
   );
 }
 
@@ -52,9 +53,9 @@ function edit(projectId: string, key: string, value: string) {
   );
 }
 
-function read(projectId: string) {
+function read(projectId: string, app = APP) {
   return inProject(db, projectId, async (scope) => {
-    const harness = await registeredAgents.find(scope, AGENT);
+    const harness = await registeredAgents.find(scope, app, AGENT);
     return harness && agentAnswer(harness, await currentValues(scope, AGENT));
   });
 }
@@ -182,6 +183,15 @@ describe("an agent that an app registers", () => {
     expect(await read(MINE)).toBeDefined();
   });
 
+  it("is out of reach of another app in the same project", async () => {
+    await register(MINE);
+    await edit(MINE, harnessKeys.prompt("role"), "You help kindly.");
+
+    expect(await read(MINE, "My blog")).toBeUndefined();
+    expect(await register(MINE, definition, "My blog")).toBe("other_app");
+    expect((await read(MINE))?.prompt).toContain("You help kindly.");
+  });
+
   it("goes with its words, but the words of an agent of this repository stay", async () => {
     await register(MINE);
     await changeProject(db, MINE, (scope) =>
@@ -203,18 +213,21 @@ describe("an agent that an app registers", () => {
 });
 
 describe("an API key", () => {
-  it("opens only its own project, until the user removes it", async () => {
+  it("opens only its own project and app, until the user removes it", async () => {
     const now = new Date();
-    const key = await changeProject(db, MINE, apiKeyStore.create);
+    const access = { projectId: MINE, app: APP };
+    const key = await changeProject(db, MINE, (scope) =>
+      apiKeyStore.create(scope, APP),
+    );
     if (key === null) throw new Error("No key was made.");
     const [{ id }] = await inProject(db, MINE, apiKeyStore.list);
 
-    expect(await apiKeyStore.projectOf(db, key, now)).toBe(MINE);
-    expect(await apiKeyStore.projectOf(db, `${key}x`, now)).toBeNull();
+    expect(await apiKeyStore.accessOf(db, key, now)).toEqual(access);
+    expect(await apiKeyStore.accessOf(db, `${key}x`, now)).toBeNull();
 
     await changeProject(db, THEIRS, (scope) => apiKeyStore.remove(scope, id));
-    expect(await apiKeyStore.projectOf(db, key, now)).toBe(MINE);
+    expect(await apiKeyStore.accessOf(db, key, now)).toEqual(access);
     await changeProject(db, MINE, (scope) => apiKeyStore.remove(scope, id));
-    expect(await apiKeyStore.projectOf(db, key, now)).toBeNull();
+    expect(await apiKeyStore.accessOf(db, key, now)).toBeNull();
   });
 });

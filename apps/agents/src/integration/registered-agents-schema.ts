@@ -7,6 +7,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { FIRST_APP } from "#src/api-keys/app-name.ts";
 import { projects } from "#src/projects/projects-schema.ts";
 
 /** The agents that apps registered through the API, with their parts. The words of the parts are in `harness_values`. */
@@ -17,6 +18,8 @@ export const registeredAgents = pgTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     agentId: text("agent_id").notNull(),
+    /** The app whose key registered the agent. Only the keys of that app open it. */
+    app: text("app").notNull().default(FIRST_APP),
     harness: jsonb("harness").$type<AgentHarness>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
