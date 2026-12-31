@@ -19,7 +19,9 @@ interface EffectOccluderOptions {
  * that shows over the page, such as a sheet, a menu or a dialog. While the
  * element has a box, the effect layer draws nothing for each registered
  * element that the box overlaps and that is not inside the element, so that
- * no effect shows over it. The layer measures the box like that of a
+ * no effect shows over it. An occluder on the viewport attachment, such as a
+ * toast, leaves the effects that scroll with the page, except dust: it already
+ * shows over them. The layer measures the box like that of a
  * registered element, so an occluder with `opacity: 0` or `visibility: hidden`
  * has no box and hides nothing. Use `{ modal: true }` for an occluder that
  * locks the page. Outside an `EffectLayerProvider` the ref does nothing.

@@ -33,6 +33,7 @@ install();
 const { d, isBindGroupLayout, tgpu } = await import("typegpu");
 const [
   { blackHoleShader },
+  { causticShader },
   { debugShader },
   { dustShader },
   { dustSimulation },
@@ -45,6 +46,7 @@ const [
   { spectrumShader },
 ] = await Promise.all([
   import("../src/effect-layer/black-hole-shader.ts"),
+  import("../src/effect-layer/caustic-shader.ts"),
   import("../src/effect-layer/debug-shader.ts"),
   import("../src/effect-layer/dust-shader.ts"),
   import("../src/effect-layer/dust-simulation.ts"),
@@ -71,6 +73,11 @@ const PIPELINES: Record<string, Pipeline> = {
   spectrumThreads: {
     vertex: spectrumShader.threadsVertex,
     fragment: spectrumShader.threadsFragment,
+  },
+  caustic: causticShader,
+  causticRays: {
+    vertex: causticShader.raysVertex,
+    fragment: causticShader.raysFragment,
   },
   blackHole: blackHoleShader,
   liquid: liquidShader,

@@ -1,4 +1,5 @@
 import { blackHoleEffect } from "./black-hole-effect.ts";
+import { causticEffect } from "./caustic-effect.ts";
 import { dustEffect } from "./dust-effect.ts";
 import { EFFECT_ROLES, type EffectRole } from "./effect-roles.ts";
 import { liquidEffect } from "./liquid-effect.ts";
@@ -26,6 +27,7 @@ const ROLE_EFFECTS = new Map<EffectRole, Effect>([
   ["pond", pondEffect],
   ["sliderLiquid", sliderLiquidEffect],
   ["spectrum", spectrumEffect],
+  ["caustic", causticEffect],
 ]);
 
 /**

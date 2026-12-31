@@ -9,6 +9,7 @@ import {
 } from "./create-element-tracker.ts";
 import { NO_SETTINGS } from "./effect-setting-defaults.ts";
 import { PAGE_SCOPE } from "./plan-scopes.ts";
+import { VIEWPORT_ATTACHMENT } from "./resolve-attachment.ts";
 
 const ON_PAGE = { scope: PAGE_SCOPE, holds: null };
 
@@ -77,5 +78,59 @@ describe("createEffectRegistry tracking", () => {
     expect(observers.resizeObserversOf(target)).toBe(0);
     expect(observers.intersectionObservers()).toBe(0);
     expect(registry.records(clockAt())).toEqual([]);
+  });
+});
+
+describe("an occluder", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  const ON_VIEWPORT = { ...ON_PAGE, attachment: VIEWPORT_ATTACHMENT };
+
+  function shownUnder(occluder: typeof ON_PAGE) {
+    const { registry, measureAll } = setUp();
+    const onPage = element(0, 0);
+    const onViewport = element(0, 0);
+    const withDust = element(0, 0);
+    registry.register(onPage, 1, NO_SETTINGS, ON_PAGE);
+    registry.register(onViewport, 1, NO_SETTINGS, ON_VIEWPORT);
+    registry.register(
+      withDust,
+      1,
+      {
+        ...NO_SETTINGS,
+        dust: { density: 0, burst: 1, shakes: 0 },
+      },
+      ON_PAGE,
+    );
+    registry.register(element(50, 0), 0, NO_SETTINGS, {
+      ...occluder,
+      occludes: true,
+    });
+    measureAll();
+    const shown = registry.records(clockAt()).map((record) => record.element);
+    return {
+      onPage: shown.includes(onPage),
+      onViewport: shown.includes(onViewport),
+      withDust: shown.includes(withDust),
+    };
+  }
+
+  it("on the viewport, such as a toast, leaves the effects that scroll with the page, except dust", () => {
+    expect(shownUnder(ON_VIEWPORT)).toEqual({
+      onPage: true,
+      onViewport: false,
+      withDust: false,
+    });
+  });
+
+  it("on the page takes away every effect that it overlaps", () => {
+    expect(shownUnder(ON_PAGE)).toEqual({
+      onPage: false,
+      onViewport: false,
+      withDust: false,
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { EFFECT_OMIT, OMITTED } from "./effect-content.ts";
+import { imageOfMarkup } from "./image-of-markup.ts";
 import { familiesOf, inlineFontFaces } from "./inline-font-faces.ts";
 
 /**
@@ -390,17 +391,11 @@ export async function rasterizeContent(root: Element, pixelRatio: number) {
   fonts.textContent = await inlineFontFaces(families);
   image.prepend(fonts);
 
-  const markup = new XMLSerializer().serializeToString(image);
   // The content is laid out at device-pixel size with `zoom`, so that each
   // engine snaps text and boxes to device pixels, as on the page. In WebKit,
   // an image at CSS size that the canvas scales would snap them to CSS
   // pixels.
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}"><foreignObject x="0" y="0" width="100%" height="100%">${markup}</foreignObject></svg>`;
-  const svgImage = new Image();
-  // A blob: URL taints the canvas in Chromium and WebKit, and WebGPU cannot
-  // copy a tainted canvas. A data: URL does not taint it.
-  svgImage.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  await svgImage.decode();
+  const svgImage = await imageOfMarkup(image, width, height);
 
   const canvas = document.createElement("canvas");
   canvas.width = width;

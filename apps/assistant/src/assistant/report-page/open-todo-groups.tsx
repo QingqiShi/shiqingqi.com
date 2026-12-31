@@ -12,6 +12,7 @@ import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { rhythm } from "@tuja/ui/tokens.stylex";
 import { useState } from "react";
 import { TitleAction } from "../shell/title-action.tsx";
+import { DayClearedCard } from "./day-cleared-card.tsx";
 import {
   groupOpenTodos,
   orderRuns,
@@ -24,6 +25,7 @@ import { SortableTodoList } from "./sortable-todo-list.tsx";
 import { isOpen, type TodoItemData } from "./to-todo-item-data.ts";
 import { TodoListTools, useTodoSelection } from "./todo-selection-area.tsx";
 import { useTodoStore } from "./todo-store-provider.tsx";
+import { useDayCleared } from "./use-day-cleared.ts";
 
 function rowOf(id: string) {
   return document.querySelector<HTMLElement>(`[data-todo-row="${id}"]`);
@@ -62,6 +64,13 @@ export function OpenTodoGroups({
   };
   const open = rows.filter(isOpen);
   const views = groupOpenTodos(open, today);
+  const isDayCleared = useDayCleared(
+    views.today.flatMap((group) => group.todos),
+    rows,
+  );
+  const showsCleared = isDayCleared && view === "today";
+  const countOf = (key: TodoBoardView) =>
+    views[key].reduce((sum, group) => sum + group.todos.length, 0);
   const addedTo: Record<TodoBoardView, string> = {
     today: t({ en: "Added to Today", zh: "已添加到“今天”" }),
     upcoming: t({ en: "Added to Upcoming", zh: "已添加到“接下来”" }),
@@ -71,14 +80,14 @@ export function OpenTodoGroups({
     <>
       {name}{" "}
       <Text as="span" look="label" tone="muted" numeric css={styles.count}>
-        {views[key].reduce((sum, group) => sum + group.todos.length, 0)}
+        {countOf(key)}
       </Text>
     </>
   );
 
   return (
     <>
-      {open.length === 0 ? (
+      {open.length === 0 && !showsCleared ? (
         <Text as="p" look="bodySmall" tone="muted">
           {t({
             en: "Nothing open. Add one below, and the morning report adds what your mail asks of you.",
@@ -130,7 +139,9 @@ export function OpenTodoGroups({
         />
         <TodoListTools />
       </div>
-      {views[view].length === 0 && open.length > 0 ? (
+      {showsCleared ? (
+        <DayClearedCard upcomingCount={countOf("upcoming")} />
+      ) : views[view].length === 0 && open.length > 0 ? (
         <Text as="p" tone="muted">
           {view === "today"
             ? t({ en: "Nothing for today.", zh: "今天没有待办。" })
