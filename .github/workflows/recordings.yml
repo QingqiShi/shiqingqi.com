@@ -1,0 +1,73 @@
+name: Recordings
+
+# The home page shows each project in use. When a change reaches a project, this
+# records that project again from the new code and replaces its recording.
+on:
+  push:
+    branches: [master]
+    paths:
+      - apps/**
+      - packages/**
+  workflow_dispatch:
+  # A change to the recorder records too, and keeps the result for a look.
+  pull_request:
+    paths:
+      - .github/workflows/recordings.yml
+      - apps/web/recordings/**
+
+# A run that waits is replaced by a newer one. That one starts from the last run
+# that succeeded, so it also covers the changes of the replaced run.
+concurrency:
+  group: recordings-${{ github.ref }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  record:
+    # macOS has the Chinese font that most visitors see, and a GPU.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TMDB_API_TOKEN: ${{ secrets.TMDB_API_TOKEN }}
+      LICENSED_FONTS_READ_WRITE_TOKEN: ${{ secrets.LICENSED_FONTS_READ_WRITE_TOKEN }}
+      RECORDINGS_READ_WRITE_TOKEN: ${{ secrets.RECORDINGS_READ_WRITE_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Recordings in the fallback font must not replace those in the real one.
+      - name: Check the secrets
+        if: github.event_name != 'pull_request'
+        run: |
+          for name in LICENSED_FONTS_READ_WRITE_TOKEN RECORDINGS_READ_WRITE_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Add the repository secret $name."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Install ffmpeg
+        run: command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
+      - name: Record what changed
+        run: |
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            args=(--draft)
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            since=$(gh run list --workflow recordings.yml --branch master --status success --limit 1 --json headSha --jq '.[0].headSha // ""')
+            if [ -n "$since" ]; then args=(--since "$since"); fi
+          fi
+          pnpm --filter web recordings ${args[@]+"${args[@]}"}
+      # One project that fails keeps its old recording, and the others go up.
+      - name: Upload the recordings
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: if [ -d apps/web/public/recordings ]; then pnpm --filter web recordings:upload; fi
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          name: recordings
+          path: apps/web/public/recordings
+          retention-days: 7

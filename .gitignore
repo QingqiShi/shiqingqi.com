@@ -103,3 +103,6 @@ apps/*/e2e/.web-server-errors.log
 
 # Agent skills installed on demand (posthog-cli api skill install)
 .agents/
+
+# Recordings of the projects, which `pnpm --filter web recordings` makes
+apps/web/public/recordings/

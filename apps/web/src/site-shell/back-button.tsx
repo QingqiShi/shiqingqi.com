@@ -12,16 +12,10 @@ import { usePathname } from "next/navigation";
 import { useBackOverride } from "./back-override-provider.tsx";
 
 // Intermediate route segments that have no page of their own — detail pages
-// live beneath them (e.g. `/experiences/citadel`,
-// `/design-system/foundations/typography`). Stripping the last segment to find
-// a parent would land on these non-existent routes, so we skip them entirely
-// and step up to the next real ancestor.
-const ignoredSegments = new Set([
-  "experiences",
-  "education",
-  "foundations",
-  "components",
-]);
+// live beneath them (e.g. `/design-system/foundations/typography`). Stripping
+// the last segment to find a parent would land on these non-existent routes, so
+// we skip them entirely and step up to the next real ancestor.
+const ignoredSegments = new Set(["foundations", "components"]);
 
 interface BackButtonProps {
   locale: SupportedLocale;

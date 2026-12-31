@@ -60,6 +60,15 @@
     min-height: 100dvh;
   }
 
+  /* A page of full screens stops on each one. */
+  html:has([data-snap]) {
+    scroll-snap-type: y mandatory;
+  }
+
+  [data-snap] {
+    scroll-snap-align: start;
+  }
+
   body {
     min-height: 100dvh;
     -moz-osx-font-smoothing: grayscale;

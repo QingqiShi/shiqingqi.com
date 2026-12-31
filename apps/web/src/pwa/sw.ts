@@ -6,8 +6,10 @@ import {
   disableNavigationPreload,
   ExpirationPlugin,
   NetworkFirst,
+  NetworkOnly,
   Serwist,
 } from "serwist";
+import { RECORDINGS_ORIGIN } from "#src/recordings-origin.ts";
 import { freshPageLoad } from "./fresh-page-load.ts";
 
 declare global {
@@ -28,6 +30,11 @@ const serwist = new Serwist({
   skipWaiting: true,
   clientsClaim: true,
   runtimeCaching: [
+    // Safari asks for a video in parts, and a stored copy cannot answer that.
+    {
+      matcher: ({ url }) => url.origin === RECORDINGS_ORIGIN,
+      handler: new NetworkOnly(),
+    },
     // The URL of each of these files changes with its content, so a copy never
     // goes stale. The rules of `defaultCache` would drop a page's code after
     // one day.

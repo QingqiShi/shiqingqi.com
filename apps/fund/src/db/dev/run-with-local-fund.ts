@@ -2,6 +2,9 @@ import path from "node:path";
 import { runWithLocalDb } from "@tuja/dev-tools/run-with-local-db";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import { writeSampleMarker } from "#src/sample/sample-marker.ts";
+import { seedSampleFund } from "#src/sample/seed-sample-fund.ts";
+import { readScenarioMarker } from "#src/scenario/scenario-marker.ts";
 import { schema } from "../schema.ts";
 import { LOCAL_BLOB_DIR } from "./local-blob-dir.ts";
 import { LOCAL_DB_DIR } from "./local-db-dir.ts";
@@ -14,8 +17,23 @@ const APP_DIR = path.resolve(import.meta.dirname, "../../..");
 async function seed(connectionString: string) {
   const pool = new Pool({ connectionString, max: 1 });
   try {
-    if (await seedDevUser(drizzle({ client: pool, schema }))) {
+    const db = drizzle({ client: pool, schema });
+    if (await seedDevUser(db)) {
       console.log(`Fund: seeded the dev user ${DEV_USER_EMAIL}.`);
+    }
+    if (
+      !process.env.FUND_START_EMPTY &&
+      readScenarioMarker(LOCAL_DB_DIR) === null &&
+      (await seedSampleFund(db, {
+        now: new Date(),
+        mark: (lastSession) => {
+          writeSampleMarker(LOCAL_DB_DIR, { lastSession });
+        },
+      }))
+    ) {
+      console.log(
+        "Fund: seeded the sample fund, which is made up. For an empty fund, delete .fund-db and start with `FUND_START_EMPTY=1 pnpm dev`.",
+      );
     }
     console.log(
       "Fund: sign in with `pnpm --filter fund fund:session`, then open http://localhost (not a LAN host).",

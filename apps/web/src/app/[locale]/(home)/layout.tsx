@@ -2,21 +2,17 @@ import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import type { PageProps, SupportedLocale } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
-import { breakpoints } from "@tuja/ui/breakpoints.stylex";
-import { color } from "@tuja/ui/color.stylex";
-import { layer, space } from "@tuja/ui/tokens.stylex";
+import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
+import { layer } from "@tuja/ui/tokens.stylex";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { BASE_URL } from "#src/constants.ts";
-import { BackgroundLines } from "#src/home/background-lines.tsx";
 import { FlowGradient } from "#src/home/flow-gradient/flow-gradient.tsx";
 import { i18nConfig } from "#src/i18n/i18n-config.ts";
-import { Footer } from "#src/site-shell/footer.tsx";
 import { InlineScript } from "#src/site-shell/inline-script.tsx";
 import { SiteHeaderFooterLayout } from "#src/site-shell/site-header-footer-layout.tsx";
-import { glowTokens } from "./layout.stylex";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const params = await props.params;
@@ -24,8 +20,8 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 
   const title = t({ en: "Qingqi Shi", zh: "石清琪" });
   const description = t({
-    en: "Explore the personal website of Qingqi Shi, a software engineer who values the craftsman's spirit and specializes in React, TypeScript, and web development. Discover his professional experiences, technical skills, and educational background.",
-    zh: "探索石清琪的个人网站，他是一位信奉匠人精神并擅长 React、TypeScript 和 Web 开发的软件工程师。了解他的职业经历、技术技能和教育背景。",
+    en: "Qingqi Shi is a software engineer. See the projects, the work experience and the education.",
+    zh: "石清琪，软件工程师。看看做过的项目，还有工作和教育经历。",
   });
   const url =
     params.locale === "zh"
@@ -78,17 +74,14 @@ export default async function Layout({
 
   const jsonLd = buildHomeJsonLd(validatedLocale);
 
-  // The shell renders the floating header controls and the footer. The flow
-  // gradient and the glow fill the background slot behind the content, and the
-  // hero extends up under the controls.
+  // The shell renders the floating header controls. The light fills the first
+  // screen behind the content, and the hero extends up under the controls.
   return (
-    <SiteHeaderFooterLayout
-      locale={validatedLocale}
-      as="div"
-      pageColumn
-      footer={<Footer locale={validatedLocale} />}
-      background={
-        <>
+    <div css={pageColumn.poster}>
+      <SiteHeaderFooterLayout
+        locale={validatedLocale}
+        as="div"
+        background={
           <div css={styles.flowGradient} role="presentation">
             <Suspense fallback={null}>
               <ErrorBoundary fallback={null}>
@@ -96,17 +89,15 @@ export default async function Layout({
               </ErrorBoundary>
             </Suspense>
           </div>
-          <div css={styles.glow} role="presentation" />
-        </>
-      }
-    >
-      {/* JSON-LD must be emitted inline; the payload is escaped in buildHomeJsonLd */}
-      <InlineScript type="application/ld+json">{jsonLd}</InlineScript>
-      <div css={styles.wrapperInner}>
-        <BackgroundLines />
-        <main>{children}</main>
-      </div>
-    </SiteHeaderFooterLayout>
+        }
+      >
+        {/* JSON-LD must be emitted inline; the payload is escaped in buildHomeJsonLd */}
+        <InlineScript type="application/ld+json">{jsonLd}</InlineScript>
+        <div css={styles.wrapperInner}>
+          <main>{children}</main>
+        </div>
+      </SiteHeaderFooterLayout>
+    </div>
   );
 }
 
@@ -138,6 +129,11 @@ function buildHomeJsonLd(locale: SupportedLocale) {
         alternateName,
         url: BASE_URL,
         jobTitle: locale === "zh" ? "软件工程师" : "Software Engineer",
+        worksFor: { "@type": "Organization", name: "Citadel" },
+        alumniOf: [
+          { "@type": "CollegeOrUniversity", name: "University of Bristol" },
+          { "@type": "CollegeOrUniversity", name: "University of Nottingham" },
+        ],
         sameAs: ["https://github.com/QingqiShi", linkedInUrl],
       },
       {
@@ -164,22 +160,6 @@ const styles = stylex.create({
     left: 0,
     right: 0,
     zIndex: layer.base,
-    height: {
-      default: space._15,
-      [breakpoints.md]: space._16,
-      [breakpoints.lg]: space._15,
-      [breakpoints.xl]: `max(${space._15}, 80dvh)`,
-    },
-  },
-  glow: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: layer.base,
-    overflow: "hidden",
-    pointerEvents: "none",
-    backgroundImage: `radial-gradient(circle calc(${glowTokens.height}*5) at center calc(${glowTokens.height}*5), ${color.primarySubtle} calc(${glowTokens.height}*4), transparent)`,
-    height: glowTokens.height,
+    height: "100lvh",
   },
 });
