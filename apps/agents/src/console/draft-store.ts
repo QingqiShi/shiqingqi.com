@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { FIRST_PARTY_PROJECT_ID } from "#src/projects/first-party-project-id.ts";
 
 const STORAGE_KEY = "agents:drafts";
 
 const labelSchema = z.object({ en: z.string(), zh: z.string() });
 
 const draftSchema = z.object({
+  /** A draft without one is from before anyone could sign up. */
+  projectId: z.string().default(FIRST_PARTY_PROJECT_ID),
   agentId: z.string(),
   agentName: labelSchema,
   key: z.string(),
@@ -41,11 +44,17 @@ function set(next: readonly Draft[]) {
   for (const listener of listeners) listener();
 }
 
-function isOf(draft: Draft, { agentId, key }: Pick<Draft, "agentId" | "key">) {
-  return draft.agentId === agentId && draft.key === key;
+type PartOfProject = Pick<Draft, "projectId" | "agentId" | "key">;
+
+function isOf(draft: Draft, { projectId, agentId, key }: PartOfProject) {
+  return (
+    draft.projectId === projectId &&
+    draft.agentId === agentId &&
+    draft.key === key
+  );
 }
 
-/** The user's unsaved changes of every agent, kept in the browser. */
+/** The unsaved changes of everyone who uses this browser. Show and save only those of the project that is signed in. */
 export const draftStore = {
   subscribe: (listener: () => void) => {
     listeners.add(listener);
@@ -67,10 +76,19 @@ export const draftStore = {
       set(now.with(index, draft));
     }
   },
-  removeAgent: (agentId: string) => {
-    set(draftStore.read().filter((each) => each.agentId !== agentId));
+  removeProject: (projectId: string) => {
+    set(draftStore.read().filter((each) => each.projectId !== projectId));
   },
-  remove: (draft: Pick<Draft, "agentId" | "key">) => {
+  removeAgent: (projectId: string, agentId: string) => {
+    set(
+      draftStore
+        .read()
+        .filter(
+          (each) => each.projectId !== projectId || each.agentId !== agentId,
+        ),
+    );
+  },
+  remove: (draft: PartOfProject) => {
     set(draftStore.read().filter((each) => !isOf(each, draft)));
   },
 };

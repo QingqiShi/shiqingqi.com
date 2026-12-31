@@ -1,4 +1,4 @@
-`shiqingqi.com` is a pnpm monorepo: `apps/web` ships qingqi.dev, `apps/finance` ships Finance at finance.qingqi.dev, `apps/buddy` ships Buddy (搭子), the user's live Claude pet, at buddy.qingqi.dev, `apps/trip-planner` is a private trip reader, `apps/fund` is Paper Fund (模拟基金), the user's paper-trading AI portfolio manager, `apps/agents` is Agents (智能体), where the user reads and edits the prompts, tools and skills of the other apps' AI agents, and `packages/*` are the `@tuja/*` internals. The design system is `@tuja/ui` in `packages/ui`.
+`shiqingqi.com` is a pnpm monorepo: `apps/web` ships qingqi.dev, `apps/finance` ships Finance at finance.qingqi.dev, `apps/buddy` ships Buddy (搭子), the user's live Claude pet, at buddy.qingqi.dev, `apps/trip-planner` is a private trip reader, `apps/fund` is Paper Fund (模拟基金), the user's paper-trading AI portfolio manager, `apps/agents` is Agents (智能体), where anyone can sign up, connect their app and edit the prompts, tools and skills of its AI agents, and where the user edits those of the other apps, and `packages/*` are the `@tuja/*` internals. The design system is `@tuja/ui` in `packages/ui`.
 
 # Gotchas
 

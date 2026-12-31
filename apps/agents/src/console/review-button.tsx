@@ -11,6 +11,7 @@ import { Text } from "@tuja/ui/components/text";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useProjectId } from "#src/projects/project-provider.tsx";
 import { draftStore, type Draft } from "./draft-store.ts";
 import { saveDrafts } from "./save-drafts.ts";
 import { settingLabel } from "./setting-label.ts";
@@ -52,6 +53,7 @@ function DraftChange({ draft }: { draft: Draft }) {
 
 /** The button that shows while there are unsaved changes. It opens a sheet with each change, where the user saves them. */
 export function ReviewButton() {
+  const projectId = useProjectId();
   const drafts = useDrafts();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
@@ -65,7 +67,7 @@ export function ReviewButton() {
   const save = async () => {
     setIsSaving(true);
     setHasFailed(false);
-    const isSaved = await saveDrafts(drafts);
+    const isSaved = await saveDrafts(projectId, drafts);
     router.refresh();
     setIsSaving(false);
     if (isSaved) close();

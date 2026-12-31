@@ -9,6 +9,7 @@ import { ConsoleFrame } from "#src/console/console-frame.tsx";
 import { pageTitles } from "#src/console/page-titles.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
 import { inProject } from "#src/projects/in-project.ts";
+import { ProjectProvider } from "#src/projects/project-provider.tsx";
 
 export default async function Layout({
   children,
@@ -19,23 +20,25 @@ export default async function Layout({
 }) {
   setLocale(validateLocale((await params).locale));
   const session = await getPageSession();
-  const agents = session
-    ? await inProject(getAgentsDb(), session.projectId, agentsOf)
-    : [];
+  // A visitor who is not signed in sees the home page, without the frame.
+  if (!session) return children;
+  const agents = await inProject(getAgentsDb(), session.projectId, agentsOf);
   return (
-    <ConsoleFrame
-      defaultCollapsed={
-        (await cookies()).get(SIDEBAR_COLLAPSED_COOKIE)?.value === "1"
-      }
-      agents={agents.map((agent) => ({
-        id: agent.id,
-        name: agent.name,
-        app: agent.app,
-        isHelper: agent.isHelper ?? false,
-        titles: pageTitles(agent),
-      }))}
-    >
-      {children}
-    </ConsoleFrame>
+    <ProjectProvider projectId={session.projectId}>
+      <ConsoleFrame
+        defaultCollapsed={
+          (await cookies()).get(SIDEBAR_COLLAPSED_COOKIE)?.value === "1"
+        }
+        agents={agents.map((agent) => ({
+          id: agent.id,
+          name: agent.name,
+          app: agent.app,
+          isHelper: agent.isHelper ?? false,
+          titles: pageTitles(agent),
+        }))}
+      >
+        {children}
+      </ConsoleFrame>
+    </ProjectProvider>
   );
 }

@@ -8,11 +8,13 @@ import { Callout } from "@tuja/ui/components/callout";
 import { Section } from "@tuja/ui/components/section";
 import { useState, useTransition } from "react";
 import { ConfirmButton } from "#src/connect/confirm-button.tsx";
+import { useProjectId } from "#src/projects/project-provider.tsx";
 import { draftStore } from "./draft-store.ts";
 
 /** Deletes an agent that an app registered. Then it loads the first page anew, so that no page that the router kept still shows the agent. */
 export function RemoveAgent({ agentId }: { agentId: string }) {
   const locale = useLocale();
+  const projectId = useProjectId();
   const [isBusy, startRemoval] = useTransition();
   const [hasFailed, setHasFailed] = useState(false);
   return (
@@ -32,9 +34,9 @@ export function RemoveAgent({ agentId }: { agentId: string }) {
               try {
                 await fetchJson("/api/agents/remove", {
                   method: "POST",
-                  body: JSON.stringify({ agentId }),
+                  body: JSON.stringify({ projectId, agentId }),
                 });
-                draftStore.removeAgent(agentId);
+                draftStore.removeAgent(projectId, agentId);
                 window.location.assign(getLocalePath("/", locale));
               } catch {
                 setHasFailed(true);

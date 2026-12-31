@@ -25,6 +25,7 @@ export const brand = stylex.defineVars({
   spotify: green._60,
   studentLoan: `light-dark(${green._50}, ${green._60})`,
   buddy: `light-dark(${purple._50}, ${purple._70})`,
+  agents: `light-dark(${pink._40}, ${pink._60})`,
   finance: `light-dark(${mint._50}, ${mint._60})`,
   fund: `light-dark(${yellow._40}, ${yellow._60})`,
   trips: `light-dark(${blue._50}, ${blue._60})`,
