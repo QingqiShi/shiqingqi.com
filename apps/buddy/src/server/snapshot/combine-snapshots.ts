@@ -1,4 +1,5 @@
-import type { UsageDay, PublicPetState } from "#src/pet/types.ts";
+import { DAY_MS } from "#src/pet/local-time.ts";
+import type { PetGithub, PublicPetState, UsageDay } from "#src/pet/types.ts";
 import type { MacSnapshot } from "./parse-snapshot.ts";
 
 /**
@@ -55,6 +56,14 @@ function largest(values: readonly (number | null)[]): number | null {
   return known.length === 0 ? null : Math.max(...known);
 }
 
+/**
+ * A calendar with counts wins over one without for a day, so that an older app
+ * on a second Mac does not hide the counts each time it fetches.
+ */
+function githubSeenAt({ fetchedAt, counts }: PetGithub) {
+  return counts === undefined ? fetchedAt - DAY_MS : fetchedAt;
+}
+
 /** What the Macs of an account add up to: the public state without the page care. */
 export type MacsState = Omit<PublicPetState, "pageCare">;
 
@@ -78,11 +87,7 @@ export function combineSnapshots(
       (snapshot) => snapshot.quota,
       (quota, snapshot) => quota.at ?? snapshot.at,
     ),
-    github: newest(
-      snapshots,
-      (snapshot) => snapshot.github,
-      (github) => github.fetchedAt,
-    ),
+    github: newest(snapshots, (snapshot) => snapshot.github, githubSeenAt),
     merges: newest(snapshots, (snapshot) => snapshot.merges),
     prCelebration: newest(snapshots, (snapshot) => snapshot.prCelebration),
     level: {

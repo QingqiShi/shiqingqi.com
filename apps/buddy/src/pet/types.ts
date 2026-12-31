@@ -22,6 +22,8 @@ export type PetGithub = {
   total: number;
   start: string;
   levels: string;
+  /** The contributions of each day, beside `levels`. Older Mac apps do not send them. */
+  counts?: number[];
 };
 
 export type PetMergeDay = {
