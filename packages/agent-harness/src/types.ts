@@ -64,9 +64,9 @@ export interface AgentHarness {
   app: Label;
   name: Label;
   /** What the agent does, in a few words. */
-  purpose: Label;
+  purpose?: Label;
   /** When the agent runs. */
-  runs: Label;
+  runs?: Label;
   /** Whether it only does one small job, so that the Agents app lists it apart. */
   isHelper?: boolean;
   model: HarnessChoice;

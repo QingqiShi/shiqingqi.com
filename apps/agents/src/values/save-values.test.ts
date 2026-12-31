@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { inProject } from "#src/projects/in-project.ts";
+import { changeProject, inProject } from "#src/projects/in-project.ts";
 import { projects } from "#src/projects/projects-schema.ts";
 import { currentValues } from "./current-values.ts";
 import { saveValues, type ValueChange } from "./save-values.ts";
@@ -28,7 +28,7 @@ function save(
   agentId: string,
   changes: readonly ValueChange[],
 ) {
-  return inProject(db, projectId, (scope) =>
+  return changeProject(db, projectId, (scope) =>
     saveValues(scope, agentId, changes),
   );
 }

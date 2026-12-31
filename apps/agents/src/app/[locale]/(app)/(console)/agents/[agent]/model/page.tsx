@@ -18,10 +18,12 @@ export default async function Page({
         model={agent.model}
         effort={agent.effort}
       />
-      <Section
-        title={t({ en: "When it runs", zh: "什么时候运行" })}
-        description={agent.runs[locale]}
-      />
+      {agent.runs ? (
+        <Section
+          title={t({ en: "When it runs", zh: "什么时候运行" })}
+          description={agent.runs[locale]}
+        />
+      ) : null}
     </>
   );
 }

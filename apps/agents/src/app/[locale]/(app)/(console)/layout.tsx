@@ -7,6 +7,8 @@ import { getPageSession } from "#src/auth/get-page-session.ts";
 import { agentsOf } from "#src/console/agents-of.ts";
 import { ConsoleFrame } from "#src/console/console-frame.tsx";
 import { pageTitles } from "#src/console/page-titles.ts";
+import { getAgentsDb } from "#src/db/get-agents-db.ts";
+import { inProject } from "#src/projects/in-project.ts";
 
 export default async function Layout({
   children,
@@ -17,7 +19,9 @@ export default async function Layout({
 }) {
   setLocale(validateLocale((await params).locale));
   const session = await getPageSession();
-  const agents = session ? agentsOf(session.projectId) : [];
+  const agents = session
+    ? await inProject(getAgentsDb(), session.projectId, agentsOf)
+    : [];
   return (
     <ConsoleFrame
       defaultCollapsed={
