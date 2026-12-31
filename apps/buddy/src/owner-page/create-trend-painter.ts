@@ -1,4 +1,3 @@
-import { unit } from "@tuja/ui/motion/mix";
 import { px } from "@tuja/ui/motion/px";
 import { BAR_SHARE } from "#src/pet/bars-plot.ts";
 import { clamp } from "#src/pet/clamp.ts";
@@ -28,14 +27,13 @@ export function createTrendPainter(marks: SVGGElement) {
   }
 
   return createBarsPainter<TrendPlot>(marks, {
-    paint({ plot, slots, focus, picked }) {
+    paint({ plot, slots, focus, picked, open }) {
       drawPaths(trendPaths(plot, slots));
-      const open = String(unit(focus.swell));
       const { center, size } = slots[picked];
       const barTop = plot.tops[picked];
       const width = size * BAR_SHARE;
       if (pickedBar !== null) {
-        pickedBar.style.opacity = open;
+        pickedBar.style.opacity = String(open);
         pickedBar.setAttribute("x", String(center - width / 2));
         pickedBar.setAttribute("y", String(barTop));
         pickedBar.setAttribute("width", String(width));
@@ -47,7 +45,7 @@ export function createTrendPainter(marks: SVGGElement) {
           slots.map((slot) => slot.center),
           at,
         );
-        bead.style.opacity = open;
+        bead.style.opacity = String(open);
         bead.style.transform = `translate(${px(x)}, ${px(between(plot.averages, at))})`;
       }
       const sourceSize = clamp(
