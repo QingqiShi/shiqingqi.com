@@ -51,10 +51,12 @@ function DraftChange({ draft }: { draft: Draft }) {
   );
 }
 
-/** The button that shows while there are unsaved changes. It opens a sheet with each change, where the user saves them. */
-export function ReviewButton() {
+/** The button that shows while there are unsaved changes. It opens a sheet with each change, where the user saves them. The changes of a deleted agent wait until it is restored. */
+export function ReviewButton({ agentIds }: { agentIds: readonly string[] }) {
   const projectId = useProjectId();
-  const drafts = useDrafts();
+  const drafts = useDrafts().filter(({ agentId }) =>
+    agentIds.includes(agentId),
+  );
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);

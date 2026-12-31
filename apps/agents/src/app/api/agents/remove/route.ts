@@ -10,7 +10,7 @@ const bodySchema = z.object({
   agentId: z.string().min(1).max(200),
 });
 
-/** Deletes an agent that an app registered, with every version of its words. */
+/** Deletes an agent that an app registered. The user can restore it. */
 export const POST = signedInRoute(
   bodySchema,
   async ({ projectId: shown, agentId }, { projectId }) => {

@@ -5,12 +5,10 @@ import { t } from "@tuja/i18n";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { useLocale } from "@tuja/i18n/use-locale";
 import { Button } from "@tuja/ui/components/button";
-import { Text } from "@tuja/ui/components/text";
 import { useState } from "react";
-import { draftStore } from "#src/console/draft-store.ts";
 
 /** Deletes the account after the user confirms with a passkey, then loads the home page anew. */
-export function DeleteAccountButton({ projectId }: { projectId: string }) {
+export function DeleteAccountButton() {
   const locale = useLocale();
   const [isConfirming, setIsConfirming] = useState(false);
   return (
@@ -30,18 +28,14 @@ export function DeleteAccountButton({ projectId }: { projectId: string }) {
           setIsConfirming(false);
         }}
         onDeleted={() => {
-          draftStore.removeProject(projectId);
           window.location.assign(getLocalePath("/", locale));
           return Promise.resolve();
         }}
-      >
-        <Text>
-          {t({
-            en: "This deletes your agents, their texts with every earlier version, and your keys. Apps that read them stop getting an answer.",
-            zh: "你的智能体、所有文字和历史版本，还有 key 都会删掉。正在读取它们的 app 会读不到。",
-          })}
-        </Text>
-      </DeleteAccountSheet>
+        consequence={t({
+          en: "You are signed out on every device, your passkeys stop working, and your apps can no longer read their agents. This site keeps your email, agents and keys. To get everything back, enter the same email on the sign-in page.",
+          zh: "你会在所有设备上退出登录，通行密钥失效，你的 app 也读不到智能体了。邮箱、智能体和 key 都会保留在本站。想找回来，在登录页输入同一个邮箱就行。",
+        })}
+      />
     </>
   );
 }

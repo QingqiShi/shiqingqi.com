@@ -4,7 +4,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { Button } from "@tuja/ui/components/button";
 import { useState } from "react";
 
-/** A button for what cannot be undone. The first press asks, and the second one does it. */
+/** A button for what can stop a running app. The first press asks, and the second one does it. */
 export function ConfirmButton({
   label,
   confirmLabel,

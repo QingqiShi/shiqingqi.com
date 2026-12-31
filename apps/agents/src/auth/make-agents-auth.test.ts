@@ -3,15 +3,13 @@ import { agentDefinition } from "@tuja/agent-harness/agent-definition";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
-import { apiKeys } from "#src/api-keys/api-keys-schema.ts";
 import { users } from "#src/db/auth-schema.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
-import { registeredAgents as agentsTable } from "#src/integration/registered-agents-schema.ts";
 import { registeredAgents } from "#src/integration/registered-agents.ts";
-import { changeProject } from "#src/projects/in-project.ts";
-import { projects } from "#src/projects/projects-schema.ts";
-import { harnessValues } from "#src/values/values-schema.ts";
+import { changeProject, inProject } from "#src/projects/in-project.ts";
+import { agentsAuthStore } from "./agents-auth-store.ts";
 import { agentsAuthConfig, deleteUser } from "./make-agents-auth.ts";
+import { resolveSession } from "./resolve-session.ts";
 
 let db: TestDb;
 
@@ -41,7 +39,8 @@ it("gives each new user a project of their own", async () => {
 });
 
 describe("a deleted account", () => {
-  it("takes its project, agents, texts and keys with it", async () => {
+  it("lets no session or key in, and comes back with its agents once its user recovers it by email", async () => {
+    const now = new Date();
     const { userId, projectId } = await signUp("ana@example.com");
     await changeProject(db, projectId, (scope) =>
       registeredAgents.register(
@@ -55,23 +54,34 @@ describe("a deleted account", () => {
         }),
       ),
     );
-
-    await changeProject(db, projectId, (scope) =>
+    const key = await changeProject(db, projectId, (scope) =>
       apiKeyStore.create(scope, "My shop"),
     );
+    if (key === null) throw new Error("No key was made.");
+    const session = await agentsAuthStore.createSession(db, {
+      userId,
+      now,
+      maxAgeSeconds: 1000,
+      userAgent: "test",
+    });
+    expect(await resolveSession(db, session)).toMatchObject({ projectId });
 
     await deleteUser(db, userId);
 
-    expect(
-      await db.select().from(projects).where(eq(projects.id, projectId)),
-    ).toEqual([]);
-    expect(await db.select().from(agentsTable)).toEqual([]);
-    expect(await db.select().from(apiKeys)).toEqual([]);
-    expect(
-      await db
-        .select()
-        .from(harnessValues)
-        .where(eq(harnessValues.projectId, projectId)),
-    ).toEqual([]);
+    expect(await resolveSession(db, session)).toBeNull();
+    expect(await apiKeyStore.accessOf(db, key, now)).toBeNull();
+
+    expect(await agentsAuthConfig.findRecoveryUser(db, "ana@example.com")).toBe(
+      userId,
+    );
+    await agentsAuthConfig.afterRecovery(db, userId);
+
+    expect(await apiKeyStore.accessOf(db, key, now)).toEqual({
+      projectId,
+      app: "My shop",
+    });
+    expect(await inProject(db, projectId, registeredAgents.list)).toHaveLength(
+      1,
+    );
   });
 });

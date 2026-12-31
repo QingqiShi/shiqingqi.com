@@ -208,7 +208,7 @@ Read once per run of the agent, or keep the answer for about 30 seconds in a bus
 
 ## Remove an agent
 
-`DELETE /api/v1/agents/<id>` deletes an agent of the app with its texts and their history. This cannot be undone. A person can do the same on the site.
+`DELETE /api/v1/agents/<id>` deletes an agent of the app, and `GET` then answers 404. Its texts and their history stay: the agent comes back with them when the app registers it again with `PUT`, or when a person restores it in Settings on the site. So take the agent out of the code that registers it first. A person can delete an agent on the site too.
 
 ## Limits
 
@@ -216,7 +216,7 @@ Read once per run of the agent, or keep the answer for about 30 seconds in a bus
 | ---------------------------- | ------------------------------------------------------------- |
 | Requests                     | 300 a minute. Above it, the answer is 429 with `Retry-After`. |
 | New keys                     | 20 an hour from one address                                   |
-| Agents                       | 50                                                            |
+| Agents                       | 50, and 200 with the deleted ones                             |
 | One definition               | 1 MB                                                          |
 | One text                     | 50,000 characters                                             |
 | All texts with their history | 20 MB                                                         |

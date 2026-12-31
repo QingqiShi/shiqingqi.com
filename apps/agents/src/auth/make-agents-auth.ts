@@ -9,7 +9,7 @@ import { readRequestCookie } from "@tuja/server-auth/read-request-cookie";
 import { runTransaction } from "@tuja/server-db/run-transaction";
 import { makeCodeEmailBuilder } from "@tuja/server-email/make-code-email-builder";
 import type { EmailSender } from "@tuja/server-email/types";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { users } from "#src/db/auth-schema.ts";
 import type { AgentsDb } from "#src/db/types.ts";
 import { projects } from "#src/projects/projects-schema.ts";
@@ -58,17 +58,39 @@ async function requireUser(request: Request, { db }: { db: AgentsDb }) {
   return session;
 }
 
-/** Deletes the user with their project, and with it the agents, texts and keys. */
+/**
+ * Marks the user's project as deleted, which stops its keys and sessions. The
+ * user, agents, texts and keys stay, and `restoreUser` brings them back.
+ */
 export async function deleteUser(tx: AgentsDb, userId: string) {
-  const deleted = await tx
-    .delete(users)
-    .where(eq(users.id, userId))
-    .returning({ email: users.email, projectId: users.projectId });
-  const user = deleted.at(0);
+  const found = await tx
+    .select({ email: users.email, projectId: users.projectId })
+    .from(users)
+    .where(eq(users.id, userId));
+  const user = found.at(0);
   if (user) {
-    await tx.delete(projects).where(eq(projects.id, user.projectId));
+    await tx
+      .update(projects)
+      .set({ deletedAt: new Date() })
+      .where(eq(projects.id, user.projectId));
   }
   return { email: user?.email ?? null };
+}
+
+/** Brings a deleted account back with everything in it. The user must have proved that the email is theirs. */
+async function restoreUser(tx: AgentsDb, userId: string) {
+  await tx
+    .update(projects)
+    .set({ deletedAt: null })
+    .where(
+      inArray(
+        projects.id,
+        tx
+          .select({ id: users.projectId })
+          .from(users)
+          .where(eq(users.id, userId)),
+      ),
+    );
 }
 
 /** The app's own settings for the shared sign-in: a user is an email address, and gets a project of their own. */
@@ -113,13 +135,14 @@ export const agentsAuthConfig = {
     return {};
   },
   signIn: () => Promise.resolve({}),
+  afterRecovery: restoreUser,
 } as const;
 
 /**
  * The sign-in routes. Anyone can sign up with an emailed code and a passkey,
  * and signs in with a saved passkey. A user who lost every passkey recovers
  * the account with a code sent to the user's email. A user can also delete the
- * account.
+ * account, and gets it back by the same recovery.
  */
 export function makeAgentsAuth(deps: AuthHandlerDeps) {
   const auth = makeAuth({ ...deps, ...agentsAuthConfig });

@@ -75,18 +75,6 @@ export const draftStore = {
       set(now.with(index, draft));
     }
   },
-  removeProject: (projectId: string) => {
-    set(draftStore.read().filter((each) => each.projectId !== projectId));
-  },
-  removeAgent: (projectId: string, agentId: string) => {
-    set(
-      draftStore
-        .read()
-        .filter(
-          (each) => each.projectId !== projectId || each.agentId !== agentId,
-        ),
-    );
-  },
   remove: (draft: PartOfProject) => {
     set(draftStore.read().filter((each) => !isOf(each, draft)));
   },

@@ -1,7 +1,8 @@
 import { runTransaction } from "@tuja/server-db/run-transaction";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { users } from "#src/db/auth-schema.ts";
 import type { AgentsDb } from "#src/db/types.ts";
+import { projects } from "#src/projects/projects-schema.ts";
 import { agentsAuthStore } from "./agents-auth-store.ts";
 import { agentsSessionCookie } from "./agents-session-cookie.ts";
 import type { AgentsSession } from "./types.ts";
@@ -19,7 +20,8 @@ export async function resolveSession(
         const rows = await tx
           .select({ projectId: users.projectId })
           .from(users)
-          .where(eq(users.id, session.userId));
+          .innerJoin(projects, eq(projects.id, users.projectId))
+          .where(and(eq(users.id, session.userId), isNull(projects.deletedAt)));
         const user = rows.at(0);
         return user ? { ...session, projectId: user.projectId } : null;
       },

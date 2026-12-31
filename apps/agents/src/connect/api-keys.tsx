@@ -38,7 +38,7 @@ function KeyRow({ entry, onFail }: { entry: ApiKeyEntry; onFail: () => void }) {
       actions={
         <ConfirmButton
           label={t({ en: "Remove", zh: "删除" })}
-          confirmLabel={t({ en: "Remove for good", zh: "确认删除" })}
+          confirmLabel={t({ en: "Yes, remove", zh: "确认删除" })}
           isBusy={isBusy}
           onConfirm={() => {
             startRemoval(async () => {

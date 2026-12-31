@@ -18,7 +18,7 @@ export const apiKeys = pgTable(
     id: uuid("id").primaryKey(),
     projectId: uuid("project_id")
       .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+      .references(() => projects.id),
     /** The key opens only the agents that this app registered. */
     app: text("app").notNull().default(FIRST_APP),
     /** The last characters of the key, so that the user can tell two keys apart. */
@@ -28,6 +28,8 @@ export const apiKeys = pgTable(
       .notNull()
       .defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    /** When the user deleted it. The row stays, so that the user can restore it. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [index("api_keys_project_idx").on(table.projectId)],
 );

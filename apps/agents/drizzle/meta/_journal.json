@@ -78,6 +78,13 @@
       "when": 1798746226524,
       "tag": "0010_no_default_project",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798749223576,
+      "tag": "0011_soft_delete",
+      "breakpoints": true
     }
   ]
 }

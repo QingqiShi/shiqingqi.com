@@ -9,7 +9,6 @@ import { Section } from "@tuja/ui/components/section";
 import { useState, useTransition } from "react";
 import { ConfirmButton } from "#src/connect/confirm-button.tsx";
 import { useProjectId } from "#src/projects/project-provider.tsx";
-import { draftStore } from "./draft-store.ts";
 
 /** Deletes an agent that an app registered. Then it loads the first page anew, so that no page that the router kept still shows the agent. */
 export function RemoveAgent({ agentId }: { agentId: string }) {
@@ -21,13 +20,13 @@ export function RemoveAgent({ agentId }: { agentId: string }) {
     <Section
       title={t({ en: "Remove this agent", zh: "删除这个智能体" })}
       description={t({
-        en: "This deletes its texts and their history. The app that runs the agent can no longer read them.",
-        zh: "它的文字和历史版本都会删掉，运行它的 app 也读不到了。",
+        en: "The app that runs it can no longer read it. Its texts and their history stay, and you can restore it in Settings.",
+        zh: "运行它的 app 会读不到它。文字和历史版本都会保留，可以在设置里恢复。",
       })}
       actions={
         <ConfirmButton
           label={t({ en: "Remove", zh: "删除" })}
-          confirmLabel={t({ en: "Remove for good", zh: "确认删除" })}
+          confirmLabel={t({ en: "Yes, remove", zh: "确认删除" })}
           isBusy={isBusy}
           onConfirm={() => {
             startRemoval(async () => {
@@ -36,7 +35,6 @@ export function RemoveAgent({ agentId }: { agentId: string }) {
                   method: "POST",
                   body: JSON.stringify({ projectId, agentId }),
                 });
-                draftStore.removeAgent(projectId, agentId);
                 window.location.assign(getLocalePath("/", locale));
               } catch {
                 setHasFailed(true);

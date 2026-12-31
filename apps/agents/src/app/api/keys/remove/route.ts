@@ -6,7 +6,7 @@ import { changeProject } from "#src/projects/in-project.ts";
 
 const bodySchema = z.object({ id: z.uuid() });
 
-/** Deletes an API key, which stops working at once. */
+/** Deletes an API key, which stops working at once. The user can restore it. */
 export const POST = signedInRoute(bodySchema, async ({ id }, { projectId }) => {
   await changeProject(getAgentsDb(), projectId, (scope) =>
     apiKeyStore.remove(scope, id),

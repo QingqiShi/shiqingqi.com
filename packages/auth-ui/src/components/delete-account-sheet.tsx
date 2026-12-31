@@ -19,6 +19,8 @@ interface DeleteAccountSheetProps {
   onClose: () => void;
   /** Runs after the account is gone and the session ended. It must leave the page. */
   onDeleted: () => Promise<void>;
+  /** What happens to the account, for an app that does not erase it. */
+  consequence?: string;
   /** What the app deletes and keeps besides the account, such as the user's own data. */
   children?: ReactNode;
 }
@@ -31,6 +33,7 @@ export function DeleteAccountSheet({
   isOpen,
   onClose,
   onDeleted,
+  consequence,
   children,
 }: DeleteAccountSheetProps) {
   const headingId = useId();
@@ -70,10 +73,11 @@ export function DeleteAccountSheet({
             {t({ en: "Delete your account?", zh: "要删除你的账号吗？" })}
           </Heading>
           <Text as="p">
-            {t({
-              en: "Your account, its email address and its passkeys are deleted, and you are signed out on every device. You cannot undo this.",
-              zh: "你的账号、账号邮箱和通行密钥都会被删除，你也会在所有设备上退出登录。此操作无法撤销。",
-            })}
+            {consequence ??
+              t({
+                en: "Your account, its email address and its passkeys are deleted, and you are signed out on every device. You cannot undo this.",
+                zh: "你的账号、账号邮箱和通行密钥都会被删除，你也会在所有设备上退出登录。此操作无法撤销。",
+              })}
           </Text>
         </div>
         {children}

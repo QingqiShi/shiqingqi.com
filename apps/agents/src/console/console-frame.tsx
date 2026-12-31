@@ -80,6 +80,7 @@ export function ConsoleFrame({
   const parts = segments.slice(2);
   const title = t({ en: "Agents", zh: "智能体" });
   const agent = agents.find(({ id }) => id === agentId);
+  const agentIds = agents.map(({ id }) => id);
   const helpers = agents.filter(({ isHelper }) => isHelper);
   const helpersLabel = t({ en: "Helpers", zh: "小助手" });
   const settings = t({ en: "Settings", zh: "设置" });
@@ -162,7 +163,7 @@ export function ConsoleFrame({
         ),
         accessory: (
           <StackedOnly>
-            <ReviewButton />
+            <ReviewButton agentIds={agentIds} />
           </StackedOnly>
         ),
       }}
@@ -173,7 +174,7 @@ export function ConsoleFrame({
           href: getLocalePath(above.path, locale),
           label: above.label,
         },
-        accessory: <ReviewButton />,
+        accessory: <ReviewButton agentIds={agentIds} />,
         node: (
           <div css={stack.tight}>
             {parts.length === 0 ? null : (
