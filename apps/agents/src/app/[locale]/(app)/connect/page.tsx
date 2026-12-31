@@ -97,8 +97,8 @@ export default async function Page({ params }: PageProps) {
         look="heading"
         title={t({ en: "Keys", zh: "Key" })}
         description={t({
-          en: "With its key, an app can register, read and delete its own agents, but not those of your other apps. Remove the key to disconnect the app.",
-          zh: "app 凭 key 登记、读取和删除它自己的智能体，碰不到其他 app 的。删掉 key，app 就断开了。",
+          en: "With its key, an app can register, read and delete its own agents, but not those of your other apps. Remove the key to disconnect the app. You can restore it in Settings.",
+          zh: "app 凭 key 登记、读取和删除它自己的智能体，碰不到其他 app 的。删掉 key，app 就断开了，之后可以在设置里恢复。",
         })}
       >
         <ApiKeys

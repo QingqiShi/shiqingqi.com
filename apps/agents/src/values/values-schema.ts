@@ -11,7 +11,7 @@ import { projects } from "#src/projects/projects-schema.ts";
 /**
  * Every text, choice and switch of the agents. Rows are only added: the newest
  * row of an agent's key is the current value, and the older ones are its
- * history. They go only when the user deletes the agent or the account.
+ * history. They stay when the user deletes the agent or the account.
  */
 export const harnessValues = pgTable(
   "harness_values",
@@ -21,7 +21,7 @@ export const harnessValues = pgTable(
       .generatedAlwaysAsIdentity(),
     projectId: uuid("project_id")
       .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+      .references(() => projects.id),
     agentId: text("agent_id").notNull(),
     key: text("key").notNull(),
     value: text("value").notNull(),

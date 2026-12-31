@@ -21,8 +21,9 @@ const NOT_REGISTERED = {
 
 const REFUSALS = {
   other_app:
-    "Another app in this account registered an agent with this id. Choose another id. If it is the same app under a new name, use a key with the old name: https://agents.qingqi.dev/connect lists the names.",
-  too_many_agents: "The project has the most agents that it can have.",
+    "Another app in this account registered an agent with this id, and the person may have deleted it since. Choose another id. If it is the same app under a new name, use a key with the old name: https://agents.qingqi.dev/connect lists the names.",
+  too_many_agents:
+    "The account has the most agents that it can have. Deleted agents count too: register one of them again under its id, or restore it on https://agents.qingqi.dev/settings.",
   project_full:
     "The texts of the project and their history take up all of its space.",
 };
@@ -80,7 +81,7 @@ export const PUT = apiRoute<Params>(
   },
 );
 
-/** Deletes an agent of the app with every version of its words. */
+/** Deletes an agent of the app. The user can restore it on the site. */
 export const DELETE = apiRoute<Params>(
   async (_request, { agentId }, { projectId, app }) => {
     const isRemoved = await changeProject(

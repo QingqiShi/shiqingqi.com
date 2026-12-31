@@ -114,6 +114,8 @@ export interface AuthConfig<
    * ends the sign-in. Returns the body of the answer.
    */
   signIn: (tx: Tx, userId: string) => Promise<Record<string, unknown>>;
+  /** Runs when a user has recovered the account, in the transaction that saves the new passkey. */
+  afterRecovery?: (tx: Tx, userId: string) => Promise<void>;
 }
 
 /**
@@ -494,6 +496,7 @@ export function makeAuth<
         const signedIn = await config.signIn(tx, userId);
         await store.revokeUserAccess(tx, userId);
         await store.insertPasskey(tx, userId, credential, now);
+        await config.afterRecovery?.(tx, userId);
         return {
           answer: signedIn,
           token: await createSession(tx, request, context, userId),

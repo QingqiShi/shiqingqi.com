@@ -16,7 +16,7 @@ export const registeredAgents = pgTable(
   {
     projectId: uuid("project_id")
       .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+      .references(() => projects.id),
     agentId: text("agent_id").notNull(),
     /** The app whose key registered the agent. Only the keys of that app open it. */
     app: text("app").notNull().default(FIRST_APP),
@@ -27,6 +27,8 @@ export const registeredAgents = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /** When the user deleted it. The row stays, so that the user can restore it. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [primaryKey({ columns: [table.projectId, table.agentId] })],
 );

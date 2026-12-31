@@ -119,8 +119,8 @@ export function HomePage({ locale }: { locale: SupportedLocale }) {
           look="heading"
           title={t({ en: "What this site stores", zh: "这个网站存什么" })}
           description={t({
-            en: "Your email, and the texts and settings of your agents, in a database that the maker of this site runs. Your app calls the model itself, so this site never gets a conversation or the key of your model provider. You can delete an agent or your whole account at any time.",
-            zh: "你的邮箱，以及智能体的文字和设置，放在本站作者管理的数据库里。模型由你的 app 自己调用，所以对话内容和模型的 key 都不会经过这里。智能体和账号随时可以删除。",
+            en: "Your email, and the texts and settings of your agents, in a database that the maker of this site runs. Your app calls the model itself, so this site never gets a conversation or the key of your model provider. When you delete an agent or your account, it stops working at once. This site keeps the data, so that you can restore it.",
+            zh: "你的邮箱，以及智能体的文字和设置，放在本站作者管理的数据库里。模型由你的 app 自己调用，所以对话内容和模型的 key 都不会经过这里。删除智能体或账号会立刻生效，数据仍会保留在本站，方便你以后恢复。",
           })}
         />
       </div>

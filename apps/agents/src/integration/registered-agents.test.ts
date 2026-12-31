@@ -3,12 +3,15 @@ import { harnessKeys, OFF } from "@tuja/agent-harness/harness-keys";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { apiKeyStore } from "#src/api-keys/api-key-store.ts";
+import { apiKeys } from "#src/api-keys/api-keys-schema.ts";
 import { createTestDb, type TestDb } from "#src/db/testing/create-test-db.ts";
 import { changeProject, inProject } from "#src/projects/in-project.ts";
 import { projects } from "#src/projects/projects-schema.ts";
 import { currentValues } from "#src/values/current-values.ts";
 import { saveValues } from "#src/values/save-values.ts";
+import { harnessValues } from "#src/values/values-schema.ts";
 import { agentAnswer } from "./agent-answer.ts";
+import { registeredAgents as agentsTable } from "./registered-agents-schema.ts";
 import { registeredAgents } from "./registered-agents.ts";
 
 const MINE = "00000000-0000-4000-8000-00000000000a";
@@ -191,20 +194,47 @@ describe("an agent that an app registers", () => {
     expect((await read(MINE))?.prompt).toContain("You help kindly.");
   });
 
-  it("goes with its words", async () => {
-    await register(MINE);
-    await changeProject(db, MINE, (scope) =>
-      registeredAgents.remove(scope, AGENT),
-    );
+  describe("once the user deleted it", () => {
+    beforeEach(async () => {
+      await register(MINE);
+      await edit(MINE, harnessKeys.prompt("role"), "You help kindly.");
+      await changeProject(db, MINE, (scope) =>
+        registeredAgents.remove(scope, AGENT),
+      );
+    });
 
-    expect(
-      await inProject(db, MINE, (scope) => currentValues(scope, AGENT)),
-    ).toEqual({});
+    it("is out of reach until the user restores it, with the edits", async () => {
+      expect(await read(MINE)).toBeUndefined();
+      expect(await inProject(db, MINE, registeredAgents.list)).toEqual([]);
+
+      await changeProject(db, MINE, (scope) =>
+        registeredAgents.restore(scope, AGENT),
+      );
+
+      expect((await read(MINE))?.prompt).toContain("You help kindly.");
+    });
+
+    it("comes back with the edits when its app registers it again", async () => {
+      expect(await register(MINE)).toBe("registered");
+
+      expect((await read(MINE))?.prompt).toContain("You help kindly.");
+    });
+  });
+
+  it("cannot be erased by the role of the app", async () => {
+    await register(MINE);
+
+    for (const table of [harnessValues, agentsTable, apiKeys]) {
+      await expect(
+        changeProject(db, MINE, ({ tx }) => tx.delete(table)),
+      ).rejects.toThrow();
+    }
+    expect(await read(MINE)).toBeDefined();
   });
 });
 
 describe("an API key", () => {
-  it("opens only its own project and app, until the user removes it", async () => {
+  it("opens only its own project and app, and nothing while it is deleted", async () => {
     const now = new Date();
     const access = { projectId: MINE, app: APP };
     const key = await changeProject(db, MINE, (scope) =>
@@ -220,5 +250,9 @@ describe("an API key", () => {
     expect(await apiKeyStore.accessOf(db, key, now)).toEqual(access);
     await changeProject(db, MINE, (scope) => apiKeyStore.remove(scope, id));
     expect(await apiKeyStore.accessOf(db, key, now)).toBeNull();
+    await changeProject(db, THEIRS, (scope) => apiKeyStore.restore(scope, id));
+    expect(await apiKeyStore.accessOf(db, key, now)).toBeNull();
+    await changeProject(db, MINE, (scope) => apiKeyStore.restore(scope, id));
+    expect(await apiKeyStore.accessOf(db, key, now)).toEqual(access);
   });
 });
