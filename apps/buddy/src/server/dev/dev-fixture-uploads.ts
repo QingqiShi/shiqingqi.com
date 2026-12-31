@@ -63,23 +63,19 @@ function quotaSamples(now: number) {
   return samples;
 }
 
-function githubLevels(start: number, end: number, seed: number) {
+function githubCounts(start: number, end: number, seed: number) {
   const next = random(seed);
-  let levels = "";
+  const counts: number[] = [];
   for (let time = start; time <= end; time += DAY_MS) {
-    const roll = next();
-    levels +=
-      roll < 0.3
-        ? "0"
-        : roll < 0.55
-          ? "1"
-          : roll < 0.8
-            ? "2"
-            : roll < 0.93
-              ? "3"
-              : "4";
+    counts.push(next() < 0.3 ? 0 : 1 + Math.floor(next() ** 3 * 40));
   }
-  return levels;
+  return counts;
+}
+
+/** GitHub's level of a day is about its quarter of the busiest day. */
+function githubLevels(counts: readonly number[]) {
+  const max = Math.max(...counts);
+  return counts.map((count) => Math.ceil((count / max) * 4)).join("");
 }
 
 function mergeDays(now: number, tzOffsetMin: number, from: number) {
@@ -108,6 +104,7 @@ export function devFixtureUploads(
 ): { mac: string; body: UploadBody }[] {
   const tzOffsetMin = -new Date(now).getTimezoneOffset();
   const githubStart = now - 364 * DAY_MS - new Date(now).getUTCDay() * DAY_MS;
+  const contributions = githubCounts(githubStart, now, 3);
   const mergesFrom = now - 90 * DAY_MS;
   const main: UploadBody = {
     v: 2,
@@ -123,9 +120,10 @@ export function devFixtureUploads(
     },
     github: {
       fetchedAt: now - HOUR_MS,
-      total: 2140,
+      total: contributions.reduce((sum, count) => sum + count, 0),
       start: localDay(githubStart, tzOffsetMin),
-      levels: githubLevels(githubStart, now, 3),
+      levels: githubLevels(contributions),
+      counts: contributions,
     },
     merges: {
       from: localDay(mergesFrom, tzOffsetMin),

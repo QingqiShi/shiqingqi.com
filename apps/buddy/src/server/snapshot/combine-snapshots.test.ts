@@ -88,6 +88,19 @@ describe("combineSnapshots", () => {
     expect(state.quota?.fiveHour?.pct).toBe(70);
   });
 
+  it("keeps the GitHub counts when a second Mac with an older app fetched later", () => {
+    const fetched = Date.parse("2026-11-07T06:00:00Z");
+    const hour = 3_600_000;
+    const counted = { ...github(9, fetched), counts: [4, 5] };
+    const combined = (later: number) =>
+      combineSnapshots("qingqi", [
+        snapshot({ github: counted }),
+        snapshot({ github: github(9, fetched + later) }),
+      ]).github?.counts;
+    expect(combined(6 * hour)).toEqual([4, 5]);
+    expect(combined(25 * hour)).toBe(undefined);
+  });
+
   it("reads no Mac as an empty pet", () => {
     expect(combineSnapshots("qingqi", [])).toMatchObject({
       updatedAt: null,

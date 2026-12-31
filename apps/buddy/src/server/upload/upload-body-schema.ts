@@ -93,6 +93,7 @@ const petGithubSchema = z.strictObject({
     .string()
     .regex(/^[0-4]*$/)
     .max(MAX_DAYS),
+  counts: z.array(countSchema).max(MAX_DAYS).optional(),
 }) satisfies z.ZodType<PetGithub>;
 
 const petMergesSchema = z.strictObject({
