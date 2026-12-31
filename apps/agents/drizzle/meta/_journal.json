@@ -50,6 +50,13 @@
       "when": 1798723394857,
       "tag": "0006_confidence_levels",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798733921137,
+      "tag": "0007_projects",
+      "breakpoints": true
     }
   ]
 }

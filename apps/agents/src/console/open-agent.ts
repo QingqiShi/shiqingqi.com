@@ -7,31 +7,42 @@ import { notFound } from "next/navigation";
 import "server-only";
 import { requirePageSession } from "#src/auth/require-page-session.ts";
 import { getAgentsDb } from "#src/db/get-agents-db.ts";
+import { inProject } from "#src/projects/in-project.ts";
 import { currentValues } from "#src/values/current-values.ts";
 import { agentPath } from "./agent-path.ts";
-import { AGENTS } from "./agents.ts";
+import { agentsOf } from "./agents-of.ts";
 
 export interface OpenedAgent {
+  projectId: string;
   agent: AgentHarness;
   values: HarnessValues;
   locale: SupportedLocale;
 }
 
-/** The agent of a page and its values, for a signed-in user. */
+/** The agent of a page and its values, for a signed-in user. Without `agent`, it is the first agent of the user's project. */
 export async function openAgent(
-  params: Promise<{ locale: string; agent: string }>,
-  path?: string,
+  params: Promise<{ locale: string; agent?: string }>,
 ): Promise<OpenedAgent> {
   const given = await params;
   const locale = validateLocale(given.locale);
   setLocale(locale);
-  await requirePageSession(locale, path ?? agentPath(given.agent));
-  const agent = AGENTS.find(({ id }) => id === given.agent);
+  const { projectId } = await requirePageSession(
+    locale,
+    given.agent === undefined ? "/" : agentPath(given.agent),
+  );
+  const agents = agentsOf(projectId);
+  const agent =
+    given.agent === undefined
+      ? agents.at(0)
+      : agents.find(({ id }) => id === given.agent);
   if (!agent) notFound();
   return {
+    projectId,
     agent,
     locale,
-    values: await currentValues(getAgentsDb(), agent.id),
+    values: await inProject(getAgentsDb(), projectId, (scope) =>
+      currentValues(scope, agent.id),
+    ),
   };
 }
 
