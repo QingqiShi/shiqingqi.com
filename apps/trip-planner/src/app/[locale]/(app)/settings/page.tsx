@@ -9,16 +9,21 @@ import {
   AccountSettings,
   type AccountTrip,
 } from "#src/settings/account-settings.tsx";
+import { DeletedTrips } from "#src/settings/deleted-trips.tsx";
 import { PreferencesSettings } from "#src/settings/preferences-settings.tsx";
 import { getTripsOwnedAlone } from "#src/share/get-sharing.ts";
-import { getTrips, getViewerId } from "#src/trips/get-trips.ts";
+import {
+  getDeletedTrips,
+  getTrips,
+  getViewerId,
+} from "#src/trips/get-trips.ts";
 
 export async function generateMetadata(props: PageProps): Promise<Metadata> {
   validateLocale((await props.params).locale);
   return { title: t({ en: "Settings", zh: "设置" }) };
 }
 
-/** The user's trips, split by what deleting the account does to each: a trip that the user owns alone goes, and the others stay. */
+/** The user's trips, split by what deleting the account does to each: a trip that the user owns alone closes, and the others stay open. */
 async function tripsOfAccount(userId: string) {
   const [trips, ownedAlone] = await Promise.all([
     getTrips(),
@@ -32,8 +37,18 @@ async function tripsOfAccount(userId: string) {
   return { go, stay };
 }
 
-export default async function Page() {
-  const [user, userId] = await Promise.all([getPageUser(), getViewerId()]);
+export default async function Page({ params }: PageProps) {
+  const locale = validateLocale((await params).locale);
+  const [user, userId, deleted] = await Promise.all([
+    getPageUser(),
+    getViewerId(),
+    getDeletedTrips(),
+  ]);
+  const day = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+  const deletedOn = t({ en: "Deleted on {date}", zh: "{date}删除" });
   const accountTrips = userId ? await tripsOfAccount(userId) : null;
   return (
     <NavigationStack
@@ -41,6 +56,15 @@ export default async function Page() {
       css={pageColumn.settings}
     >
       <PreferencesSettings />
+      {deleted.length === 0 ? null : (
+        <DeletedTrips
+          trips={deleted.map(({ id, title, deletedAt }) => ({
+            id,
+            title,
+            detail: deletedOn.replace("{date}", day.format(deletedAt)),
+          }))}
+        />
+      )}
       {user && accountTrips ? (
         <AccountSettings
           email={user.email}

@@ -21,6 +21,7 @@ export type {
   CreatedTrip,
   DayChoice,
   DecideOutcome,
+  DeletedMemoryFile,
   MemoryFile,
   MemoryLists,
   MemoryScopeName,
@@ -243,5 +244,14 @@ export const assistantApi = {
     path: string;
   }): Promise<{ ok: true }> {
     return post("/api/assistant/memory/delete", input);
+  },
+
+  /** Brings a deleted memory file back. The server answers 422 `exists` when another file has its path now, and 422 `full` like `writeMemory`. */
+  restoreMemory(input: {
+    tripId: string;
+    scope: MemoryScopeName;
+    id: string;
+  }): Promise<{ ok: true }> {
+    return post("/api/assistant/memory/restore", input);
   },
 };

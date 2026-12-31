@@ -30,12 +30,12 @@ export type ConversationEvent =
       action: "add" | "backup";
       text: string;
     }
-  /** The user changed or deleted a memory file in the memory panel. */
+  /** The user changed, deleted or restored a memory file in the memory panel. */
   | {
       type: "memory";
       scope: "trip" | "personal";
       path: string;
-      action: "changed" | "deleted";
+      action: "changed" | "deleted" | "restored";
       text: string;
     }
   /** The model refused the turn that ends here. */

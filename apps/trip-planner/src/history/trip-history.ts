@@ -20,6 +20,9 @@ export interface TripRevision {
   trip: Trip | null;
 }
 
+/** Each revision is a whole document, so a list of all of them could grow without end. */
+const MAX_LISTED = 100;
+
 export type RestoreResult =
   | { status: "restored"; revision: number }
   /** The trip changed after the user read it, or the revision is gone. */
@@ -71,7 +74,7 @@ const columns = {
   document: tripRevisions.document,
 };
 
-/** The revisions of a trip, newest first, or null when the user cannot change the trip. */
+/** The newest 100 revisions of a trip, newest first, or null when the user cannot change the trip. */
 async function list(
   db: TripsDb,
   userId: string,
@@ -83,7 +86,8 @@ async function list(
       .select(columns)
       .from(tripRevisions)
       .where(eq(tripRevisions.tripId, tripId))
-      .orderBy(desc(tripRevisions.revision));
+      .orderBy(desc(tripRevisions.revision))
+      .limit(MAX_LISTED);
     return rows.map((row) => revisionOf(userId, row));
   });
 }

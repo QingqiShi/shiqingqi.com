@@ -73,4 +73,20 @@ const deleteTrip = signedInRoute(
   },
 );
 
-export const tripRoutes = { createTrip, readTrip, changeTrip, deleteTrip };
+const undeleteTrip = signedInRoute(
+  z.object({ tripId: z.uuid() }),
+  async (userId, { tripId }) => {
+    const restored = await writeTrips.undelete(getTripsDb(), userId, tripId);
+    return restored
+      ? json({ ok: true })
+      : json({ error: "not_found" }, STATUS_CODES.not_found);
+  },
+);
+
+export const tripRoutes = {
+  createTrip,
+  readTrip,
+  changeTrip,
+  deleteTrip,
+  undeleteTrip,
+};

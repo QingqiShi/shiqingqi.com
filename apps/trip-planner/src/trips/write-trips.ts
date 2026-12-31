@@ -112,7 +112,7 @@ function create(db: TripsDb, userId: string, input: NewTrip): Promise<string> {
   return asViewer(db, userId, (tx) => createIn(tx, newTrip(input)));
 }
 
-/** Deletes a trip with its revisions, members and invites. Only an owner can; any other user gets false. */
+/** Closes a trip for all its members and ends its invites. `undelete` opens it again. Only an owner can; any other user gets false. */
 async function remove(
   db: TripsDb,
   userId: string,
@@ -124,6 +124,20 @@ async function remove(
       .from(sql`public.trips_delete(${tripId}) as deleted`),
   );
   return deleted;
+}
+
+/** Opens a deleted trip again, for all its members. Only an owner can; any other user gets false. */
+async function undelete(
+  db: TripsDb,
+  userId: string,
+  tripId: string,
+): Promise<boolean> {
+  const [{ restored }] = await asViewer(db, userId, (tx) =>
+    tx
+      .select({ restored: sql<boolean>`restored` })
+      .from(sql`public.trips_undelete(${tripId}) as restored`),
+  );
+  return restored;
 }
 
 /** Whether a save failed because of another save of the trip (Postgres error 40001, a serialization failure). */
@@ -138,4 +152,11 @@ export function isSerializationFailure(error: unknown): boolean {
  * The one way to change the trip tables. Each function runs as the user,
  * and the database checks that the user may do it.
  */
-export const writeTrips = { change, changeIn, create, createIn, remove };
+export const writeTrips = {
+  change,
+  changeIn,
+  create,
+  createIn,
+  remove,
+  undelete,
+};

@@ -95,6 +95,33 @@ function remove(
   );
 }
 
+export interface DeletedMemory {
+  id: string;
+  path: string;
+  content: string;
+}
+
+/** The deleted files of a scope that the viewer can change, newest deletion first. */
+function listDeleted(
+  tx: Transaction,
+  scope: MemoryScope,
+): Promise<DeletedMemory[]> {
+  return tx
+    .select({
+      id: sql<string>`id`,
+      path: sql<string>`path`,
+      content: sql<string>`content`,
+    })
+    .from(sql`public.assistant_deleted_memories(${tripOf(scope)}::uuid)`);
+}
+
+export type RestoreMemoryResult = "restored" | "missing" | "exists" | "full";
+
+/** Puts a deleted file back at its path. `exists` when another file has that path now. */
+function restore(tx: Transaction, id: string): Promise<RestoreMemoryResult> {
+  return callFunction(tx, sql`public.assistant_restore_memory(${id}::uuid)`);
+}
+
 export type RenameMemoryResult =
   "renamed" | "forbidden" | "invalid" | "missing" | "exists";
 
@@ -112,4 +139,12 @@ function rename(
 }
 
 /** The assistant's memory files. Each function takes a transaction from `asViewer`. */
-export const memories = { list, read, write, remove, rename };
+export const memories = {
+  list,
+  read,
+  write,
+  remove,
+  listDeleted,
+  restore,
+  rename,
+};
