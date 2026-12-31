@@ -14,7 +14,6 @@ const SITE_PATHS = [
   "/education/university-of-bristol",
   "/education/university-of-nottingham",
   "/education/altrincham-grammar-school-for-boys",
-  "/movie-database",
   "/calculator",
 ];
 

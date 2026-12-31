@@ -193,6 +193,14 @@ module.exports = async (phase) => {
           source: "/(.*)",
           headers: securityHeaders,
         },
+        // A header, not `robots` metadata: Next streams the metadata of a title's
+        // page into the body, and a crawler looks for `noindex` in the head.
+        ...["/movie-database/:path*", "/zh/movie-database/:path*"].map(
+          (source) => ({
+            source,
+            headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+          }),
+        ),
         {
           // Match hashed PWA icons: pwa-192x192.a1b2c3d4.png
           source: "/pwa-:size(\\d+x\\d+).:hash([a-f0-9]{8}).png",
