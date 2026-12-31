@@ -585,6 +585,10 @@ export function usePetCopy(): PetCopy {
         en: "Active {active} of {span} days",
         zh: "{span} 天里用了 {active} 天",
       }),
+      nextLevel: t({
+        en: "{tokens} tokens to go",
+        zh: "还差 {tokens} token 升级",
+      }),
       trend: t({
         en: "Peak {peak} · 7-day avg {average}",
         zh: "峰值 {peak} · 7 日均线 {average}",

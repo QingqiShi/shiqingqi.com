@@ -8,7 +8,7 @@ import { NavigationStack } from "@tuja/ui/components/navigation-stack";
 import { pageColumn } from "@tuja/ui/primitives/page-column.stylex";
 import { stack } from "@tuja/ui/primitives/stack.stylex";
 import { useEffect, useState } from "react";
-import { todayOf } from "#src/pet/build-view.ts";
+import { nextLevelText, todayOf } from "#src/pet/build-view.ts";
 import { fillTemplate } from "#src/pet/fill-template.ts";
 import { agoText } from "#src/pet/local-time.ts";
 import type { OwnerPetState, PublicPetState, Range } from "#src/pet/types.ts";
@@ -166,7 +166,12 @@ export function OwnerPetPage({
             name={copy.petName}
             detail={
               step === null
-                ? { levelLabel: view.levelLabel, pips: view.pips, status }
+                ? {
+                    levelLabel: view.levelLabel,
+                    pips: view.pips,
+                    nextLevel: nextLevelText(view, copy),
+                    status,
+                  }
                 : null
             }
           />
