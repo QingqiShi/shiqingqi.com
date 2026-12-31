@@ -1,3 +1,5 @@
+# A crawler must read a page to find its noindex. Thus the movie database is not
+# disallowed here: a disallowed page that is in the index can stay there.
 User-agent: *
 Allow: /
 Disallow: /api/
