@@ -1,11 +1,13 @@
+import type { AgentDefinition } from "@tuja/agent-harness/agent-definition";
+import { ALL_TOOLS } from "@tuja/agent-harness/all-tools";
 import { describeParts } from "@tuja/agent-harness/describe-parts";
+import { groupTools } from "@tuja/agent-harness/group-tools";
 import { harnessKeys } from "@tuja/agent-harness/harness-keys";
 import type { AgentHarness, HarnessValues } from "@tuja/agent-harness/types";
-import type { AgentDefinition } from "./agent-definition.ts";
-import { ALL_TOOLS } from "./all-tools.ts";
 
 type Choice = AgentDefinition["model"];
 type Sections = AgentDefinition["prompt"];
+type Tool = AgentDefinition["tools"][number];
 
 /** Splits a definition into the parts that the app decides, and the values that the user can edit from then on. */
 export function harnessOfDefinition(
@@ -26,30 +28,37 @@ export function harnessOfDefinition(
     sections.map((section) => ({
       ...textOf(keyOf(section.id), section.text),
       title: section.title,
+      condition: section.condition,
+      insertedAs: section.insertedAs,
     }));
+  const toolOf = ({ name, description, about, alwaysOn, input }: Tool) => {
+    const part = about
+      ? { ...describeParts.givenTool(name, about), input }
+      : describeParts.ownTool(name, input);
+    if (description !== undefined) textOf(part.description.key, description);
+    return {
+      ...part,
+      enabledKey: alwaysOn ? undefined : harnessKeys.toolEnabled(name),
+    };
+  };
 
-  const { name, app, purpose, model, effort } = definition;
+  const { name, app, purpose, runs, isHelper, model, effort, toolGroups } =
+    definition;
+  const tools = definition.tools.map(toolOf);
   const harness: AgentHarness = {
     id,
     name,
     app: app ?? { en: "", zh: "" },
     purpose,
+    runs,
+    isHelper,
     model: choiceOf(harnessKeys.model, model),
     effort: effort && choiceOf(harnessKeys.effort, effort),
     prompt: promptOf(definition.prompt, harnessKeys.prompt),
     tools:
-      definition.tools.length === 0
-        ? []
-        : [
-            {
-              ...ALL_TOOLS,
-              tools: definition.tools.map((tool) => {
-                const part = describeParts.ownTool(tool.name, tool.input);
-                textOf(part.description.key, tool.description);
-                return part;
-              }),
-            },
-          ],
+      toolGroups.length === 0 && tools.length > 0
+        ? [{ ...ALL_TOOLS, tools }]
+        : groupTools(tools, toolGroups),
     skills: definition.skills.map((skill) => {
       const part = describeParts.skill(skill.name);
       textOf(part.description.key, skill.description);

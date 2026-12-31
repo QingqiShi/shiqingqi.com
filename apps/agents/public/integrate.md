@@ -61,21 +61,35 @@ The answer is `{ "id", "url" }`. A person edits the agent at that URL. An invali
 
 ### The fields
 
-| Field       | Needed | What it is                                                                                                            |
-| ----------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
-| `name`      | yes    | The name of the agent on the site.                                                                                    |
-| `app`       | no     | The app that runs it.                                                                                                 |
-| `purpose`   | no     | What the agent does, in a few words.                                                                                  |
-| `model`     | yes    | `options`: the models that your code can run. `default`: the one to start with.                                       |
-| `effort`    | no     | The same shape as `model`, for a reasoning effort such as `low` or `high`.                                            |
-| `prompt`    | yes    | The sections of the system prompt, in order: `id`, `title`, `text`.                                                   |
-| `tools`     | no     | `name`, `description`, and `input` with the JSON Schema of the input.                                                 |
-| `skills`    | no     | Longer instructions that the agent loads when it needs them: `name`, `description`, `body`.                           |
-| `subagents` | no     | `id`, `name`, `model`, `prompt`, and if you use them `description`, `effort` and `tools` with the names of the tools. |
+| Field        | Needed | What it is                                                                                                            |
+| ------------ | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| `name`       | yes    | The name of the agent on the site.                                                                                    |
+| `app`        | no     | The app that runs it.                                                                                                 |
+| `purpose`    | no     | What the agent does, in a few words.                                                                                  |
+| `model`      | yes    | `options`: the models that your code can run. `default`: the one to start with.                                       |
+| `runs`       | no     | When the agent runs.                                                                                                  |
+| `isHelper`   | no     | `true` for an agent that does one small job. The site lists it apart.                                                 |
+| `effort`     | no     | The same shape as `model`, for a reasoning effort such as `low` or `high`.                                            |
+| `prompt`     | yes    | The sections of the system prompt, in order: `id`, `title`, `text`.                                                   |
+| `tools`      | no     | `name`, `description`, and `input` with the JSON Schema of the input.                                                 |
+| `toolGroups` | no     | Groups of tools on the site, for an agent with many tools: `id`, `name`, `tools` with the names of the tools.         |
+| `skills`     | no     | Longer instructions that the agent loads when it needs them: `name`, `description`, `body`.                           |
+| `subagents`  | no     | `id`, `name`, `model`, `prompt`, and if you use them `description`, `effort` and `tools` with the names of the tools. |
 
-`name`, `app`, `purpose` and `title` show only on the site. Each one is a text, or `{ "en": "…", "zh": "…" }` for the two languages of the site.
+`name`, `app`, `purpose`, `runs`, `title`, `about` and `condition` show only on the site. Each one is a text, or `{ "en": "…", "zh": "…" }` for the two languages of the site.
 
 An id, and the name of a tool or skill, has letters, digits, `_`, `-`, `.` and `:`, and at most 100 characters.
+
+### Parts that your code places or controls
+
+Most agents need none of these fields.
+
+- A section can have a `condition`, which says when the agent reads it, such as "Only when the customer has an order".
+- A section can have `insertedAs: { "name": "note", "before": "\n- " }`. Your code then puts it in place of `{{note}}` in another text, with `before` in front of it.
+- A tool can have `about` in place of `description`, when someone else writes its description, such as the maker of the model.
+- A tool can have `alwaysOn: true`, when your code cannot leave it out. The site then shows no switch for it.
+
+The `prompt` in the answer leaves out a section with a `condition` or `insertedAs`. Read its text from `values`, and let your code add it.
 
 ## 2. Read the agent when it runs
 
@@ -112,12 +126,19 @@ The answer holds only what applies now:
     { "name": "find_order", "description": "Finds an order by its number." }
   ],
   "skills": [],
-  "subagents": []
+  "subagents": [],
+  "values": {
+    "model": "claude-sonnet-5-6",
+    "prompt/role": "You help the customers of My Shop.",
+    "prompt/refunds": "Refunds take {{days}} days.",
+    "tool/find_order/description": "Finds an order by its number."
+  }
 }
 ```
 
 - `prompt` is the whole system prompt. A section that a person emptied is left out.
 - `tools` and `skills` leave out what a person turned off. **Give the model only the tools that are in the answer**, with the description from the answer and the input schema from your code.
+- `values` has every text and setting by its key, for an app whose code puts the prompt together itself. It also has the parts that a person turned off, and `tool/<name>/enabled` or `skill/<name>/enabled` is then `off`. Most apps do not need it.
 - `model` is always one of the options in your definition.
 
 Use the answer in the request to your model. For example, with the Anthropic SDK:

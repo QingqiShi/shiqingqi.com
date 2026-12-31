@@ -1,3 +1,4 @@
+import { ALL_TOOLS } from "@tuja/agent-harness/all-tools";
 import { getLocalePath } from "@tuja/i18n/get-locale-path";
 import { List } from "@tuja/ui/components/list";
 import { PageHeader } from "@tuja/ui/components/page-header";
@@ -6,7 +7,6 @@ import { openAgent } from "#src/console/open-agent.ts";
 import { PART_NAMES } from "#src/console/part-names.ts";
 import { PartRow } from "#src/console/part-row.tsx";
 import { ToolList } from "#src/console/tool-list.tsx";
-import { ALL_TOOLS } from "#src/integration/all-tools.ts";
 
 export default async function Page({
   params,
