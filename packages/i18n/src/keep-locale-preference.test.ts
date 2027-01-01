@@ -59,6 +59,19 @@ describe("keepLocalePreference", () => {
     expect(localeSetCookies(response)).toEqual([]);
   });
 
+  it("lets the path win when the service worker sends the page load", () => {
+    const response = proxy("/zh/page", {
+      cookie: "en",
+      headers: {
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "same-origin",
+        "X-Page-Load": "1",
+      },
+    });
+
+    expect(response.cookies.get("NEXT_LOCALE")?.value).toBe("zh");
+  });
+
   it("lets the path win on a document load of /zh", () => {
     const response = proxy("/zh/page", {
       cookie: "en",

@@ -1,7 +1,14 @@
-import { defaultCache } from "@serwist/next/worker";
+import { defaultCache, PAGES_CACHE_NAME } from "@serwist/next/worker";
 import { withLocaleRobustPageCaching } from "@tuja/pwa-runtime-caching/with-locale-robust-page-caching";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { CacheFirst, ExpirationPlugin, Serwist } from "serwist";
+import {
+  CacheFirst,
+  disableNavigationPreload,
+  ExpirationPlugin,
+  NetworkFirst,
+  Serwist,
+} from "serwist";
+import { freshPageLoad } from "./fresh-page-load.ts";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -11,11 +18,15 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+// Safari answers a preload from its HTTP cache when it reopens a tab, and a
+// reload does not replace that copy. Without this call, the registration keeps
+// the preload that an earlier worker turned on.
+disableNavigationPreload();
+
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
-  navigationPreload: true,
   runtimeCaching: [
     // The URL of each of these files changes with its content, so a copy never
     // goes stale. The rules of `defaultCache` would drop a page's code after
@@ -36,7 +47,25 @@ const serwist = new Serwist({
         ],
       }),
     },
-    ...withLocaleRobustPageCaching(defaultCache),
+    ...withLocaleRobustPageCaching([
+      {
+        matcher: ({ request, sameOrigin, url: { pathname } }) =>
+          sameOrigin &&
+          request.mode === "navigate" &&
+          !pathname.startsWith("/api/"),
+        handler: new NetworkFirst({
+          cacheName: PAGES_CACHE_NAME.html,
+          plugins: [
+            new ExpirationPlugin({
+              maxEntries: 32,
+              maxAgeSeconds: 24 * 60 * 60,
+            }),
+            freshPageLoad,
+          ],
+        }),
+      },
+      ...defaultCache,
+    ]),
   ],
 });
 

@@ -2,14 +2,14 @@ import type { NextRequest, NextResponse } from "next/server";
 import {
   LOCALE_COOKIE_MAX_AGE_SECONDS,
   LOCALE_COOKIE_NAME,
+  PAGE_LOAD_HEADER,
 } from "./constants.ts";
 import { isValidLocale } from "./validate-locale.ts";
 
 /**
  * True when the browser loads this URL as a document — the request the user
  * asked for. A fetch the app makes for itself is not one: a Link prefetch, a
- * client-router navigation, or the service worker replaying or precaching a
- * page.
+ * client-router navigation, or the service worker precaching a page.
  *
  * Next deletes its own `RSC` and `Next-Router-Prefetch` headers before the
  * proxy runs (see `FLIGHT_HEADERS` in next/dist/server/web/adapter.js), so the
@@ -25,6 +25,8 @@ function isDocumentRequest(request: NextRequest): boolean {
   ) {
     return false;
   }
+
+  if (request.headers.has(PAGE_LOAD_HEADER)) return true;
 
   const destination = request.headers.get("Sec-Fetch-Dest");
   return destination === null || destination === "document";
