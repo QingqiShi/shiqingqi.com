@@ -161,6 +161,7 @@ export function createFlowGradientRenderer(gl: WebGL2RenderingContext) {
         u_size: size,
         u_density: density,
         u_stage: stage,
+        u_screenTop: frame.screenTop,
         u_power: frame.power,
         u_dark: isDark ? 1 : 0,
         u_colorBackground: colors.background,

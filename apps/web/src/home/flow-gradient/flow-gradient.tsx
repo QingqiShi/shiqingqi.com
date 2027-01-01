@@ -6,6 +6,7 @@ import { useResolvedTheme } from "@tuja/ui/hooks/use-resolved-theme";
 import { useReducedMotion } from "@tuja/ui/motion/use-reduced-motion";
 import { layer } from "@tuja/ui/tokens.stylex";
 import { useEffect, useRef } from "react";
+import { homeLayout } from "../home-layout.stylex.ts";
 import { createFlowGradientRenderer } from "./create-flow-gradient-renderer";
 import { runFlowGradient, type FlowColors } from "./run-flow-gradient";
 
@@ -40,10 +41,20 @@ function isSoftwareRendered(gl: WebGL2RenderingContext) {
   return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name);
 }
 
+/**
+ * The width of the bar that Safari keeps beside the page on a closed iPhone
+ * Duo. Safari paints the page behind it, but no CSS unit gives its width.
+ */
+function getSideBarWidth() {
+  if (!navigator.userAgent.includes("iPhone")) return 0;
+  return Math.max(0, outerWidth - document.documentElement.clientWidth);
+}
+
 export function FlowGradient() {
   const isDark = useResolvedTheme() === "dark";
   const reducedMotion = useReducedMotion();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const behindStatusBarRef = useRef<HTMLDivElement>(null);
   const flowRef = useRef<ReturnType<typeof runFlowGradient>>(undefined);
   const paletteRef = useRef<{ colors: FlowColors; isDark: boolean }>(undefined);
 
@@ -56,6 +67,39 @@ export function FlowGradient() {
     paletteRef.current = { colors: { ...hues, background }, isDark };
     flowRef.current?.redraw();
   }, [isDark]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const root = document.documentElement;
+    const abort = new AbortController();
+    let isOnScreen = true;
+    const reachDisplayEdge = () => {
+      // A page wider than the viewport snaps back to its first screen when a
+      // finger moves sideways on another one, so the light is wide only in sight.
+      const barWidth = isOnScreen ? getSideBarWidth() : 0;
+      canvas.style.width = `calc(100% + ${String(barWidth)}px)`;
+      // A finger can drag the page sideways to the part behind the bar, even
+      // where `overflow-x` clips it. A visitor who zooms in needs to do that.
+      const isZoomed = (visualViewport?.scale ?? 1) > 1;
+      root.style.touchAction =
+        barWidth > 0 && !isZoomed ? "pan-y pinch-zoom" : "";
+    };
+    reachDisplayEdge();
+    const options = { signal: abort.signal };
+    addEventListener("resize", reachDisplayEdge, options);
+    visualViewport?.addEventListener("resize", reachDisplayEdge, options);
+    const observer = new IntersectionObserver((entries) => {
+      isOnScreen = entries.at(-1)?.isIntersecting ?? true;
+      reachDisplayEdge();
+    });
+    observer.observe(canvas);
+    return () => {
+      abort.abort();
+      observer.disconnect();
+      root.style.touchAction = "";
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -73,6 +117,7 @@ export function FlowGradient() {
           colors: { ...DARK_HUES, background: [0, 0, 0] },
           isDark: true,
         },
+      getScreenTop: () => behindStatusBarRef.current?.offsetHeight ?? 0,
       isStill: reducedMotion || isSoftwareRendered(gl),
     });
     flowRef.current = flow;
@@ -82,10 +127,19 @@ export function FlowGradient() {
     };
   }, [reducedMotion]);
 
-  return <canvas ref={canvasRef} css={styles.canvas} />;
+  return (
+    <>
+      <div ref={behindStatusBarRef} css={styles.behindStatusBar} />
+      <canvas ref={canvasRef} css={styles.canvas} />
+    </>
+  );
 }
 
 const styles = stylex.create({
+  behindStatusBar: {
+    position: "absolute",
+    blockSize: homeLayout.behindStatusBar,
+  },
   canvas: {
     width: "100%",
     height: "100%",

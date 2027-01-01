@@ -3,6 +3,7 @@ uniform sampler2D u_field;
 uniform vec2 u_size;
 uniform float u_density;
 uniform float u_stage;
+uniform float u_screenTop;
 uniform float u_power;
 uniform float u_dark;
 uniform vec3 u_colorBackground;
@@ -71,7 +72,7 @@ void main() {
   vec3 pale = exp(-ink * depth) * wash;
   // The buttons at the top are white, so the lines behind them keep their colour.
   pale = mix(pale, vec3(1.0), smoothstep(9.0, 24.0, energy) * 0.92 *
-                                  smoothstep(60.0, 120.0, p.y));
+                                  smoothstep(60.0, 120.0, p.y - u_screenTop));
 
   vec3 color = mix(pale * u_colorBackground,
                    mix(u_colorBackground, vec3(1.0), dark), u_dark);
