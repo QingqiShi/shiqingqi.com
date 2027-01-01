@@ -1,32 +1,30 @@
 import { expect, test } from "./helpers/test.ts";
 
-test.describe("Homepage Portfolio", () => {
-  test.beforeEach(async ({ page }) => {
+test.describe("Homepage", () => {
+  test("a visitor finds a project, and then the details of a job", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  });
 
-  test("should display headline, biography, and all three content sections", async ({
-    page,
-  }) => {
-    await expect(page.locator("p").first()).toBeVisible();
+    await page
+      .getByRole("button", { name: "Calculator", exact: true })
+      .press("Enter");
     await expect(
-      page.getByRole("heading", { level: 2, name: /projects/i }),
-    ).toBeVisible();
+      page.getByRole("link", { name: "Open Calculator" }),
+    ).toHaveAttribute("href", "/calculator");
+
+    await page.getByRole("button", { name: /Citadel/ }).click();
     await expect(
-      page.getByRole("heading", { level: 2, name: /experiences/i }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { level: 2, name: /education/i }),
+      page.locator("#resume").getByRole("listitem").first(),
     ).toBeVisible();
   });
 
-  test("should navigate to an experience detail page when its card is clicked", async ({
-    page,
-  }) => {
-    await page.getByRole("link", { name: /citadel/i }).click();
+  test("the old page of a job leads to the résumé", async ({ page }) => {
+    await page.goto("/experiences/citadel");
+    await expect(page).toHaveURL(/\/#resume$/);
     await expect(
-      page.getByRole("heading", { level: 2, name: /citadel/i }),
-    ).toBeVisible({ timeout: 15000 });
+      page.getByRole("button", { name: /Citadel/ }),
+    ).toBeInViewport();
   });
 });

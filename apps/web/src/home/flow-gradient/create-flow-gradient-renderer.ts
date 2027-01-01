@@ -89,7 +89,7 @@ export function createFlowGradientRenderer(gl: WebGL2RenderingContext) {
       light.resize(width * lightDensity, height * lightDensity);
 
       const size = [width, height];
-      const stage = Math.min(height, STAGE_HEIGHT);
+      const stage = Math.max(Math.min(height, STAGE_HEIGHT), height * 0.86);
       gl.disable(gl.BLEND);
       field.begin();
       fieldProgram.use({

@@ -6,16 +6,7 @@ import { PATTERN_PATHS } from "#src/design-system/patterns/pattern-paths.ts";
 import { DESIGN_SYSTEM_LAB_PATHS } from "#src/design-system/routes/design-system-lab-paths.ts";
 import { DESIGN_SYSTEM_PATHS } from "#src/design-system/routes/design-system-paths.ts";
 
-const SITE_PATHS = [
-  "/",
-  "/experiences/citadel",
-  "/experiences/spotify",
-  "/experiences/wunderman-thompson-commerce",
-  "/education/university-of-bristol",
-  "/education/university-of-nottingham",
-  "/education/altrincham-grammar-school-for-boys",
-  "/calculator",
-];
+const SITE_PATHS = ["/", "/calculator"];
 
 function toAbsoluteUrl(path: string, locale: SupportedLocale): string {
   const localePath = getLocalePath(path, locale);

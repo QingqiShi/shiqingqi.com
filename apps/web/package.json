@@ -36,7 +36,9 @@
     "test:e2e": "playwright test",
     "test:e2e:serve": "PORT=$(node ../../scripts/get-worktree-port.mjs) tsx e2e/serve-e2e.ts",
     "eval": "vitest run --config vitest.eval.config.mts",
-    "eval:dev": "vitest --config vitest.eval.config.mts"
+    "eval:dev": "vitest --config vitest.eval.config.mts",
+    "recordings": "tsx recordings/record.ts",
+    "recordings:upload": "tsx recordings/upload.ts"
   },
   "dependencies": {
     "@1771technologies/lytenyte-pro": "^2.2.1",
@@ -92,6 +94,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vercel/blob": "^3.0.1",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.2",

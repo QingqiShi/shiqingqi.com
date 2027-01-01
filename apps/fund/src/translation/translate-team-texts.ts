@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { harnessKeys } from "@tuja/agent-harness/harness-keys";
 import { readHarnessValues } from "@tuja/agent-harness/read-harness-values";
@@ -17,15 +16,14 @@ import {
   needsNoTranslation,
   splitForTranslation,
 } from "./split-for-translation.ts";
+import {
+  mapTextKey,
+  TRANSLATION_MODEL_ID,
+  translationKey,
+} from "./translation-key.ts";
 import { teamTextTranslations } from "./translations-schema.ts";
 
-export const TRANSLATION_MODEL_ID = "claude-haiku-5-5";
-
-/** Raise it when the instructions or the checks on an answer change, so that every text is translated again with them. */
-const PROMPT_VERSION = 3;
-
-/** The same for the parts of a map. */
-const MAP_PROMPT_VERSION = 1;
+export { mapTextKey, TRANSLATION_MODEL_ID, translationKey };
 
 /** A translation longer than this goes to the blob store instead of the database. */
 const LONGEST_IN_DATABASE = 4000;
@@ -43,21 +41,6 @@ export const translationPrompt: readonly PromptSection[] = [
 /** Asked after the text: Haiku echoed some English texts unchanged when the language was named only in the instructions. */
 const ASK =
   "Translate the text above into Simplified Chinese. Reply with the translation only.";
-
-export function translationKey(text: string): string {
-  return createHash("sha256")
-    .update(`${TRANSLATION_MODEL_ID}\n${String(PROMPT_VERSION)}\n${text}`)
-    .digest("hex");
-}
-
-/** The key of a text that is part of a view's map (`translateMapTexts`). The same words elsewhere have another translation. */
-export function mapTextKey(text: string): string {
-  return createHash("sha256")
-    .update(
-      `${TRANSLATION_MODEL_ID}\nmap ${String(MAP_PROMPT_VERSION)}\n${text}`,
-    )
-    .digest("hex");
-}
 
 function blobPathname(key: string): string {
   return `translations/${key}.gz`;

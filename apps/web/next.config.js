@@ -127,6 +127,11 @@ module.exports = async (phase) => {
           [`/zh${source}`, "/zh"],
         ],
       );
+      // The jobs and the schools had a page each. The home page now has them.
+      const resumeMoved = ["/experiences", "/education"].flatMap((source) => [
+        [source, "/#resume"],
+        [`/zh${source}`, "/zh#resume"],
+      ]);
       return [
         // `:rest*` also matches an empty rest. Thus one rule sends a moved
         // page and each page below it, such as its Lab, to the new path.
@@ -150,6 +155,11 @@ module.exports = async (phase) => {
         ...buddyMoved.map(([source, destination]) => ({
           source: `${source}/:rest*`,
           destination: `${BUDDY_ORIGIN}${destination}`,
+          permanent: true,
+        })),
+        ...resumeMoved.map(([source, destination]) => ({
+          source: `${source}/:page`,
+          destination,
           permanent: true,
         })),
       ];

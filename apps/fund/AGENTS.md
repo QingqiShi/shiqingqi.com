@@ -55,12 +55,13 @@ The team's own records are the views, the cases, the open questions, the cash vi
 
 - Print the app's port with `node ../../scripts/get-worktree-port.mjs 500`, and the port of its PGlite database with `node ../../scripts/get-worktree-port.mjs 2833`.
 - `pnpm dev` keeps the database in `.fund-db/`. Delete that folder to start over. Delete it also after you generate a migration again.
+- `pnpm dev` fills an empty local database with a made-up fund (`src/sample/`): invented companies at invented prices, with its own stored translations. Start with `FUND_START_EMPTY=1 pnpm dev` to keep the database empty.
 - Delete `.fund-blobs/` only together with `.fund-db/`.
 - The local PGlite database is a single session that every client shares. Never `SET` a session parameter on it.
 - To sign in from a coding agent such as Claude Code, run `pnpm --filter fund fund:session` while `pnpm dev` runs, and set the cookie on `http://localhost`.
 - `/Users/Shared/fund-team` is the real fund's team folder. Use it only with `--base-url` that names a deployed server.
 - `/Users/Shared/fund-team-dev` is the local team folder.
-- To run scripted days and scenarios, start `pnpm dev` on an empty `.fund-db/` and use a fresh team folder (set `FUND_TEAM_DIR`).
+- To run scripted days and scenarios, start `FUND_START_EMPTY=1 pnpm dev` on an empty `.fund-db/` and use a fresh team folder (set `FUND_TEAM_DIR`).
 - `pnpm fund:transcripts backfill` runs only against a local server.
 - After you bump `@anthropic-ai/claude-agent-sdk`, first make a runner process with a single agent: `fund:runner --agent <id> --prompt '<text>'`.
 

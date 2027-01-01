@@ -94,4 +94,15 @@ export const pageColumn = stylex.create({
   report: {
     [pageColumnTokens.inlineSize]: "86.5rem",
   },
+  /**
+   * The regular width for a screen of very large words, such as a home page.
+   * On an upright tablet such words look crowded with one gutter beside them,
+   * so the column stays further from the edge there.
+   */
+  poster: {
+    [pageColumnTokens.inlineSize]: {
+      default: layout.maxInlineSize,
+      "@media (min-width: 600px) and (orientation: portrait)": `min(100% - 4rem, ${layout.maxInlineSize})`,
+    },
+  },
 });
