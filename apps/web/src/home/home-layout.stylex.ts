@@ -10,7 +10,19 @@ export const homeTokens = stylex.defineVars({
   screen: "min(100svh, 100dvh)",
 });
 
+const IOS = "@supports (-webkit-touch-callout: none)";
+
 export const homeLayout = stylex.defineVars({
+  /**
+   * Safari on iOS paints the page behind its status bar only after the page
+   * scrolls. So the page starts with this space, and the snap to the first
+   * screen scrolls past it as the page opens. It is at least as tall as the bars
+   * at the top of the display, and zero where no toolbar shrinks.
+   */
+  behindStatusBar: {
+    default: "0px",
+    [IOS]: `min((100lvh - ${homeTokens.screen}) * 16, max((100lvh - ${homeTokens.screen}) * 1.6, 4.5rem))`,
+  },
   /**
    * Safari on iOS also shows the page behind its status bar and around its
    * floating toolbar, outside the viewport. This space keeps the other screens

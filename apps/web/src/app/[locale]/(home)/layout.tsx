@@ -10,6 +10,7 @@ import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { BASE_URL } from "#src/constants.ts";
 import { FlowGradient } from "#src/home/flow-gradient/flow-gradient.tsx";
+import { homeLayout } from "#src/home/home-layout.stylex.ts";
 import { i18nConfig } from "#src/i18n/i18n-config.ts";
 import { InlineScript } from "#src/site-shell/inline-script.tsx";
 import { SiteHeaderFooterLayout } from "#src/site-shell/site-header-footer-layout.tsx";
@@ -75,22 +76,19 @@ export default async function Layout({
   const jsonLd = buildHomeJsonLd(validatedLocale);
 
   // The shell renders the floating header controls. The light fills the first
-  // screen behind the content, and the hero extends up under the controls.
+  // screen behind the content, and the hero extends up under the controls. The
+  // light is not the shell's `background`, which would clip it to the viewport:
+  // Safari on iOS also shows it behind the bars at the edges of the display.
   return (
-    <div css={pageColumn.poster}>
-      <SiteHeaderFooterLayout
-        locale={validatedLocale}
-        as="div"
-        background={
-          <div css={styles.flowGradient} role="presentation">
-            <Suspense fallback={null}>
-              <ErrorBoundary fallback={null}>
-                <FlowGradient />
-              </ErrorBoundary>
-            </Suspense>
-          </div>
-        }
-      >
+    <div css={[pageColumn.poster, styles.page]}>
+      <div css={styles.flowGradient} aria-hidden="true">
+        <Suspense fallback={null}>
+          <ErrorBoundary fallback={null}>
+            <FlowGradient />
+          </ErrorBoundary>
+        </Suspense>
+      </div>
+      <SiteHeaderFooterLayout locale={validatedLocale} as="div">
         {/* JSON-LD must be emitted inline; the payload is escaped in buildHomeJsonLd */}
         <InlineScript type="application/ld+json">{jsonLd}</InlineScript>
         <div css={styles.wrapperInner}>
@@ -151,6 +149,10 @@ function buildHomeJsonLd(locale: SupportedLocale) {
 }
 
 const styles = stylex.create({
+  page: {
+    position: "relative",
+    paddingBlockStart: homeLayout.behindStatusBar,
+  },
   wrapperInner: {
     position: "relative",
   },
@@ -160,6 +162,7 @@ const styles = stylex.create({
     left: 0,
     right: 0,
     zIndex: layer.base,
-    height: "100lvh",
+    height: `calc(100lvh + ${homeLayout.behindStatusBar})`,
+    pointerEvents: "none",
   },
 });

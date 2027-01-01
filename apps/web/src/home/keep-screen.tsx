@@ -1,5 +1,6 @@
 "use client";
 
+import { getScrollBehavior } from "@tuja/ui/utils/get-scroll-behavior";
 import { useEffect } from "react";
 import { homeTokens } from "./home-layout.stylex.ts";
 
@@ -19,8 +20,9 @@ const holdScreen = () => {
 };
 
 /**
- * Keeps the visitor on the same screen when they turn their device. Every
- * screen gets a new height then, and the browser may snap to another one.
+ * Keeps the visitor on a screen where the browser does not. When they turn their
+ * device, every screen gets a new height, and the browser may snap to another
+ * one.
  */
 export function KeepScreen() {
   useEffect(() => {
@@ -39,6 +41,18 @@ export function KeepScreen() {
     holdScreen();
     find();
     addEventListener("scroll", find, { signal: abort.signal, passive: true });
+    // A tap on the status bar of iOS scrolls to the space above the first
+    // screen, and the browser does not snap after it.
+    addEventListener(
+      "scrollend",
+      () => {
+        const first = screens.at(0);
+        if (first && first.getBoundingClientRect().top > 1) {
+          first.scrollIntoView({ behavior: getScrollBehavior() });
+        }
+      },
+      { signal: abort.signal },
+    );
     addEventListener(
       "resize",
       () => {

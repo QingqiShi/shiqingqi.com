@@ -30,6 +30,8 @@ export interface FlowFrame {
   /** CSS pixels. */
   width: number;
   height: number;
+  /** Where the first screen starts. The canvas above it is behind the status bar. */
+  screenTop: number;
   /** Canvas pixels for each CSS pixel. */
   density: number;
   /** From 0 to 1 while the light comes on. */
@@ -41,6 +43,7 @@ export interface FlowFrame {
 
 interface FlowOptions {
   getColors: () => { colors: FlowColors; isDark: boolean };
+  getScreenTop: () => number;
   /** Draws one finished picture that does not move. */
   isStill: boolean;
 }
@@ -54,7 +57,7 @@ const START_TIME = 3;
 export function runFlowGradient(
   canvas: HTMLCanvasElement,
   renderer: NonNullable<ReturnType<typeof createFlowGradientRenderer>>,
-  { getColors, isStill }: FlowOptions,
+  { getColors, getScreenTop, isStill }: FlowOptions,
 ) {
   const abort = new AbortController();
   const pointer: FlowPointer = {
@@ -87,6 +90,7 @@ export function runFlowGradient(
       seconds,
       width,
       height,
+      screenTop: getScreenTop(),
       density,
       power: isStill ? 1 : 1 - Math.exp((START_TIME - time) * 2),
       pointer,
