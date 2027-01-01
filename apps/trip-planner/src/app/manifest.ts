@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "旅行计划",
     short_name: "旅行计划",
-    description: "自驾行程：每日安排、景点、餐厅与住宿。",
+    description: "旅行计划：每日安排、景点、餐厅与住宿。",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

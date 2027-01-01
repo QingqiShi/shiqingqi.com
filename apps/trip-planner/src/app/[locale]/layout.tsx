@@ -42,8 +42,8 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
       template: t({ en: "%s · Trips", zh: "%s · 旅行计划" }),
     },
     description: t({
-      en: "Road trips day by day: plans, places, restaurants and stays.",
-      zh: "自驾行程：每日安排、景点、餐厅与住宿。",
+      en: "Trips day by day: plans, places, restaurants and stays.",
+      zh: "旅行计划：每日安排、景点、餐厅与住宿。",
     }),
     robots: { index: false, follow: false },
     icons: {
