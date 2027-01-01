@@ -18,6 +18,7 @@ export const EFFECT_ROLES = [
   "pond",
   "sliderLiquid",
   "spectrum",
+  "caustic",
 ] as const satisfies readonly string[];
 
 /**

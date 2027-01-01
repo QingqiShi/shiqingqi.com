@@ -7,6 +7,7 @@ import { NO_SETTINGS } from "./effect-setting-defaults.ts";
 import { PAGE_SCOPE } from "./plan-scopes.ts";
 import type { ElementBox } from "./read-element-box.ts";
 import {
+  isViewportAttachment,
   PAGE_ATTACHMENT,
   reachableAttachments,
   type AttachmentKey,
@@ -14,6 +15,14 @@ import {
 } from "./resolve-attachment.ts";
 import { settingsEqual } from "./settings-equal.ts";
 import type { EffectSettings, MeasuredElement } from "./types.ts";
+
+/**
+ * Whether an occluder on the viewport shows over the effects of an element.
+ * The effects on the viewport show over everything. Dust draws on each
+ * `<canvas>` element that it reaches, also on one inside the occluder.
+ */
+const staysUnder = ({ attachment, settings }: MeasuredElement) =>
+  !isViewportAttachment(attachment) && settings.dust === undefined;
 
 /**
  * Where a registration puts its element:
@@ -526,12 +535,18 @@ export function createEffectRegistry() {
      * Every tracked element with a box, as it was last measured, in page
      * coordinates at the time of `clock`, in registration order. Each one
      * draws on the attachment it was measured on. An occluder is not one of
-     * them, and neither is an element that the box of an occluder overlaps and
-     * that is not inside that occluder.
+     * them, and neither is an element that an occluder overlaps, unless it is
+     * inside that occluder. An occluder on the viewport already shows over the
+     * effects that scroll with the page, so it takes away only the elements
+     * whose effects can show over it.
      */
     records: (clock: AttachmentClock): MeasuredElement[] => {
       const records: MeasuredElement[] = [];
-      const occluders: { element: Element; box: ElementBox }[] = [];
+      const occluders: {
+        element: Element;
+        box: ElementBox;
+        isOverPage: boolean;
+      }[] = [];
       for (const [
         element,
         { id, roles, settings, scope, holds, occludes, attachments },
@@ -543,7 +558,11 @@ export function createEffectRegistry() {
           continue;
         }
         if (occludes === true) {
-          occluders.push({ element, box });
+          occluders.push({
+            element,
+            box,
+            isOverPage: isViewportAttachment(measured.attachment.key),
+          });
           continue;
         }
         records.push({
@@ -564,8 +583,10 @@ export function createEffectRegistry() {
       }
       return records.filter((record) =>
         occluders.every(
-          ({ element, box }) =>
-            element.contains(record.element) || !overlaps(box, record),
+          ({ element, box, isOverPage }) =>
+            element.contains(record.element) ||
+            (isOverPage && staysUnder(record)) ||
+            !overlaps(box, record),
         ),
       );
     },

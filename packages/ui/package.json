@@ -51,6 +51,7 @@
     "./palette-table": "./src/_generated/palette/palette-table.ts",
     "./test-support/install-jsdom-shims": "./src/test-support/install-jsdom-shims.ts",
     "./hooks/use-black-hole": "./src/effect-layer/use-black-hole.ts",
+    "./hooks/use-caustic": "./src/effect-layer/use-caustic.ts",
     "./hooks/use-controlled": "./src/hooks/use-controlled.ts",
     "./hooks/use-dialog-focus": "./src/hooks/use-dialog-focus.ts",
     "./hooks/use-disclosure": "./src/hooks/use-disclosure.ts",

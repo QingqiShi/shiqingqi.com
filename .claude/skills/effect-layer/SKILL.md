@@ -1,6 +1,6 @@
 ---
 name: effect-layer
-description: How elements join the @tuja/ui WebGPU effect layer. Consult before you add or move an effect hook (useRipple, useLiquid, useRingLight, useDust, useLightBeam, useBlackHole, useDustAttractor, useEffectElement, useEffectContainer, useEffectOccluder, useEffectSticky, useScrollRegion), before you make a fixed, sticky or scrolling surface that can hold controls with effects (Switch, SegmentedControl, TabView, Toast), before an effect draws or bends the content of an element (data-effect-content, contentAt), and before you add a <canvas> element anywhere in packages/ui.
+description: How elements join the @tuja/ui WebGPU effect layer. Consult before you add or move an effect hook (useRipple, useLiquid, useRingLight, useDust, useLightBeam, useCaustic, useBlackHole, useDustAttractor, useEffectElement, useEffectContainer, useEffectOccluder, useEffectSticky, useScrollRegion), before you make a fixed, sticky or scrolling surface that can hold controls with effects (Switch, SegmentedControl, TabView, Toast), before an effect draws or bends the content of an element (data-effect-content, contentAt), and before you add a <canvas> element anywhere in packages/ui.
 ---
 
 # Effect layer
@@ -16,6 +16,10 @@ never belongs to an element, and a component never adds one.
 - `useEffectContainer` and `<EffectContainer>` clip effects to a box and keep
   them apart from each other.
 - `useEffectOccluder` hides the effects under a surface that shows over the page.
+  A surface on the viewport, such as a menu or a toast, hides only the effects
+  that are also on the viewport, and dust. Its `z-index` must put it over
+  `layer.effect`, because the other effects that scroll with the page stay on
+  under it.
   For a surface that locks the page, such as a sheet or a modal dialog, use
   `useEffectOccluder({ modal: true })`. While that surface shows, the layer
   frees the `<canvas>` elements of the page and of each Scroll region under it.

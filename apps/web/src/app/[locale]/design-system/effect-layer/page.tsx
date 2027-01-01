@@ -4,6 +4,7 @@ import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { DocPage } from "#src/design-system/doc-page.tsx";
 import { BlackHoleSections } from "#src/design-system/sections/effect-layer/black-hole-sections.tsx";
+import { CausticSections } from "#src/design-system/sections/effect-layer/caustic-sections.tsx";
 import { DustSections } from "#src/design-system/sections/effect-layer/dust-sections.tsx";
 import { EffectContainerSections } from "#src/design-system/sections/effect-layer/effect-container-sections.tsx";
 import { EffectLayerRipple } from "#src/design-system/sections/effect-layer/effect-layer-ripple.tsx";
@@ -34,6 +35,7 @@ export default function EffectLayerPage() {
       <DustSections />
       <BlackHoleSections />
       <RingLightSections />
+      <CausticSections />
       <EffectContainerSections />
       <EffectLayerTestBenches />
     </DocPage>

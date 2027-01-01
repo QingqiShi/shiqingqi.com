@@ -56,6 +56,7 @@ const effectLayerTypegpuModules = [
   "*-layout",
   "*-simulation",
   "black-hole-shader",
+  "caustic-shader",
   "debug-shader",
   "dust-shader",
   "liquid-shader",

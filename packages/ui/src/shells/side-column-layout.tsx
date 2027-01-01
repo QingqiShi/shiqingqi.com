@@ -449,7 +449,7 @@ function ColumnAside({
   );
 }
 
-/** The column fixed to the screen. It occludes the effects of the page. */
+/** The column fixed to the screen. It occludes the effects on the viewport, and dust. */
 function OccludingAside(props: ColumnAsideProps) {
   const occluder = useEffectOccluder();
   return <ColumnAside {...props} ref={occluder} />;

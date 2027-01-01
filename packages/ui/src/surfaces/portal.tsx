@@ -9,6 +9,7 @@ import {
 import { VIEWPORT_ATTACHMENT } from "../effect-layer/resolve-attachment.ts";
 import { useIsHydrated } from "../hooks/use-is-hydrated.ts";
 import { viewportAnchor } from "../primitives/layout.stylex.ts";
+import type { StyleProp } from "../types.ts";
 
 interface PortalProps {
   children: ReactNode;
@@ -20,9 +21,11 @@ interface PortalProps {
   target: Element | DocumentFragment | null | undefined;
   /**
    * Wraps the children in a `viewportAnchor.fixed` box when they portal to
-   * `document.body`, which is not a viewport anchor.
+   * `document.body`, which is not a viewport anchor. Pass the plane of the
+   * children as its style: a fixed box is a stacking context, so a plane
+   * inside it does not lift them over the page.
    */
-  anchored?: boolean;
+  anchorCss?: StyleProp;
 }
 
 /**
@@ -35,7 +38,7 @@ interface PortalProps {
  *
  * @internal
  */
-export function Portal({ children, target, anchored = false }: PortalProps) {
+export function Portal({ children, target, anchorCss }: PortalProps) {
   const isHydrated = useIsHydrated();
   if (!isHydrated || target === null) return null;
   const onViewport = (
@@ -47,7 +50,11 @@ export function Portal({ children, target, anchored = false }: PortalProps) {
   );
   if (target !== undefined) return createPortal(onViewport, target);
   return createPortal(
-    anchored ? <div css={viewportAnchor.fixed}>{onViewport}</div> : onViewport,
+    anchorCss === undefined ? (
+      onViewport
+    ) : (
+      <div css={[viewportAnchor.fixed, anchorCss]}>{onViewport}</div>
+    ),
     document.body,
   );
 }

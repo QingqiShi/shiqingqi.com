@@ -178,7 +178,7 @@ export function ToastProvider({
   return (
     <ToastContext value={show}>
       {children}
-      <Portal target={portalTarget} anchored>
+      <Portal target={portalTarget} anchorCss={styles.plane}>
         {region}
       </Portal>
     </ToastContext>
@@ -216,6 +216,8 @@ const styles = stylex.create({
     left: "50vw",
     inlineSize: 0,
     blockSize: 0,
+  },
+  plane: {
     zIndex: layer.toaster,
   },
   positioner: {

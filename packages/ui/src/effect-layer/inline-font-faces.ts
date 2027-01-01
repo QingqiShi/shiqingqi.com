@@ -1,3 +1,5 @@
+import { imageOfMarkup } from "./image-of-markup.ts";
+
 /** The font file at each URL as a `data:` URL, or `null` when it cannot be fetched. */
 const fontFiles = new Map<string, Promise<string | null>>();
 
@@ -70,6 +72,77 @@ function* documentFontFaceRules() {
 
 const URL_IN_SRC = /url\(\s*(["']?)([^"')]+)\1\s*\)/g;
 
+/** How long a font gets to load inside an image, in ms. */
+const FONT_LOAD_LIMIT = 1000;
+/** How often to look whether it has loaded, in ms. */
+const FONT_LOAD_CHECK = 8;
+/** The size of the image that loads a font, in px. */
+const SAMPLE_SIZE = 16;
+
+/** A visible character that the face covers, from its `unicode-range`. */
+function characterOf(style: CSSStyleDeclaration) {
+  const ranges = style
+    .getPropertyValue("unicode-range")
+    .matchAll(/U\+(?:[\da-f]+-)?([\da-f]+)/gi);
+  for (const [, last] of ranges) {
+    const code = Number.parseInt(last, 16);
+    if (code > 0x20 && code < 0x10ffff) return String.fromCodePoint(code);
+  }
+  return "A";
+}
+
+/**
+ * Loads the font of `rule` in an image that never shows. `face` is the rule
+ * with the font inlined. An SVG image loads a font only when it first draws a
+ * character of it, and draws no text until then. `decode()` does not wait for
+ * that, and no event reports it, so this draws one character until it shows.
+ */
+async function loadInImage({ style }: CSSFontFaceRule, face: string) {
+  const markup = document.createElement("div");
+  const sheet = document.createElement("style");
+  // With `block`, no fallback font can show in place of this one.
+  sheet.textContent = face.replace(
+    /font-display:[^;}]*/,
+    "font-display: block",
+  );
+  // A variable face lists the two ends of its range of weights.
+  const [weight] = style.getPropertyValue("font-weight").split(" ");
+  const [slant] = style.getPropertyValue("font-style").split(" ");
+  markup.style.fontFamily = style.getPropertyValue("font-family");
+  markup.style.fontWeight = weight;
+  markup.style.fontStyle = slant;
+  markup.style.lineHeight = "1";
+  markup.append(sheet, characterOf(style));
+  const image = await imageOfMarkup(markup, SAMPLE_SIZE, SAMPLE_SIZE);
+  const canvas = document.createElement("canvas");
+  canvas.width = SAMPLE_SIZE;
+  canvas.height = SAMPLE_SIZE;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const deadline = performance.now() + FONT_LOAD_LIMIT;
+  while (context !== null && performance.now() < deadline) {
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+    if (data.some((value) => value > 0)) break;
+    await new Promise((resolve) => setTimeout(resolve, FONT_LOAD_CHECK));
+  }
+  return image;
+}
+
+/**
+ * The image that loaded each inlined rule. The browser shares a loaded font
+ * with later images while an image that uses it is alive.
+ */
+const loadedFaces = new Map<string, Promise<HTMLImageElement | null>>();
+
+function loadFace(rule: CSSFontFaceRule, face: string) {
+  let image = loadedFaces.get(face);
+  if (image === undefined) {
+    image = loadInImage(rule, face).catch(() => null);
+    loadedFaces.set(face, image);
+  }
+  return image;
+}
+
 async function facesOf(families: ReadonlySet<string>) {
   const loaded = new Set<string>();
   for (const face of document.fonts) {
@@ -97,7 +170,12 @@ async function facesOf(families: ReadonlySet<string>) {
         return "";
       }
       let index = 0;
-      return rule.cssText.replace(URL_IN_SRC, () => `url("${files[index++]}")`);
+      const face = rule.cssText.replace(
+        URL_IN_SRC,
+        () => `url("${files[index++]}")`,
+      );
+      await loadFace(rule, face);
+      return face;
     }),
   );
   return inlined.join("\n");
@@ -122,7 +200,7 @@ export function forgetInlinedFontFaces() {
  * ignores the page's `@font-face` rules and cannot load files. Only the
  * faces that the page has loaded are in the rules. A face that the page
  * could not load is left out, so the image falls back to the next family, as
- * the page does.
+ * the page does. The fonts are ready to draw in an image when this resolves.
  *
  * @internal
  */

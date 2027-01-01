@@ -30,7 +30,7 @@ export interface TodoItemData {
   openHref: string | null;
 }
 
-export function isOpen(row: TodoItemData) {
+export function isOpen(row: Pick<TodoItemData, "doneAt">) {
   return row.doneAt === null;
 }
 
