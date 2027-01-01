@@ -1,17 +1,27 @@
 "use client";
 
+import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
 import * as stylex from "@stylexjs/stylex";
 import { t } from "@tuja/i18n";
 import { RouterLink } from "@tuja/next-links/router-link";
 import { color } from "@tuja/ui/color.stylex";
 import { Button } from "@tuja/ui/components/button";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
-import { easing, motionConstants } from "@tuja/ui/primitives/motion.stylex";
+import { corner } from "@tuja/ui/primitives/corner.stylex";
+import { absoluteFill } from "@tuja/ui/primitives/layout.stylex";
+import { transition } from "@tuja/ui/primitives/motion.stylex";
 import { pageGutter } from "@tuja/ui/primitives/page-column.stylex";
 import { typeRole } from "@tuja/ui/primitives/type.stylex";
 import { border, font, rhythm, shadow, space } from "@tuja/ui/tokens.stylex";
+import { useEffect, useRef } from "react";
 import { ProjectRecording } from "./project-recording.tsx";
-import { wheelLayout, wheelTokens } from "./project-wheel.stylex.ts";
+import {
+  cardTokens,
+  wheelLayout,
+  wheelTokens,
+} from "./project-wheel.stylex.ts";
+import { TurnButton } from "./turn-button.tsx";
+import { useCardMotion } from "./use-card-motion.ts";
 import type { useProjects } from "./use-projects.ts";
 
 interface ProjectCardProps {
@@ -36,58 +46,111 @@ export function ProjectCard({
   onControl,
   onEnded,
 }: ProjectCardProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  const toBackRef = useRef<HTMLButtonElement>(null);
+  const toFrontRef = useRef<HTMLButtonElement>(null);
+  const isFocusToMoveRef = useRef(false);
+  useCardMotion(
+    { stage: stageRef, card: cardRef, front: frontRef, back: backRef },
+    { isShown, isTurned, onTurn },
+  );
+
+  useEffect(() => {
+    if (!isFocusToMoveRef.current) return;
+    isFocusToMoveRef.current = false;
+    const button = isTurned ? toFrontRef.current : toBackRef.current;
+    let frame = 0;
+    // A side takes the focus only once it faces the visitor.
+    const moveFocus = () => {
+      button?.focus({ preventScroll: true });
+      if (button && document.activeElement !== button) {
+        frame = requestAnimationFrame(moveFocus);
+      }
+    };
+    moveFocus();
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [isTurned]);
+
+  const turnFromButton = () => {
+    isFocusToMoveRef.current = true;
+    onTurn();
+  };
+  const text = details.map((detail) => (
+    <p key={detail} css={[typeRole.bodySmall, styles.detail]}>
+      {detail}
+    </p>
+  ));
+
   return (
     <article css={[styles.project, !isShown && styles.hidden]}>
-      <div css={styles.card}>
-        <div
-          inert={isTurned}
-          css={[styles.side, styles.front, isTurned && styles.frontTurned]}
-        >
-          <ProjectRecording
-            project={id}
-            isCurrent={isCurrent}
-            isCovered={isTurned}
-            onControl={onControl}
-            onEnded={onEnded}
-          />
-          <div css={[styles.text, isTurned && styles.textTurned]}>
-            <h3 css={[typeRole.h2, styles.name]}>{name}</h3>
-            <p css={[typeRole.bodySmall, styles.line]}>{line}</p>
+      <div ref={stageRef} data-wheel-still="" css={styles.stage}>
+        <div ref={cardRef} css={styles.card}>
+          <div ref={frontRef} inert={isTurned} css={styles.side}>
+            <ProjectRecording
+              project={id}
+              isCurrent={isCurrent}
+              isCovered={isTurned}
+              cornerControl={
+                <TurnButton
+                  ref={toBackRef}
+                  name={name}
+                  onClick={turnFromButton}
+                >
+                  {t({ en: "Details", zh: "详情" })}
+                </TurnButton>
+              }
+              onControl={onControl}
+              onEnded={onEnded}
+            />
+          </div>
+          <div
+            ref={backRef}
+            inert={!isTurned}
+            css={[absoluteFill.all, corner.radius_4, styles.side, styles.back]}
+          >
+            <div css={styles.backScroll}>
+              <Icon
+                weight="fill"
+                aria-hidden="true"
+                {...stylex.props(tone, styles.icon)}
+              />
+              <div css={styles.backText}>
+                <div css={styles.details}>{text}</div>
+              </div>
+            </div>
+            <TurnButton ref={toFrontRef} name={name} onClick={turnFromButton}>
+              {t({ en: "Video", zh: "录屏" })}
+            </TurnButton>
           </div>
         </div>
-        <div
-          inert={!isTurned}
-          css={[styles.side, styles.back, isTurned && styles.backTurned]}
-        >
-          <Icon
-            weight="fill"
-            aria-hidden="true"
-            {...stylex.props(tone, styles.icon)}
-          />
-          <h3 css={[typeRole.h2, styles.name, styles.backName]}>{name}</h3>
-          {details.map((detail) => (
-            <p key={detail} css={[typeRole.body, styles.detail]}>
-              {detail}
-            </p>
-          ))}
-        </div>
       </div>
-      <div css={styles.actions}>
-        <Button onClick={onTurn}>
-          <span css={styles.turn}>
-            <span css={[styles.turnLabel, isTurned && styles.hidden]}>
-              {t({ en: "Details", zh: "详情" })}
-            </span>
-            <span css={[styles.turnLabel, !isTurned && styles.hidden]}>
-              {t({ en: "Video", zh: "录屏" })}
-            </span>
-          </span>
-          <span css={a11y.srOnly}> {name}</span>
-        </Button>
+      <div css={styles.words}>
+        <div
+          css={[transition.opacity, styles.text, isTurned && styles.textTurned]}
+        >
+          <h3 css={[typeRole.h2, styles.name]}>{name}</h3>
+          <p css={[typeRole.bodySmall, styles.line]}>{line}</p>
+        </div>
+        <div
+          css={[
+            transition.opacity,
+            styles.besideText,
+            isTurned && styles.besideTextTurned,
+          ]}
+        >
+          {text}
+        </div>
         <Button
           href={href}
           target={href.startsWith("https") ? "_blank" : undefined}
           linkComponent={RouterLink}
+          icon={<ArrowUpRightIcon weight="bold" />}
+          css={styles.open}
         >
           {t({ en: "Open", zh: "打开" })}
           <span css={a11y.srOnly}> {name}</span>
@@ -97,13 +160,12 @@ export function ProjectCard({
   );
 }
 
-/** How long the card takes to turn over. */
-const TURN = "700ms";
-/** After this long on the spring, the card stands edge on. */
-const EDGE_ON = "91ms";
 /** A small phone, where the back of the card has room for the text alone. */
 const SMALL =
   "@media (max-width: 389px), (min-height: 481px) and (max-height: 640px)";
+
+/** A screen on which the card has room for larger text. */
+const ROOMY = "@media (min-width: 600px) and (min-height: 800px)";
 
 /** The words beside the wheel. */
 const COLUMN_START = "calc(100% + 48px)";
@@ -120,56 +182,78 @@ const styles = stylex.create({
   hidden: {
     visibility: "hidden",
   },
+  stage: {
+    inlineSize: cardTokens.width,
+    perspective: "1100px",
+    cursor: "pointer",
+  },
   card: {
-    display: "grid",
-    justifyItems: "center",
-    perspective: { default: "1400px", [wheelLayout.BESIDE]: "none" },
+    position: "relative",
+    transformStyle: "preserve-3d",
+    willChange: "transform",
   },
   side: {
-    gridArea: "1 / 1",
     backfaceVisibility: "hidden",
-    transitionProperty: {
-      default: "transform, visibility",
-      [motionConstants.REDUCED_MOTION]: "opacity",
-    },
-    transitionDuration: {
-      default: `${TURN}, 0s`,
-      [motionConstants.REDUCED_MOTION]: "200ms",
-    },
-    transitionDelay: {
-      default: `0s, ${EDGE_ON}`,
-      [motionConstants.REDUCED_MOTION]: "0s",
-      [wheelLayout.BESIDE]: "0s",
-    },
-    transitionTimingFunction: {
-      default: easing.spring,
-      [motionConstants.REDUCED_MOTION]: easing.ease,
-    },
   },
-  front: {
+  back: {
+    visibility: "hidden",
+    transform: "rotateY(180deg)",
+    backgroundColor: color.card,
+    boxShadow: `${shadow._5}, inset 0 0 0 ${border.size_1} ${color.border}`,
+    cursor: "default",
+  },
+  backScroll: {
+    boxSizing: "border-box",
+    blockSize: "100%",
     display: "grid",
-    justifyItems: "center",
-    alignContent: "start",
+    gridTemplateRows: {
+      default: "auto minmax(0, 1fr)",
+      [wheelLayout.BESIDE]: "1fr",
+    },
+    justifyItems: {
+      default: "start",
+      [wheelLayout.BESIDE]: "center",
+    },
+    alignItems: { default: null, [wheelLayout.BESIDE]: "center" },
+  },
+  icon: {
+    display: "block",
+    boxSizing: "content-box",
+    padding: space._3,
+    inlineSize: { default: "1.75rem", [wheelLayout.BESIDE]: "3.5rem" },
+    blockSize: { default: "1.75rem", [wheelLayout.BESIDE]: "3.5rem" },
+  },
+  // The text can be longer than the card, and fades where it goes on.
+  backText: {
+    boxSizing: "border-box",
+    display: { default: "flex", [wheelLayout.BESIDE]: "none" },
+    blockSize: "100%",
+    overflowY: "auto",
+    // A scroller does not take this from the wheel. A sideways finger turns the card.
+    touchAction: "pan-y",
+    padding: `${space._2} ${space._4} ${space._5}`,
+    maskImage:
+      "linear-gradient(transparent, black 8px, black calc(100% - 24px), transparent)",
+  },
+  // At the foot of the card, and from its top where the text is longer.
+  details: {
+    marginBlock: "auto 0",
+    display: "grid",
     rowGap: rhythm.tight,
   },
-  frontTurned: {
-    // Safari can show the far side of a card, mirrored, when it draws the card
-    // without its GPU, whatever `backface-visibility` says.
-    visibility: {
-      default: "hidden",
-      [motionConstants.REDUCED_MOTION]: "visible",
-      [wheelLayout.BESIDE]: "visible",
-    },
-    transform: {
-      default: "rotateY(-180deg)",
-      [motionConstants.REDUCED_MOTION]: "none",
-      [wheelLayout.BESIDE]: "none",
-    },
-    opacity: {
+  detail: {
+    [font.uiBodySmall]: {
       default: null,
-      [motionConstants.REDUCED_MOTION]: 0,
-      [wheelLayout.BESIDE]: 1,
+      [SMALL]: "0.8125rem",
+      [ROOMY]: "1rem",
     },
+    margin: 0,
+    textWrap: { default: "pretty", ":lang(zh)": "wrap" },
+  },
+  words: {
+    display: { default: "grid", [wheelLayout.BESIDE]: "contents" },
+    justifyItems: "center",
+    rowGap: rhythm.item,
   },
   text: {
     position: { default: "static", [wheelLayout.BESIDE]: "absolute" },
@@ -186,6 +270,27 @@ const styles = stylex.create({
   textTurned: {
     opacity: { default: null, [wheelLayout.BESIDE]: 0 },
   },
+  // The card is too small for the details here, so they stand in the column.
+  besideText: {
+    display: { default: "none", [wheelLayout.BESIDE]: "grid" },
+    visibility: "hidden",
+    opacity: 0,
+    position: "absolute",
+    insetBlock: "68px 52px",
+    insetInlineStart: COLUMN_START,
+    boxSizing: "border-box",
+    inlineSize: COLUMN_WIDTH,
+    alignContent: "start",
+    rowGap: rhythm.tight,
+    paddingBlock: `16px ${space._5}`,
+    overflowY: "auto",
+    maskImage:
+      "linear-gradient(transparent, black 16px, black 80%, transparent)",
+  },
+  besideTextTurned: {
+    visibility: "inherit",
+    opacity: 1,
+  },
   name: {
     margin: 0,
   },
@@ -193,103 +298,10 @@ const styles = stylex.create({
     margin: 0,
     color: color.mutedForeground,
   },
-  back: {
-    visibility: {
-      default: "hidden",
-      [motionConstants.REDUCED_MOTION]: "visible",
-      [wheelLayout.BESIDE]: "visible",
-    },
-    boxSizing: "border-box",
-    borderRadius: { default: border.radius_4, [wheelLayout.BESIDE]: 0 },
-    cornerShape: "squircle",
-    position: { default: "static", [wheelLayout.BESIDE]: "absolute" },
-    insetBlock: { default: null, [wheelLayout.BESIDE]: "68px 52px" },
-    insetInlineStart: { default: null, [wheelLayout.BESIDE]: COLUMN_START },
-    display: "grid",
-    alignContent: {
-      default: "safe center",
-      [wheelLayout.BESIDE]: "start",
-    },
-    // Here the text can be longer than the column, and fades where it goes on.
-    maskImage: {
-      default: null,
-      [wheelLayout.BESIDE]:
-        "linear-gradient(transparent, black 16px, black 80%, transparent)",
-    },
-    rowGap: rhythm.tight,
-    inlineSize: {
-      default: `calc(${wheelTokens.radius} * 0.98)`,
-      [wheelLayout.BESIDE]: COLUMN_WIDTH,
-    },
-    // As tall as the front, whatever the length of its text.
-    blockSize: { default: 0, [wheelLayout.BESIDE]: "auto" },
-    minBlockSize: { default: "100%", [wheelLayout.BESIDE]: 0 },
-    overflowY: "auto",
-    padding: {
-      default: space._4,
-      [SMALL]: space._3,
-      [wheelLayout.BESIDE]: `16px 0 ${space._5}`,
-    },
-    backgroundColor: {
-      default: color.card,
-      [wheelLayout.BESIDE]: "transparent",
-    },
-    borderWidth: { default: border.size_1, [wheelLayout.BESIDE]: 0 },
-    borderStyle: "solid",
-    borderColor: color.border,
-    boxShadow: { default: shadow._5, [wheelLayout.BESIDE]: "none" },
-    transform: {
-      default: "rotateY(180deg)",
-      [motionConstants.REDUCED_MOTION]: "none",
-      [wheelLayout.BESIDE]: "none",
-    },
-    opacity: {
-      default: null,
-      [motionConstants.REDUCED_MOTION]: 0,
-      [wheelLayout.BESIDE]: 0,
-    },
-  },
-  backTurned: {
-    visibility: "visible",
-    transform: "none",
-    opacity: 1,
-  },
-  icon: {
-    display: {
-      default: "block",
-      [SMALL]: "none",
-      [wheelLayout.BESIDE]: "none",
-    },
-    inlineSize: "2.25rem",
-    blockSize: "2.25rem",
-  },
-  // The column beside the wheel is too low to say the name again.
-  backName: {
-    display: { default: "block", [wheelLayout.BESIDE]: "none" },
-  },
-  detail: {
-    [font.uiBody]: {
-      default: null,
-      [SMALL]: "0.875rem",
-      [wheelLayout.BESIDE]: "0.875rem",
-    },
-    margin: 0,
-    textWrap: { default: "pretty", ":lang(zh)": "wrap" },
-  },
-  // Both labels hold the width, so that the row does not move.
-  turn: {
-    display: "grid",
-    justifyItems: "center",
-  },
-  turnLabel: {
-    gridArea: "1 / 1",
-  },
-  actions: {
-    position: { default: "static", [wheelLayout.BESIDE]: "absolute" },
+  open: {
+    inlineSize: "max-content",
+    position: { default: null, [wheelLayout.BESIDE]: "absolute" },
     insetBlockEnd: { default: null, [wheelLayout.BESIDE]: 0 },
     insetInlineStart: { default: null, [wheelLayout.BESIDE]: COLUMN_START },
-    inlineSize: "max-content",
-    display: "flex",
-    gap: rhythm.inline,
   },
 });

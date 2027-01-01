@@ -7,10 +7,12 @@ import { t } from "@tuja/i18n";
 import { color } from "@tuja/ui/color.stylex";
 import { a11y } from "@tuja/ui/primitives/a11y.stylex";
 import { absoluteFill } from "@tuja/ui/primitives/layout.stylex";
+import { duration } from "@tuja/ui/primitives/motion.stylex";
 import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { typeModifier, typeRole } from "@tuja/ui/primitives/type.stylex";
-import { border, controlSize, rhythm } from "@tuja/ui/tokens.stylex";
+import { border, controlSize, rhythm, space } from "@tuja/ui/tokens.stylex";
 import { useEffect, useRef, type RefObject } from "react";
+import { cardTokens, wheelLayout } from "./project-wheel.stylex.ts";
 
 interface RecordingControlsProps {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -112,7 +114,7 @@ export function RecordingControls({
   const Icon = isPlaying ? PauseIcon : PlayIcon;
 
   return (
-    <div data-wheel-still="" css={styles.controls}>
+    <div css={styles.controls}>
       <button
         type="button"
         aria-label={
@@ -203,8 +205,16 @@ const styles = stylex.create({
     display: "grid",
     gridTemplateColumns: "auto minmax(0, 1fr) auto",
     alignItems: "center",
-    columnGap: rhythm.tight,
-    blockSize: "1.75rem",
+    columnGap: rhythm.inline,
+    position: "absolute",
+    insetInline: 0,
+    insetBlockEnd: space._1,
+    blockSize: "2.5rem",
+    paddingInline: `${space._2} ${space._4}`,
+    opacity: cardTokens.controlsOpacity,
+    pointerEvents: cardTokens.controlsPointer,
+    transitionProperty: "opacity",
+    transitionDuration: duration._300,
     color: color.foreground,
     cursor: "default",
   },
@@ -264,6 +274,6 @@ const styles = stylex.create({
     backgroundColor: color.foreground,
   },
   time: {
-    color: color.mutedForeground,
+    display: { default: "inline", [wheelLayout.BESIDE]: "none" },
   },
 });

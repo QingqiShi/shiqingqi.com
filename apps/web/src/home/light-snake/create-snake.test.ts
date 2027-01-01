@@ -16,4 +16,9 @@ describe("createSnake", () => {
     }
     expect(snake.isAlive).toBe(false);
   });
+
+  it("puts the food on a free cell when only the edge of the board is free", () => {
+    const snake = createSnake({ columns: 8, rows: 1 });
+    expect([3, 4]).toContain(snake.food.x);
+  });
 });

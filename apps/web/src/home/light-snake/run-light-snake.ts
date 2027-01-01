@@ -8,7 +8,11 @@ import {
   type Heading,
 } from "./create-snake.ts";
 
-/** `demo` is the snake that plays by itself until somebody takes it over. */
+/**
+ * `demo` is the snake that plays by itself until somebody takes it over. A
+ * visitor who goes on after `won` is `playing` again, with all projects
+ * collected and no end but the snake's own body.
+ */
 export type SnakeStage = "demo" | "playing" | "over" | "won";
 
 const KEYS: Partial<Record<string, Heading>> = {
@@ -25,15 +29,23 @@ const SWIPE = 18;
 const DEMO_SPEED = 6;
 const PLAY_SPEED = 7.5;
 const SPEED_PER_PROJECT = 0.45;
+const MAX_SPEED = 12;
+/** Seconds from the press on "endless" to the first move of the snake. */
+const RESUME_WAIT = 0.4;
+/** Seconds from that first move to its full speed. */
+const RESUME_RAMP = 1;
+
+interface SnakeLook {
+  isDark: boolean;
+  /** Under reduced motion the snake moves only while somebody plays. */
+  isStill: boolean;
+}
 
 interface SnakeOptions {
   board: HTMLElement;
   canvas: HTMLCanvasElement;
   food: HTMLElement;
   invitation: RefObject<HTMLElement | null>;
-  isDark: boolean;
-  /** Under reduced motion the snake waits until somebody plays. */
-  isStill: boolean;
   total: number;
   onChange: (state: { stage: SnakeStage; collected: number }) => void;
 }
@@ -43,14 +55,14 @@ export function runLightSnake({
   canvas,
   food,
   invitation,
-  isDark,
-  isStill,
   total,
   onChange,
 }: SnakeOptions) {
   const abort = new AbortController();
   const { signal } = abort;
   const drawing = createLightDrawing(canvas);
+  let isDark = false;
+  let isStill = true;
   let stage: SnakeStage = "demo";
   let collected = 0;
   let size = { width: 0, height: 0, cell: 1, density: 1 };
@@ -61,6 +73,7 @@ export function runLightSnake({
   let last = 0;
   let isOnScreen = false;
   let endedAt = -Infinity;
+  let sinceResume = Infinity;
 
   const change = (next: SnakeStage, count: number) => {
     stage = next;
@@ -110,7 +123,7 @@ export function runLightSnake({
         body: snake.body,
         previous,
         progress,
-        isAlive: stage === "demo" || stage === "playing",
+        isAlive: stage !== "over",
         seconds,
       },
       size,
@@ -120,11 +133,15 @@ export function runLightSnake({
   };
   const finish = (next: "over" | "won") => {
     endedAt = performance.now();
-    drawing.burst(
-      { body: snake.body, previous, progress, isAlive: true, seconds: 0 },
-      size,
-      isDark,
-    );
+    if (next === "over") {
+      drawing.burst(
+        { body: snake.body, previous, progress, isAlive: true, seconds: 0 },
+        size,
+        isDark,
+      );
+    } else if (isStill) {
+      progress = 1;
+    }
     change(next, collected);
     placeFood();
   };
@@ -149,32 +166,44 @@ export function runLightSnake({
       finish("won");
       return;
     }
-    change(stage, count % total);
+    change(stage, stage === "demo" ? count % total : count);
     placeFood();
   };
+  const speed = () => {
+    if (stage === "demo") return DEMO_SPEED;
+    const full = Math.min(
+      PLAY_SPEED + collected * SPEED_PER_PROJECT,
+      MAX_SPEED,
+    );
+    const ramp = (sinceResume - RESUME_WAIT) / RESUME_RAMP;
+    return full * Math.min(Math.max(ramp, 0), 1);
+  };
+  const isMoving = () =>
+    stage === "playing" || (!isStill && (stage === "demo" || stage === "won"));
   const run = (now: number) => {
     const seconds = Math.min((now - last) / 1000, 1 / 20);
     last = now;
-    if (stage === "demo" || stage === "playing") {
-      progress +=
-        seconds *
-        (stage === "demo"
-          ? DEMO_SPEED
-          : PLAY_SPEED + collected * SPEED_PER_PROJECT);
+    sinceResume += seconds;
+    const way = seconds * speed();
+    if (stage === "won") {
+      // It still comes to the middle of the cell where it ate.
+      progress = Math.min(progress + way, 1);
+    } else if (stage !== "over" && way > 0) {
+      progress += way;
       if (progress >= 1) {
         progress -= 1;
         advance();
       }
     }
     paint(seconds);
-    const isMoving = stage === "demo" || stage === "playing";
-    frame = isMoving || drawing.hasGrains ? requestAnimationFrame(run) : 0;
+    const isBreakingUp = stage === "over" && drawing.hasGrains;
+    frame = isMoving() || isBreakingUp ? requestAnimationFrame(run) : 0;
   };
   const updateRunning = () => {
     cancelAnimationFrame(frame);
     frame = 0;
     if (!isOnScreen || document.hidden) return;
-    if (isStill && stage === "demo") {
+    if (stage !== "over" && !isMoving()) {
       progress = 1;
       paint(0);
       return;
@@ -182,28 +211,40 @@ export function runLightSnake({
     last = performance.now();
     frame = requestAnimationFrame(run);
   };
-  const play = () => {
-    if (stage === "playing") return;
+  const giveBack = () => {
+    change("demo", 0);
+    updateRunning();
+  };
+  const start = () => {
     // A visitor takes over the snake where it is, unless it has grown: they have
     // collected nothing yet.
     if (stage !== "demo" || snake.body.length > START_LENGTH) reset();
+    sinceResume = Infinity;
     change("playing", 0);
+    placeFood();
+    updateRunning();
+  };
+  const goOn = () => {
+    snake.resume();
+    sinceResume = 0;
+    change("playing", collected);
     placeFood();
     updateRunning();
   };
 
   const sizeObserver = new ResizeObserver(() => {
-    if (board.clientWidth === size.width && stage === "playing") return;
+    const isVisitorsSnake = stage === "playing" || stage === "won";
+    if (isVisitorsSnake && board.clientWidth === size.width) return;
+    if (isVisitorsSnake) giveBack();
     reset();
-    if (stage === "playing") change("demo", 0);
     paint(0);
   });
   sizeObserver.observe(board);
   const screenObserver = new IntersectionObserver(
     ([entry]) => {
       isOnScreen = entry.isIntersecting;
-      if (!isOnScreen && stage === "playing") change("demo", 0);
-      updateRunning();
+      if (!isOnScreen && stage === "playing") giveBack();
+      else updateRunning();
     },
     { threshold: 0.2 },
   );
@@ -221,7 +262,7 @@ export function runLightSnake({
       }
       if (stage !== "playing") return;
       if (event.key === "Escape") {
-        change("demo", 0);
+        giveBack();
         return;
       }
       const heading = KEYS[event.key];
@@ -279,7 +320,14 @@ export function runLightSnake({
   }
 
   return {
-    play,
+    /** Starts a game to the last project. */
+    start,
+    /** Goes on with the snake that has won. */
+    goOn,
+    setLook(next: SnakeLook) {
+      ({ isDark, isStill } = next);
+      updateRunning();
+    },
     stop() {
       abort.abort();
       cancelAnimationFrame(frame);
