@@ -77,8 +77,8 @@ export default async function Layout({
 
   // The shell renders the floating header controls. The light fills the first
   // screen behind the content, and the hero extends up under the controls. The
-  // light is not the shell's `background`, which would clip it to the viewport:
-  // Safari on iOS also shows it behind the bars at the edges of the display.
+  // light is not the shell's `background`, which would clip it to the shell:
+  // Safari on iOS also shows it above the shell, behind the status bar.
   return (
     <div css={[pageColumn.poster, styles.page]}>
       <div css={styles.flowGradient} aria-hidden="true">
