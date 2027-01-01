@@ -1,5 +1,3 @@
-import type { createFlowGradientRenderer } from "./create-flow-gradient-renderer";
-
 type Rgb = [number, number, number];
 
 /** Normalised RGB. The background must equal the page background. */
@@ -41,6 +39,10 @@ export interface FlowFrame {
   pointer: FlowPointer;
 }
 
+export interface FlowRenderer {
+  render: (frame: FlowFrame) => void;
+}
+
 interface FlowOptions {
   getColors: () => { colors: FlowColors; isDark: boolean };
   getScreenTop: () => number;
@@ -56,7 +58,7 @@ const START_TIME = 3;
 
 export function runFlowGradient(
   canvas: HTMLCanvasElement,
-  renderer: NonNullable<ReturnType<typeof createFlowGradientRenderer>>,
+  renderer: FlowRenderer,
   { getColors, getScreenTop, isStill }: FlowOptions,
 ) {
   const abort = new AbortController();

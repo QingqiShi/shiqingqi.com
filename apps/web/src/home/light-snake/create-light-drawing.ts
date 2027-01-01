@@ -22,6 +22,8 @@ const SAMPLES_PER_CELL = 7;
 const RIBBON_CHUNK = 4;
 /** Samples from one spot of the glow to the next. */
 const GLOW_STEP = 3;
+/** Most grains that a long snake breaks into. */
+const BURST_GRAINS = 3000;
 /** How the glow falls off from its middle to its edge. */
 const GLOW_FALL = [
   [0, 1],
@@ -73,6 +75,10 @@ function mix(colors: readonly Rgb[], at: number): Rgb {
 
 const css = (color: Rgb) => `rgb(${color.map(Math.round).join(" ")})`;
 
+/** A long snake crosses many edges, and most of it lies outside each of its copies. */
+const isInView = ({ x, y }: Cell, { width, height }: Size, margin: number) =>
+  x > -margin && y > -margin && x < width + margin && y < height + margin;
+
 /** Points along the middle of the snake from its tail to its head, with round corners. */
 function traceBody(
   { body, previous, progress }: LightFrame,
@@ -111,7 +117,7 @@ function traceBody(
 }
 
 interface RibbonLook {
-  cell: number;
+  size: Size;
   colors: readonly Rgb[];
   isDark: boolean;
   time: number;
@@ -126,8 +132,9 @@ function strokeRibbon(
   context: CanvasRenderingContext2D,
   points: readonly Cell[],
   copies: readonly Cell[],
-  { cell, colors, isDark, time }: RibbonLook,
+  { size, colors, isDark, time }: RibbonLook,
 ) {
+  const { cell } = size;
   const last = points.length - 1;
   const edges = points.map((point, i) => {
     const before = points[Math.max(i - 1, 0)];
@@ -156,6 +163,14 @@ function strokeRibbon(
     const [r, g, b] = mix(colors, t);
     const { flat } = edges[Math.floor((from + to) / 2)];
     const fade = 0.35 + 0.65 * t;
+    const shown = copies.filter((copy) =>
+      isInView(
+        { x: points[from].x + copy.x, y: points[from].y + copy.y },
+        size,
+        cell * 1.5,
+      ),
+    );
+    if (shown.length === 0) continue;
     for (let thread = 0; thread <= threads; thread++) {
       const across = (thread / threads) * 2 - 1;
       const edge = Math.abs(across) ** 7;
@@ -169,7 +184,7 @@ function strokeRibbon(
       ]);
       context.lineWidth = 1.1 + edge * 1.1;
       context.beginPath();
-      for (const copy of copies) {
+      for (const copy of shown) {
         for (let i = from; i <= to; i++) {
           const { x, y, nx, ny } = edges[i];
           const place = [
@@ -192,9 +207,9 @@ function shine(
   context: CanvasRenderingContext2D,
   points: readonly Cell[],
   copies: readonly Cell[],
-  { cell, colors, isDark }: Omit<RibbonLook, "time">,
+  { size, colors, isDark }: Omit<RibbonLook, "time">,
 ) {
-  const radius = cell * 1.5;
+  const radius = size.cell * 1.5;
   const strength = isDark ? 0.13 : 0.06;
   context.globalCompositeOperation = isDark ? "lighter" : "source-over";
   for (let i = 0; i < points.length; i += GLOW_STEP) {
@@ -203,6 +218,7 @@ function shine(
     for (const copy of copies) {
       const x = points[i].x + copy.x;
       const y = points[i].y + copy.y;
+      if (!isInView({ x, y }, size, radius)) continue;
       const light = context.createRadialGradient(x, y, 0, x, y, radius);
       for (const [stop, share] of GLOW_FALL) {
         const alpha = strength * share * (0.4 + 0.6 * t);
@@ -246,9 +262,10 @@ export function createLightDrawing(canvas: HTMLCanvasElement) {
     burst(frame: LightFrame, size: Size, isDark: boolean) {
       const colors = SPECTRUM[isDark ? "dark" : "light"];
       const points = traceBody(frame, size);
+      const perPoint = Math.min(9, Math.ceil(BURST_GRAINS / points.length));
       points.forEach((point, i) => {
         const color = css(mix(colors, i / points.length));
-        for (let n = 0; n < 9; n++) scatter(point, color, 90);
+        for (let n = 0; n < perPoint; n++) scatter(point, color, 90);
       });
     },
     draw(frame: LightFrame, size: Size, isDark: boolean, dot: string) {
@@ -296,7 +313,7 @@ export function createLightDrawing(canvas: HTMLCanvasElement) {
       beamContext.clearRect(0, 0, width, height);
       if (frame.isAlive) {
         strokeRibbon(beamContext, points, copies, {
-          cell,
+          size,
           colors,
           isDark,
           time,
@@ -314,7 +331,7 @@ export function createLightDrawing(canvas: HTMLCanvasElement) {
       }
 
       if (frame.isAlive) {
-        shine(context, points, copies, { cell, colors, isDark });
+        shine(context, points, copies, { size, colors, isDark });
       }
 
       // The dots of the board show through where the light falls on them.

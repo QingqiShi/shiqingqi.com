@@ -29,9 +29,12 @@ export const wheelTokens = stylex.defineVars({
 });
 
 export const cardTokens = stylex.defineVars({
-  /** The width of a recording: what the words under it leave of the wheel. */
-  recording: {
-    default: `min(${wheelTokens.radius} * 0.82, ${wheelTokens.radius} * 1.5 - 170px)`,
-    [BESIDE]: `calc(${wheelTokens.radius} * 0.84)`,
+  /** The width of the card: what the words under it leave of the wheel. */
+  width: {
+    default: `min(${wheelTokens.radius} * 0.9, ${wheelTokens.radius} * 1.5 - 134px)`,
+    [BESIDE]: wheelTokens.radius,
   },
+  /** Whether the controls over the recording show, and take the pointer. */
+  controlsOpacity: "1",
+  controlsPointer: "auto",
 });

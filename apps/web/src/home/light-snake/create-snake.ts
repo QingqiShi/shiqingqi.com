@@ -70,20 +70,60 @@ export function createSnake(board: Board, random: () => number = Math.random) {
   };
   const placeFood = (): Cell => {
     const taken = new Set(body.map(at));
-    const free = [];
+    const free = Array.from({ length: board.rows * board.columns }, (_, i) => ({
+      x: i % board.columns,
+      y: Math.floor(i / board.columns),
+    })).filter((cell) => !taken.has(at(cell)));
     // The buttons of the page lie over the first rows.
-    for (let y = 3; y < board.rows - 1; y++) {
-      for (let x = 1; x < board.columns - 1; x++) {
-        const cell = { x, y };
-        if (!taken.has(at(cell)) && !board.isCovered?.(cell)) free.push(cell);
-      }
-    }
-    return free[Math.floor(random() * free.length)] ?? { x: 0, y: 0 };
+    const inSight = free.filter(
+      (cell) =>
+        cell.y >= 3 &&
+        cell.y < board.rows - 1 &&
+        cell.x >= 1 &&
+        cell.x < board.columns - 1 &&
+        !board.isCovered?.(cell),
+    );
+    const choice = inSight.length > 0 ? inSight : free;
+    // On a full board the food lies under the snake, whose next step is its last.
+    return choice[Math.floor(random() * choice.length)] ?? { x: 0, y: 0 };
   };
   let food = placeFood();
 
   const isOpposite = (a: Heading, b: Heading) =>
     MOVES[a].x + MOVES[b].x === 0 && MOVES[a].y + MOVES[b].y === 0;
+
+  /** Turns to the food by itself, and never into its own body when it can avoid it. */
+  const steer = () => {
+    const distance = (cell: Cell) => {
+      const dx = Math.abs(wrap(cell.x, board.columns) - food.x);
+      const dy = Math.abs(wrap(cell.y, board.rows) - food.y);
+      // It goes round what lies over the board, where nobody would see it.
+      return (
+        dx +
+        dy +
+        (board.isCovered?.({
+          x: wrap(cell.x, board.columns),
+          y: wrap(cell.y, board.rows),
+        })
+          ? 100
+          : 0) +
+        // It does not go where its own body would shut it in.
+        (body.length - roomFrom(cell)) * 1000
+      );
+    };
+    const best = HEADINGS.filter(
+      (to) => !isOpposite(to, heading) && isFree(ahead(to)),
+    )
+      .sort(
+        (a, b) =>
+          distance(ahead(a)) -
+          distance(ahead(b)) -
+          (a === heading ? 0.5 : 0) +
+          (b === heading ? 0.5 : 0),
+      )
+      .at(0);
+    if (best) turns = best === heading ? [] : [best];
+  };
 
   return {
     get body(): readonly Cell[] {
@@ -101,37 +141,14 @@ export function createSnake(board: Board, random: () => number = Math.random) {
       if (to === from || isOpposite(to, from)) return;
       turns = [...turns, to].slice(-2);
     },
-    /** Turns to the food by itself, and never into its own body when it can avoid it. */
-    steer() {
-      const distance = (cell: Cell) => {
-        const dx = Math.abs(wrap(cell.x, board.columns) - food.x);
-        const dy = Math.abs(wrap(cell.y, board.rows) - food.y);
-        // It goes round what lies over the board, where nobody would see it.
-        return (
-          dx +
-          dy +
-          (board.isCovered?.({
-            x: wrap(cell.x, board.columns),
-            y: wrap(cell.y, board.rows),
-          })
-            ? 100
-            : 0) +
-          // It does not go where its own body would shut it in.
-          (body.length - roomFrom(cell)) * 1000
-        );
-      };
-      const best = HEADINGS.filter(
-        (to) => !isOpposite(to, heading) && isFree(ahead(to)),
-      )
-        .sort(
-          (a, b) =>
-            distance(ahead(a)) -
-            distance(ahead(b)) -
-            (a === heading ? 0.5 : 0) +
-            (b === heading ? 0.5 : 0),
-        )
-        .at(0);
-      if (best) turns = best === heading ? [] : [best];
+    steer,
+    /**
+     * Gets ready to go on after a stop: it forgets the turns that still waited,
+     * and turns away when its own body is right ahead.
+     */
+    resume() {
+      turns = [];
+      if (!isFree(ahead(heading))) steer();
     },
     /** Moves one cell. True when the snake ate the food there. */
     step() {

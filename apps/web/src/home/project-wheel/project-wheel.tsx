@@ -11,6 +11,7 @@ import { buttonReset } from "@tuja/ui/primitives/reset.stylex";
 import { border } from "@tuja/ui/tokens.stylex";
 import { useRef, useState } from "react";
 import { homeTokens } from "../home-layout.stylex.ts";
+import { HubGlow } from "../hub-glow/hub-glow.tsx";
 import { ProjectCard } from "./project-card.tsx";
 import { wheelLayout, wheelTokens } from "./project-wheel.stylex.ts";
 import { useFlywheel } from "./use-flywheel.ts";
@@ -41,6 +42,7 @@ export function ProjectWheel() {
   return (
     <div ref={rootRef} css={styles.root}>
       <div ref={wheelRef} css={styles.wheel}>
+        <HubGlow />
         <WheelRim ref={rimRef} slots={projects.length} />
         {projects.map(({ id, icon: Icon, tone, name }, slot) => (
           <button

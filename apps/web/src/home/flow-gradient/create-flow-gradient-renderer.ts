@@ -6,7 +6,7 @@ import glassSource from "./glass.glsl";
 import pageSource from "./page.glsl";
 import raysFragmentSource from "./rays.frag.glsl";
 import raysVertexSource from "./rays.vert.glsl";
-import type { FlowFrame } from "./run-flow-gradient";
+import type { FlowFrame, FlowRenderer } from "./run-flow-gradient";
 
 const FIELD_CELL = 6;
 const LIGHT_DENSITY = 1.25;
@@ -44,7 +44,9 @@ function uploadGrid(gl: WebGL2RenderingContext, columns: number, rows: number) {
  *
  * It returns `undefined` when the browser cannot compile the shaders.
  */
-export function createFlowGradientRenderer(gl: WebGL2RenderingContext) {
+export function createFlowGradientRenderer(
+  gl: WebGL2RenderingContext,
+): FlowRenderer | undefined {
   const canAddLight = Boolean(
     gl.getExtension("EXT_color_buffer_float") ??
     gl.getExtension("EXT_color_buffer_half_float"),
