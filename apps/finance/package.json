@@ -68,7 +68,7 @@
     "esm-env": "catalog:",
     "next": "catalog:",
     "pg": "^8.23.1",
-    "posthog-js": "^1.467.13",
+    "posthog-js": "^1.467.17",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-window": "^2.5.7",
