@@ -57,7 +57,7 @@
     "@tuja/ui": "workspace:*",
     "@vercel/blob": "^3.0.1",
     "@vercel/functions": "^4.0.9",
-    "ai": "^7.1.21",
+    "ai": "^7.1.23",
     "drizzle-orm": "^0.45.4",
     "esm-env": "catalog:",
     "fast-xml-parser": "^5.12.2",
