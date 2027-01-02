@@ -145,7 +145,8 @@ const styles = stylex.create({
       default: null,
       [wheelLayout.BESIDE]: `max(calc(28px + ${pageGutter.inlineStart}), calc((100vw - ${wheelTokens.radius} * 2 - 48px - 20rem) / 2))`,
     },
-    overflow: "clip",
+    // On a low phone an icon at the foot of the wheel reaches past this screen.
+    overflowX: "clip",
     // A finger that moves up or down scrolls the page, except along the rim.
     touchAction: "pan-y",
     userSelect: "none",
@@ -158,9 +159,9 @@ const styles = stylex.create({
     blockSize: `calc(${wheelTokens.radius} * 2)`,
     translate: {
       default: `0 calc(${homeTokens.screen} * 0.045)`,
-      // Clear of the blur under the buttons at the top.
+      // Between the blur under the buttons at the top and the toolbar at the foot.
       "@media (max-width: 599px) and (max-height: 640px) and (orientation: portrait)":
-        "0 54px",
+        "0 49px",
       [breakpoints.md]: `0 calc(${homeTokens.screen} * 0.015)`,
       [wheelLayout.BESIDE]: "0 0",
     },
