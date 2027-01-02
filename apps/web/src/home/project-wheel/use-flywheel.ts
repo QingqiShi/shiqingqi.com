@@ -3,16 +3,16 @@ import { px } from "@tuja/ui/motion/px";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { onLanding } from "../on-landing.ts";
 import { createFlywheel, throwDistance } from "./create-flywheel.ts";
+import { touchesRim } from "./touches-rim.ts";
 
 const ENTRY_SPEED = 12;
 /** A flick is short, so the wheel takes a little more from it than its speed. */
 const THROW_GAIN = 1.6;
 /** A press that moves less than this is a click, in CSS pixels. */
 const CLICK_SLOP = 6;
-/** The middle, where a finger scrolls the page: a part of the radius, and what an upright phone leaves beside it. */
-const HUB = 0.62;
-const SIDE = 76;
-const RIM = 0.72;
+/** Where a mouse or a pen turns the wheel about its hub: parts of the radius, to the side and in any direction. */
+const POINTER_SIDE = 0.62;
+const POINTER_RIM = 0.72;
 /** A finger that rests this long before it lifts does not throw the wheel. */
 const THROW_WINDOW_MS = 80;
 
@@ -214,17 +214,25 @@ export function useFlywheel(count: number, { root, wheel, rim, icons }: Refs) {
           return;
         }
         const { x, y } = toHub(event);
-        const distance = Math.hypot(x, y);
-        const isFarFinger =
-          event.pointerType === "touch" && distance > radius * 1.25;
+        const screen = rootElement.getBoundingClientRect();
+        const middle = event.clientX - x;
+        const onRim =
+          event.pointerType === "touch"
+            ? touchesRim(
+                { x, y },
+                {
+                  radius,
+                  left: screen.left - middle,
+                  right: screen.right - middle,
+                },
+              )
+            : Math.hypot(x, y) > radius * POINTER_RIM ||
+              Math.abs(x) > radius * POINTER_SIDE;
         drag = {
           id: event.pointerId,
           x: event.clientX,
           y: event.clientY,
-          onRim:
-            !isFarFinger &&
-            (distance > radius * RIM ||
-              Math.abs(x) > Math.min(radius * HUB, innerWidth / 2 - SIDE)),
+          onRim,
           start: { x: event.clientX, y: event.clientY, hubX: x, hubY: y },
           isMoving: false,
           trail: [],
@@ -275,8 +283,8 @@ export function useFlywheel(count: number, { root, wheel, rim, icons }: Refs) {
       },
       { signal },
     );
-    // A finger that follows the rim turns the wheel, also up and down at its
-    // sides. One that crosses the rim scrolls the page.
+    // A finger that follows the rim turns the wheel, also where the rim runs up
+    // and down. One that crosses the rim scrolls the page.
     rootElement.addEventListener(
       "touchmove",
       (event) => {
