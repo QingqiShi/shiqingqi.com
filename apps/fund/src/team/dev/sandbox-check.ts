@@ -531,12 +531,13 @@ async function main() {
     await checkBrowser(
       folders,
       {
+        agent: AGENT,
         files: [config.sourceFile],
-        planted: path.join(folders.files, "planted.md"),
+        teamFile: config.researchFile,
       },
       verdicts.judge.bind(verdicts),
     );
-    await checkBrowsersApart(folders, verdicts.judge.bind(verdicts));
+    await checkBrowsersApart(folders, AGENT.id, verdicts.judge.bind(verdicts));
     const { failures } = verdicts;
     console.log(
       failures === 0

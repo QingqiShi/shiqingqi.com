@@ -1,4 +1,3 @@
-import { browserTools } from "../browser-server.ts";
 import { BUILT_IN_TOOLS, SERVER, type AgentSessionCall } from "../team.ts";
 
 /** The read tools that the portfolio manager has. */
@@ -60,7 +59,6 @@ export function toolProblems(call: AgentSessionCall): string[] {
   const expected = [
     ...names.map((name) => `mcp__${SERVER}__${name}`),
     ...call.builtInTools,
-    ...browserTools(),
   ].toSorted();
   const problem = (what: string) => {
     problems.push(`${call.agent.id}: ${what}`);

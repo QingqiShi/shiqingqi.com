@@ -10,7 +10,6 @@ import type {
 } from "@tuja/agent-harness/types";
 import { z } from "zod";
 import { HARNESS_IDS } from "#src/fund/runner/harness-ids.ts";
-import { BROWSER_TOOL_NAMES } from "#src/team/browser-server.ts";
 import { LogsFolder } from "#src/team/logs-folder.ts";
 import { AGENT_MODELS } from "#src/team/model-preset.ts";
 import { pmAgent } from "#src/team/roster.ts";
@@ -63,6 +62,7 @@ function managerTools() {
     ),
     values: defaultValues(HARNESS_IDS.portfolioManager),
     log: () => {},
+    browser: true,
   }).map(({ name, inputSchema }) =>
     ownTool(
       name,
@@ -82,10 +82,6 @@ const FROM_SDK: Label = {
 const GIVEN_TOOLS = [
   givenTool("WebSearch", FROM_SDK),
   givenTool("WebFetch", FROM_SDK),
-  givenTool("browser", {
-    en: `The Playwright browser, with ${String(BROWSER_TOOL_NAMES.size)} actions. Playwright writes their descriptions.`,
-    zh: `Playwright 浏览器，共 ${String(BROWSER_TOOL_NAMES.size)} 个操作，说明由 Playwright 提供。`,
-  }),
   givenTool("Agent", FROM_SDK),
   givenTool("SendMessage", FROM_SDK),
   givenTool("Skill", FROM_SDK),
@@ -124,7 +120,6 @@ const TOOL_GROUPS = [
       "bash",
       "WebSearch",
       "WebFetch",
-      "browser",
     ],
   },
   {
@@ -175,7 +170,7 @@ const SUBAGENTS: HarnessSubagent[] = SUBAGENT_IDS.map((id) => ({
       title: { en: "Prompt", zh: "提示词" },
     },
   ],
-  tools: ["WebSearch", "WebFetch", "bash", "get_data", "browser"],
+  tools: ["WebSearch", "WebFetch", "bash", "get_data"],
 }));
 
 /** The fund's agents, as the Agents app shows them. */
