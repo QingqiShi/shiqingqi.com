@@ -32,7 +32,7 @@ export interface WrapDeps {
   error: () => Error | undefined;
   calls: RunningToolCalls;
   /** The agent called the tool; a call of a subagent it started is not counted. */
-  called: (name: string) => void;
+  called: (name: string, input: unknown) => void;
   /** A failure of the runner: stops every agent session. */
   fail: (error: unknown) => void;
 }
@@ -52,7 +52,7 @@ export function wrapTool(
       if (caller === "subagent" && !SUBAGENT_FUND_TOOLS.has(given.name)) {
         return answer(SUBAGENT_DENIED, true);
       }
-      if (caller === "agent") deps.called(given.name);
+      if (caller === "agent") deps.called(given.name, input);
       try {
         return await deps.calls.track(agentId, given.handler(input, extra));
       } catch (error) {

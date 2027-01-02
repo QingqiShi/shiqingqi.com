@@ -2,21 +2,20 @@ import {
   createSdkMcpServer,
   query,
   type HookCallback,
-  type McpSdkServerConfigWithInstance,
   type SDKMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import type { HarnessValues } from "@tuja/agent-harness/types";
 import { z } from "zod";
-import { AgentBrowsers } from "./agent-browsers.ts";
 import { agentEnv } from "./agent-env.ts";
 import { hasBrowser } from "./agent-tools.ts";
-import { BROWSER } from "./browser-server.ts";
 import { bySubagent, toolUseIdOf } from "./caller-of.ts";
 import { contextTokens } from "./context-tokens.ts";
 import { readCutAnswers } from "./find-transcript.ts";
 import type { ModelPreset } from "./model-preset.ts";
 import { toolName } from "./normalize-line.ts";
 import type { ProcessMetricsLog } from "./process-metrics-log.ts";
+import { closeBrowser } from "./run-in-sandbox.ts";
+import { shownTool } from "./shown-tool.ts";
 import { subagents } from "./subagents.ts";
 import { agentProcessDir, type TeamFolders } from "./team-folders.ts";
 import { skillNames, skillPluginDir } from "./team-skills.ts";
@@ -122,9 +121,7 @@ export class SdkAgentSessions implements AgentSessions {
     const model = preset.pm;
     /** The sub-agent that made each call that is on its way to a tool of the runner, by the call's id. */
     const bySubagents = new Map<string, string>();
-    const browsers = hasBrowser(builtInTools)
-      ? new AgentBrowsers(folders)
-      : undefined;
+    const browser = hasBrowser(builtInTools);
     const noteCaller: HookCallback = (input) => {
       if (
         input.hook_event_name === "PreToolUse" &&
@@ -132,9 +129,6 @@ export class SdkAgentSessions implements AgentSessions {
       ) {
         if (input.tool_name.startsWith(`mcp__${SERVER}__`)) {
           bySubagents.set(input.tool_use_id, input.agent_id);
-        }
-        if (input.tool_name.startsWith(`mcp__${BROWSER}__`)) {
-          browsers?.calledBy(input.tool_use_id, input.agent_id);
         }
       }
       return Promise.resolve({});
@@ -153,9 +147,12 @@ export class SdkAgentSessions implements AgentSessions {
             }
           : {},
       );
-    const closeBrowser: HookCallback = async (input) => {
-      if (input.hook_event_name === "SubagentStop") {
-        await browsers?.close(input.agent_id);
+    const closeStopped: HookCallback = async (input) => {
+      if (browser && input.hook_event_name === "SubagentStop") {
+        await closeBrowser(folders, {
+          id: agent.id,
+          subagentId: input.agent_id,
+        });
       }
       return {};
     };
@@ -172,13 +169,6 @@ export class SdkAgentSessions implements AgentSessions {
       transcripts?.composed(agent.id, prompt, [
         { kind: "program", text: prompt },
       ]);
-    }
-    let browserTools: McpSdkServerConfigWithInstance | undefined;
-    try {
-      browserTools = await browsers?.server();
-    } catch (error) {
-      await browsers?.closeAll();
-      throw failure(error instanceof Error ? error.message : String(error));
     }
     const feed = new TurnInput(prompt);
     let run: ReturnType<typeof query>;
@@ -216,7 +206,6 @@ export class SdkAgentSessions implements AgentSessions {
                 },
               })),
             }),
-            ...(browserTools === undefined ? {} : { [BROWSER]: browserTools }),
           },
           // `disableAllHooks` turns off the hooks of settings files and plugins, not these.
           hooks: {
@@ -224,11 +213,9 @@ export class SdkAgentSessions implements AgentSessions {
               { hooks: [noteCaller] },
               { matcher: "SendMessage", hooks: [keepToSubagents] },
             ],
-            SubagentStop: [{ hooks: [closeBrowser] }],
+            SubagentStop: [{ hooks: [closeStopped] }],
           },
-          agents: subagents(values, preset, {
-            browser: browsers !== undefined,
-          }),
+          agents: subagents(values, preset, { browser }),
           allowedTools: [...allowedTools],
           permissionMode: "dontAsk",
           cwd: agentProcessDir(folders, agent.id),
@@ -238,7 +225,6 @@ export class SdkAgentSessions implements AgentSessions {
       });
     } catch (error) {
       feed.close();
-      await browsers?.closeAll();
       throw failure(error instanceof Error ? error.message : String(error));
     }
     let failed: string | undefined;
@@ -308,7 +294,7 @@ export class SdkAgentSessions implements AgentSessions {
       for (const id of begun) call.onSubagent({ kind: "end", id });
       this.#running.delete(run);
       run.close();
-      await browsers?.closeAll();
+      if (browser) await closeBrowser(folders);
       if (startedId !== undefined) transcripts?.nudge(startedId);
     }
     if (this.#fatal) throw this.#fatal;
@@ -443,7 +429,11 @@ export function readMessage(
           const tool = toolName(block.name);
           const name = bySubagent ? `subagent:${tool}` : tool;
           if (bySubagent)
-            onSubagent({ kind: "tool", id: startedBy, name: tool });
+            onSubagent({
+              kind: "tool",
+              id: startedBy,
+              name: shownTool(tool, block.input),
+            });
           else if (!ours) onBuiltInTool(name);
           usage.toolCall(name);
           metrics.toolCall(agentId, name);

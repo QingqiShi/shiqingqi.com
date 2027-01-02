@@ -4,7 +4,7 @@ import { promptOf, valueOf } from "@tuja/agent-harness/value-of";
 
 /** What an agent is told about its browser. */
 const BROWSER = {
-  key: harnessKeys.prompt("browser"),
+  key: harnessKeys.prompt("playwright-cli"),
   title: { en: "Browser note", zh: "浏览器说明" },
   condition: {
     en: "Only when the agent has a browser. It has one in every real session, and none in a scenario test.",

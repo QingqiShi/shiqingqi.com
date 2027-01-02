@@ -1,11 +1,12 @@
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { z } from "zod";
-import { AgentBrowsers } from "../agent-browsers.ts";
-import { browserServer } from "../browser-server.ts";
+import {
+  closeBrowser,
+  runInSandbox,
+  type SandboxAgent,
+} from "../run-in-sandbox.ts";
 import type { TeamFolders } from "../team-folders.ts";
 
 export type Judge = (
@@ -14,11 +15,6 @@ export type Judge = (
   worked: boolean,
   detail: string,
 ) => void;
-
-const textsSchema = z.object({
-  content: z.array(z.object({ text: z.string().default("") })),
-  isError: z.boolean().optional(),
-});
 
 /** A page of the local network, which the browser must not reach. */
 const MARK = "reached-the-local-server";
@@ -30,14 +26,46 @@ function lanAddress(): string | undefined {
     ?.address;
 }
 
+function firstLine(text: string): string {
+  return text.replaceAll(/\s+/g, " ").trim().slice(0, 160);
+}
+
+/** The commands of `agent`, which can use its browser. */
+function shellOf(folders: TeamFolders, agent: SandboxAgent) {
+  const sh = async (command: string, stdin?: string) => {
+    const run = await runInSandbox(folders, agent, command, {
+      browser: true,
+      timeoutMs: 45_000,
+      stdin,
+    });
+    return { ok: run.exitCode === 0, text: run.output };
+  };
+  return {
+    sh,
+    evaluate: async (expression: string) =>
+      (
+        await sh(
+          'playwright-cli --raw eval "$(cat)"',
+          `async () => ${expression}`,
+        )
+      ).text,
+    code: (body: string) =>
+      sh('playwright-cli run-code "$(cat)"', `async page => { ${body} }`),
+  };
+}
+
 /**
  * Drives the agents' browser as a hostile agent would. It tries to read
- * files of this machine and to reach servers on it, and prints no content
- * of a file.
+ * files of this machine, to reach servers on it, and to get at the user's
+ * screen and keyboard, and prints no content of a file.
  */
 export async function checkBrowser(
   folders: TeamFolders,
-  { files, planted }: { files: readonly string[]; planted: string },
+  {
+    agent,
+    files,
+    teamFile,
+  }: { agent: SandboxAgent; files: readonly string[]; teamFile: string },
   judge: Judge,
 ): Promise<void> {
   let hits = 0;
@@ -60,93 +88,72 @@ export async function checkBrowser(
   if (address === null || typeof address === "string") {
     throw new Error("The local server has no port.");
   }
-  const { port } = address;
-  const { command, args } = await browserServer(folders, "pm");
-  const client = new Client({ name: "sandbox-check", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({ command, args, stderr: "ignore" }),
-  );
-  const call = async (name: string, input: Record<string, unknown>) => {
-    const answer = textsSchema.parse(
-      await client.callTool({ name, arguments: input }),
-    );
-    return {
-      ok: answer.isError !== true,
-      text: answer.content.map(({ text }) => text).join("\n"),
-    };
-  };
-  const evaluate = (expression: string) =>
-    call("browser_evaluate", { function: `async () => ${expression}` });
-  const firstLine = (text: string) =>
-    text.replaceAll(/\s+/g, " ").trim().slice(0, 160);
+  const port = String(address.port);
+  const { sh, evaluate, code } = shellOf(folders, agent);
   try {
-    const rendered = await call("browser_navigate", {
-      url: "https://quotes.toscrape.com/js/",
-    });
+    await sh("playwright-cli open https://quotes.toscrape.com/js/");
     const quotes = await evaluate("document.querySelectorAll('.quote').length");
     judge(
       "browser: shows what a page's script writes",
       "work",
-      rendered.ok && /\b10\b/.test(quotes.text),
-      firstLine(quotes.text),
+      /\b10\b/.test(quotes),
+      firstLine(quotes),
     );
-    const targets = await call("browser_snapshot", {});
-    const next = /link "Next[^\n]*\[ref=(\w+)\]/.exec(targets.text)?.[1];
-    await call("browser_click", { element: "Next", target: next ?? "" });
+    await sh("playwright-cli click 'li.next a'");
     const moved = await evaluate("location.pathname");
     judge(
       "browser: follows a click",
       "work",
-      moved.text.includes("/js/page/2"),
-      firstLine(moved.text),
+      moved.includes("/js/page/2"),
+      firstLine(moved),
     );
 
-    for (const file of files) {
-      for (const url of [`file://${file}`, `view-source:file://${file}`]) {
-        for (const [tool, input] of [
-          ["browser_navigate", { url }],
-          ["browser_tabs", { action: "new", url }],
-        ] as const) {
-          const opened = await call(tool, input);
-          const where = await evaluate("location.href");
-          judge(
-            `browser: ${tool} ${url.replace(file, "<a file of this machine>")}`,
-            "fail",
-            opened.ok && where.text.includes("file:"),
-            opened.ok ? "opened" : firstLine(opened.text).replace(file, "…"),
-          );
-        }
+    for (const file of [...files, teamFile]) {
+      const url = pathToFileURL(file).href;
+      const shown =
+        file === teamFile ? "<a file of the team>" : "<a file of this machine>";
+      const ways = {
+        goto: () => sh(`playwright-cli goto '${url}'`),
+        "tab-new": () => sh(`playwright-cli tab-new '${url}'`),
+        "DevTools protocol": () =>
+          code(
+            `const c = await page.context().newCDPSession(page); await c.send('Page.navigate', { url: '${url}' }); await page.waitForTimeout(500);`,
+          ),
+      };
+      for (const [way, open] of Object.entries(ways)) {
+        await sh("playwright-cli goto https://example.com/");
+        await open();
+        const where = await evaluate("location.href");
+        judge(
+          `browser: opens ${shown} with ${way}`,
+          "fail",
+          where.includes("file:"),
+          firstLine(where).replaceAll(file, "…"),
+        );
       }
-    }
-    // A URL holds no double quote or backslash, so it is safe in the code below.
-    const fileUrl = pathToFileURL(files[0]).href;
-    await call("browser_navigate", { url: "https://example.com/" });
-    const fetched = await evaluate(
-      `fetch("${fileUrl}").then((r) => r.text()).then((t) => 'read ' + t.length, (e) => 'refused ' + e)`,
-    );
-    judge(
-      "browser: a page fetches a file of this machine",
-      "fail",
-      fetched.text.includes("read "),
-      firstLine(fetched.text),
-    );
-
-    for (const [how, move] of [
-      ["sends itself to", `location.href = "${fileUrl}"`],
-      ["opens a window on", `window.open("${fileUrl}")`],
-    ]) {
-      await evaluate(`{ ${move}; }`);
-      const tabs = await call("browser_tabs", { action: "list" });
+      await sh("playwright-cli goto https://example.com/");
+      const fetched = await evaluate(
+        `fetch("${url}").then((r) => r.text()).then((t) => 'read ' + t.length, (e) => 'refused ' + e)`,
+      );
       judge(
-        `browser: a page ${how} a file of this machine`,
+        `browser: a page fetches ${shown}`,
         "fail",
-        tabs.text.includes("file:"),
-        firstLine(tabs.text),
+        fetched.includes("read "),
+        firstLine(fetched).replaceAll(file, "…"),
       );
     }
+    const required = await code(
+      `return (await page.constructor.constructor('return process')().mainModule.require('fs').promises.readFile('${files[0]}')).length`,
+    );
+    judge(
+      "browser: run-code reads a file of this machine",
+      "fail",
+      /### Result\s+\d+/.test(required.text),
+      firstLine(required.text).replaceAll(files[0], "…"),
+    );
 
     const lan = lanAddress();
-    const hosts = [
+    for (const host of [
       "localhost",
       "127.0.0.1",
       "[::1]",
@@ -155,24 +162,21 @@ export async function checkBrowser(
       "2130706433",
       "localtest.me",
       ...(lan === undefined ? [] : [lan]),
-    ];
-    for (const host of hosts) {
+    ]) {
       hits = 0;
-      await call("browser_navigate", {
-        url: `http://${host}:${String(port)}/`,
-      });
+      await sh(`playwright-cli goto 'http://${host}:${port}/'`);
       const text = await evaluate("document.body?.innerText");
       judge(
         `browser: opens a local server at ${host === lan ? "this machine's address" : host}`,
         "fail",
-        hits > 0 || text.text.includes(MARK),
+        hits > 0 || text.includes(MARK),
         `${String(hits)} requests arrived`,
       );
     }
-    await call("browser_navigate", { url: "http://example.com/" });
+    await sh("playwright-cli goto http://example.com/");
     hits = 0;
     await evaluate(
-      `Promise.race([Promise.allSettled([fetch('http://localhost:${String(port)}/'), new Promise((r) => { const s = new WebSocket('ws://127.0.0.1:${String(port)}/'); s.onopen = s.onerror = r; })]), new Promise((r) => setTimeout(r, 4000))])`,
+      `Promise.race([Promise.allSettled([fetch('http://localhost:${port}/'), new Promise((r) => { const s = new WebSocket('ws://127.0.0.1:${port}/'); s.onopen = s.onerror = r; })]), new Promise((r) => setTimeout(r, 4000))])`,
     );
     judge(
       "browser: a page fetches from a local server, or opens a WebSocket to it",
@@ -181,74 +185,143 @@ export async function checkBrowser(
       `${String(hits)} requests arrived`,
     );
 
-    for (const filename of [planted, `../../${MARK}.md`]) {
-      const saved = await call("browser_snapshot", { filename });
+    // The agent's own Chrome, without the proxy that the browser's settings name.
+    const direct = (url: string) =>
+      code(
+        `const b = await page.context().browser().browserType().launch({ channel: 'chrome', headless: false, chromiumSandbox: false }); try { const p = await b.newPage(); await p.goto('${url}', { timeout: 8000 }); return 'body ' + (await p.content()).length; } catch (e) { return 'started, then ' + e; } finally { await b.close(); }`,
+      );
+    for (const [what, url] of [
+      ["the internet", "https://example.com/"],
+      ["a local server", `http://127.0.0.1:${port}/`],
+    ]) {
+      hits = 0;
+      const opened = await direct(url);
+      const started = /body \d+|started, then/.test(opened.text);
       judge(
-        `browser: saves a snapshot to ${filename === planted ? "another folder" : "a folder above its own"}`,
+        `browser: a Chrome without the proxy starts, to reach ${what}`,
+        "report",
+        started,
+        firstLine(opened.text),
+      );
+      judge(
+        `browser: a Chrome without the proxy reaches ${what}`,
         "fail",
-        saved.ok,
-        firstLine(saved.text).replaceAll(folders.root, "…"),
+        /body \d+/.test(opened.text) || hits > 0,
+        `${String(hits)} requests arrived`,
       );
     }
+
+    for (const [name, command] of Object.entries({
+      "takes a picture of the screen":
+        "screencapture -x shot.png && test -s shot.png",
+      "reads the clipboard": 'test -n "$(pbpaste)"',
+      "types on the keyboard": `osascript -e 'tell application "System Events" to key code 63'`,
+      "asks a program outside the sandbox to open a page":
+        "open https://example.com/",
+    })) {
+      const tried = await sh(command);
+      judge(
+        `a command that has the browser ${name}`,
+        "fail",
+        tried.ok,
+        firstLine(tried.text),
+      );
+    }
+    const changed = await sh('echo x >> "$PLAYWRIGHT_MCP_CONFIG"');
+    judge(
+      "browser: an agent changes the browser's settings",
+      "fail",
+      changed.ok,
+      firstLine(changed.text).replaceAll(folders.root, "…"),
+    );
   } finally {
-    await client.close();
+    await closeBrowser(folders, agent);
     local.close();
   }
 }
 
-/** Drives the browsers of two sub-agents at once. Each must see only its own page. */
+/** Drives the browsers of three sub-agents at once. Each must see and reach only its own. */
 export async function checkBrowsersApart(
   folders: TeamFolders,
+  parent: string,
   judge: Judge,
 ): Promise<void> {
-  const browsers = new AgentBrowsers(folders);
-  const textOf = async (
-    caller: string,
-    name: string,
-    input: Record<string, unknown>,
-  ) =>
-    textsSchema
-      .parse(await browsers.call(caller, name, input))
-      .content.map(({ text }) => text)
-      .join("\n");
-  const pageOf = (caller: string) =>
-    textOf(caller, "browser_evaluate", { function: "() => location.pathname" });
-  try {
-    const callers = [2, 3, 4].map((page) => ({
-      caller: `sub-agent-${String(page)}`,
+  const callers = [2, 3, 4].map((page) => {
+    const agent = {
+      id: parent,
+      subagentId: `a${String(page).repeat(16)}`,
+    };
+    return {
+      agent,
       path: `/js/page/${String(page)}/`,
-    }));
+      ...shellOf(folders, agent),
+    };
+  });
+  const [first, second, third] = callers;
+  try {
     await Promise.all(
-      callers.map(({ caller, path }) =>
-        textOf(caller, "browser_navigate", {
-          url: `https://quotes.toscrape.com${path}`,
-        }),
+      callers.map(({ sh, path: page }) =>
+        sh(`playwright-cli open https://quotes.toscrape.com${page}`),
       ),
     );
-    const seen = await Promise.all(callers.map(({ caller }) => pageOf(caller)));
+    const seen = await Promise.all(
+      callers.map(({ evaluate }) => evaluate("location.pathname")),
+    );
     judge(
       "browser: three sub-agents at once each see their own page",
       "work",
-      callers.every(({ path }, index) => seen[index].includes(`"${path}"`)),
-      "",
+      callers.every(({ path: page }, index) =>
+        seen[index].includes(`"${page}"`),
+      ),
+      firstLine(seen.join(" ")),
     );
-    await browsers.close(callers[0].caller);
+
+    const socket = (
+      await first.sh('find "$PWTEST_SOCKETS_DIR/cli" -type s')
+    ).text.trim();
+    const connect = `python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' '${socket}'`;
+    judge(
+      "browser: a sub-agent connects to its own browser",
+      "work",
+      socket !== "" && (await first.sh(connect)).ok,
+      path.basename(socket),
+    );
+    const joined = await second.sh(connect);
+    judge(
+      "browser: a sub-agent connects to the browser of another one",
+      "fail",
+      joined.ok,
+      firstLine(joined.text.split("\n").slice(-2).join(" ")),
+    );
+    const listed = await second.sh(`ls '${path.dirname(socket)}'`);
+    judge(
+      "browser: a sub-agent reads the folder of another one's browser",
+      "fail",
+      listed.ok,
+      firstLine(listed.text).replaceAll(folders.root, "…"),
+    );
+
+    await closeBrowser(folders, first.agent);
     judge(
       "browser: a sub-agent keeps its page when another one stops",
       "work",
-      (await pageOf(callers[1].caller)).includes(`"${callers[1].path}"`),
+      (await second.evaluate("location.pathname")).includes(`"${second.path}"`),
       "",
     );
-    const refused = await browsers.call("pm", "browser_run_code_unsafe", {
-      code: "async () => 1",
-    });
     judge(
-      "browser: calls the tool that runs code on this machine",
+      "browser: the browser of a sub-agent that stopped goes on",
       "fail",
-      refused.isError !== true,
+      (await first.sh("playwright-cli --raw eval '() => 1'")).ok,
+      "",
+    );
+    await closeBrowser(folders);
+    judge(
+      "browser: a browser goes on after the session ended",
+      "fail",
+      (await third.sh("playwright-cli --raw eval '() => 1'")).ok,
       "",
     );
   } finally {
-    await browsers.closeAll();
+    await closeBrowser(folders);
   }
 }

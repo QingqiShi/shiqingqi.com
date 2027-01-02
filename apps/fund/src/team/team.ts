@@ -12,6 +12,7 @@ import { newTurn } from "./new-turn.ts";
 import type { MessageLogLine } from "./on-message-log-file.ts";
 import type { Roster, TeamAgent } from "./roster.ts";
 import { RunnerEvents } from "./runner-events.ts";
+import { shownTool } from "./shown-tool.ts";
 import { systemPrompt } from "./system-prompt.ts";
 import type { AgentTool, TeamOptions, Turn } from "./types.ts";
 import { Waiters } from "./waiters.ts";
@@ -416,8 +417,10 @@ export class Team {
       wrapTool(agent.id, given, {
         error: () => this.#error,
         calls: this.#toolCalls,
-        called: (name) => {
-          this.#runnerEvents.event("tool", agent.id, { name });
+        called: (name, input) => {
+          this.#runnerEvents.event("tool", agent.id, {
+            name: shownTool(name, input),
+          });
         },
         fail: (error) => {
           this.#fail(error);

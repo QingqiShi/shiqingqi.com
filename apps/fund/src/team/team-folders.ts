@@ -35,6 +35,9 @@ export const REPO_DIR = path.resolve(import.meta.dirname, "../../../..");
  *   can neither read nor write it.
  * - `agent-home`: the home folder of the agent sessions, with their
  *   transcripts. The sandbox can neither read nor write it.
+ * - `browser`: the agents' browser: its program, and a folder for each
+ *   browser that runs. An agent reads the program and writes only the folder
+ *   of its own browser.
  * - `former-team`: what the former team left in the other folders, moved
  *   aside once. The sandbox can neither read nor write it.
  */
@@ -47,6 +50,7 @@ export interface TeamFolders {
   workspace: string;
   agents: string;
   agentHome: string;
+  browser: string;
   formerTeam: string;
   /** The folders of other teams. No command in the sandbox can read them. A local team hides the real fund's folder, and the real fund's team hides the local one. */
   hidden: readonly string[];
@@ -80,6 +84,7 @@ export function teamFolders(
     workspace: path.join(root, "workspace"),
     agents: path.join(root, "agents"),
     agentHome: path.join(root, "agent-home"),
+    browser: path.join(root, "browser"),
     formerTeam: path.join(root, "former-team"),
     hidden: [DEFAULT_TEAM_DIR, DEV_TEAM_DIR].filter((dir) => dir !== root),
   };

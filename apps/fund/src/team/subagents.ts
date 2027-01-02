@@ -4,7 +4,6 @@ import { harnessKeys } from "@tuja/agent-harness/harness-keys";
 import type { HarnessValues } from "@tuja/agent-harness/types";
 import { choiceOf, promptOf, valueOf } from "@tuja/agent-harness/value-of";
 import { SERVER } from "./agent-tools.ts";
-import { browserTools } from "./browser-server.ts";
 import { AGENT_MODELS, type ModelPreset } from "./model-preset.ts";
 import { browserNote } from "./system-prompt.ts";
 
@@ -49,7 +48,7 @@ function definition(
       values,
       browserNote(values, browser, "\n\n"),
     ),
-    tools: browser ? [...TOOLS, ...browserTools()] : TOOLS,
+    tools: TOOLS,
   };
 }
 

@@ -127,7 +127,13 @@ function bashTool(
     folders,
     files,
     values,
-  }: { folders: TeamFolders; files: FolderSync; values: HarnessValues },
+    browser,
+  }: {
+    folders: TeamFolders;
+    files: FolderSync;
+    values: HarnessValues;
+    browser: boolean;
+  },
 ): AgentTool {
   return tool(
     "bash",
@@ -154,6 +160,7 @@ function bashTool(
           await runInSandbox(folders, by, command, {
             stdin,
             timeoutMs: timeoutSeconds * 1000,
+            browser,
           }),
           timeoutSeconds,
         );
@@ -332,6 +339,8 @@ export function workTools(
     afterCall?: AfterCall;
     values: HarnessValues;
     log: (line: string) => void;
+    /** Whether the agents' commands can use a browser. */
+    browser: boolean;
   },
 ): AgentTool[] {
   const site: SiteAccess = {

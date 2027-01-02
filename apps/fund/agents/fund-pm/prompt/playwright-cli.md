@@ -1,0 +1,1 @@
+You have a browser, which is the main way to read web pages, and a WebFetch tool, which is for a site that refuses the browser. The browser is Playwright's `playwright-cli`, which you run with bash. `playwright-cli --help` lists its commands.

@@ -38,6 +38,7 @@ beforeEach(() => {
     workspace: path.join(root, "workspace"),
     agents: path.join(root, "agents"),
     agentHome: path.join(root, "agent-home"),
+    browser: path.join(root, "browser"),
     formerTeam: path.join(root, "former-team"),
     hidden: [],
   };

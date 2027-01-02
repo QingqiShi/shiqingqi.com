@@ -5,7 +5,6 @@ import { HARNESS_IDS } from "#src/fund/runner/harness-ids.ts";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
-import { browserTools } from "./browser-server.ts";
 import { failedChecks, pmUnavailableNote } from "./finish-day.ts";
 import type { OpeningFacts } from "./load-opening-facts.ts";
 import { LogsFolder } from "./logs-folder.ts";
@@ -266,12 +265,11 @@ describe("what the portfolio manager sees", () => {
     }
   });
 
-  it("lets the agent session call exactly its tools, its browser and the built-in tools of the Claude Agent SDK, the Agent tool for sub-agents included", () => {
+  it("lets the agent session call exactly its tools and the built-in tools of the Claude Agent SDK, the Agent tool for sub-agents included", () => {
     expect(team.allowedTools(pm).toSorted()).toEqual(
       [
         ...[...own].map((name) => `mcp__fund__${name}`),
         ...team.builtInTools(),
-        ...browserTools(),
       ].toSorted(),
     );
     expect(team.builtInTools()).toContain("Agent");
@@ -346,21 +344,6 @@ describe("the sub-agents", () => {
     }
     expect([...SUBAGENT_FUND_TOOLS].toSorted()).toEqual(
       ["WebSearch", "WebFetch", "bash", "get_data"].toSorted(),
-    );
-  });
-
-  it("browse without the tools that run code or send files from outside the sandbox", () => {
-    for (const { tools = [] } of Object.values(
-      subagents(values, DEVELOPMENT_PRESET, { browser: true }),
-    )) {
-      expect(
-        tools.filter((name) => name.includes("browser")).toSorted(),
-      ).toEqual(browserTools().toSorted());
-    }
-    expect(browserTools()).not.toEqual(
-      expect.arrayContaining([
-        expect.stringMatching(/run_code|file_upload|browser_drop/),
-      ]),
     );
   });
 

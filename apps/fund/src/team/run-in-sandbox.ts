@@ -9,6 +9,14 @@ import {
   type SandboxRuntimeConfig,
 } from "@anthropic-ai/sandbox-runtime";
 import {
+  browserFolders,
+  browserMissing,
+  browserRules,
+  browserSetup,
+  closeBrowsers,
+  installBrowser,
+} from "./install-browser.ts";
+import {
   REPO_DIR,
   agentPrivateDir,
   agentWorkspaceDir,
@@ -82,6 +90,7 @@ function deniedReads(folders: TeamFolders): string[] {
     folders.workspace,
     folders.agents,
     folders.agentHome,
+    folders.browser,
     folders.formerTeam,
     ...TEMP_FOLDERS,
     ...folders.hidden,
@@ -219,26 +228,48 @@ function initialize(folders: TeamFolders): Promise<void> {
   return ready;
 }
 
-/** The proxy that carries the sandbox's traffic, for a program that must reach what a sandboxed command reaches and no more. Throws when there is none, so that no such program starts without it. */
-export async function sandboxProxy(
+let browserReady: Promise<{ failed?: string }> | undefined;
+
+/** Puts the browser's program in the team's folder, once in this process. A failure is an answer, because the agent can work without the browser. */
+function prepareBrowser(folders: TeamFolders): Promise<{ failed?: string }> {
+  browserReady ??= (async () => {
+    const port = SandboxManager.getProxyPort();
+    const password = SandboxManager.getProxyAuthToken();
+    if (port === undefined || password === undefined) {
+      throw new Error("The sandbox has no proxy.");
+    }
+    withRules(
+      await wrap("true", hostFilesystem(folders, { write: false })),
+      "",
+    );
+    await closeBrowsers(folders);
+    installBrowser(folders, {
+      server: `http://127.0.0.1:${String(port)}`,
+      username: "srt",
+      password,
+    });
+    return {};
+  })().catch((error: unknown) => ({
+    failed: error instanceof Error ? error.message : String(error),
+  }));
+  return browserReady;
+}
+
+/** Closes the browser of an agent or a sub-agent, or every browser when `agent` is not given. A later command can open a new one. */
+export function closeBrowser(
   folders: TeamFolders,
-): Promise<{ server: string; username: string; password: string }> {
-  await initialize(folders);
-  const port = SandboxManager.getProxyPort();
-  const password = SandboxManager.getProxyAuthToken();
-  if (port === undefined || password === undefined) {
-    throw new Error("The sandbox has no proxy.");
-  }
-  return {
-    server: `http://127.0.0.1:${String(port)}`,
-    username: "srt",
-    password,
-  };
+  agent?: SandboxAgent,
+): Promise<void> {
+  return closeBrowsers(
+    folders,
+    agent === undefined ? undefined : commandHome(folders, agent),
+  );
 }
 
 export async function resetSandbox(): Promise<void> {
   if (ready === undefined) return;
   ready = undefined;
+  browserReady = undefined;
   await SandboxManager.reset();
 }
 
@@ -331,9 +362,19 @@ function wrap(
   );
 }
 
+/** Adds `rules` at the end of the macOS sandbox profile in a wrapped command, where they win over the earlier ones. */
+function withRules(wrapped: string, rules: string): string {
+  const profile = /sandbox-exec -p '[^']*(?:'"'"'[^']*)*(?=')/;
+  if (!profile.test(wrapped) || rules.includes("'")) {
+    throw new Error("The sandbox library wraps a command in another way now.");
+  }
+  return wrapped.replace(profile, (found) => `${found}\n${rules}`);
+}
+
 /**
  * Runs `command` with bash in the sandbox of `agent`, in its workspace,
  * with a clean environment: no secret and nothing of the host's variables.
+ * With `browser`, the command can use the agent's browser.
  */
 export async function runInSandbox(
   folders: TeamFolders,
@@ -343,13 +384,27 @@ export async function runInSandbox(
     stdin,
     timeoutMs,
     maxOutput = 60_000,
-  }: { stdin?: string; timeoutMs?: number; maxOutput?: number } = {},
+    browser = false,
+  }: {
+    stdin?: string;
+    timeoutMs?: number;
+    maxOutput?: number;
+    browser?: boolean;
+  } = {},
 ): Promise<SandboxRun> {
   await initialize(folders);
   const home = commandHome(folders, agent);
   mkdirSync(home, { recursive: true });
   const tmp = path.join(home, AGENT_TMP);
-  const wrapped = await wrap(
+  const filesystem = agentFilesystem(folders, agent);
+  const failed = browser ? (await prepareBrowser(folders)).failed : undefined;
+  const opens = browser && failed === undefined;
+  if (opens) {
+    const { read, write } = browserFolders(folders, home);
+    filesystem.allowRead = [...(filesystem.allowRead ?? []), ...read];
+    filesystem.allowWrite = [...filesystem.allowWrite, ...write];
+  }
+  const plain = await wrap(
     [
       `export HOME=${quote(home)} TMPDIR=${quote(tmp)}`,
       // By default pip checks certificates with the system's trust service,
@@ -358,11 +413,14 @@ export async function runInSandbox(
       // pip can install.
       "export PIP_USE_DEPRECATED=legacy-certs",
       `mkdir -p "$HOME" "$TMPDIR"`,
+      ...(opens ? browserSetup(folders, home) : []),
+      ...(failed === undefined ? [] : browserMissing(failed)),
       `cd ${quote(home)} || exit 1`,
       command,
     ].join("\n"),
-    agentFilesystem(folders, agent),
+    filesystem,
   );
+  const wrapped = opens ? withRules(plain, browserRules(folders, home)) : plain;
   let output = "";
   let truncated = false;
   const take = (chunk: Buffer) => {
