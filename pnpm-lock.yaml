@@ -248,8 +248,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@vercel/functions':
-        specifier: ^4.0.8
-        version: 4.0.8
+        specifier: ^4.0.9
+        version: 4.0.9
       diff:
         specifier: ^10.0.1
         version: 10.0.1
@@ -420,8 +420,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@vercel/functions':
-        specifier: ^4.0.8
-        version: 4.0.8
+        specifier: ^4.0.9
+        version: 4.0.9
       ai:
         specifier: ^7.1.21
         version: 7.1.21(zod@4.6.7)
@@ -622,8 +622,8 @@ importers:
         specifier: ^1.41.1
         version: 1.41.1
       '@vercel/functions':
-        specifier: ^4.0.8
-        version: 4.0.8
+        specifier: ^4.0.9
+        version: 4.0.9
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.4)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(@upstash/redis@1.41.1)(pg@8.23.1)
@@ -815,8 +815,8 @@ importers:
         specifier: ^1.41.1
         version: 1.41.1
       '@vercel/functions':
-        specifier: ^4.0.8
-        version: 4.0.8
+        specifier: ^4.0.9
+        version: 4.0.9
       ai:
         specifier: ^7.1.21
         version: 7.1.21(zod@4.6.7)
@@ -1044,8 +1044,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1
       '@vercel/functions':
-        specifier: ^4.0.8
-        version: 4.0.8
+        specifier: ^4.0.9
+        version: 4.0.9
       ai:
         specifier: ^7.1.21
         version: 7.1.21(zod@4.6.7)
@@ -1246,8 +1246,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@vercel/functions':
-        specifier: ^4.0.8
-        version: 4.0.8
+        specifier: ^4.0.9
+        version: 4.0.9
       ai:
         specifier: ^7.1.21
         version: 7.1.21(zod@4.6.7)
@@ -5335,6 +5335,9 @@ packages:
   '@vercel/cli-config@0.6.4':
     resolution: {integrity: sha512-uzzTXQs08K3hrLRXQyk1d2D/5vc8+X4huEpi+p1q4kOka815Cruj2cuaQYeRqTOoxGSU6Vyzl7qTgEWq160g/Q==}
 
+  '@vercel/cli-config@0.6.5':
+    resolution: {integrity: sha512-GS0Mln18EqcFyjwAJwIG7CE82KdPciv14o8Pp0n0PABBJUEpOrYhA7epVo2i6nIYM5kTnNmxga6gVQgNiXrUGQ==}
+
   '@vercel/cli-exec@2.0.2':
     resolution: {integrity: sha512-aHF6cO0yruJlX3qAQ3PvPMmOE089gIeWCMFmfqSXOpFPtBaHkh8Tdf2+k7dFDW8qzjWNpG9i7vFNrsYO2m8ywA==}
     engines: {node: '>= 22'}
@@ -5343,8 +5346,8 @@ packages:
     resolution: {integrity: sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw==}
     engines: {node: '>= 22'}
 
-  '@vercel/functions@4.0.8':
-    resolution: {integrity: sha512-RsywMiyBhqSvBKWfxjUL6V+jiwWknMReBg6+rQQQU3zEsG8jEzDbHWGc5ZV5zQsCUDpqjhQa+FdoUI3A6k9Azw==}
+  '@vercel/functions@4.0.9':
+    resolution: {integrity: sha512-aZLsMzQkDYRDUT7Q0PEDWn0rU4V3mE4QjgwpsJjiqKHsv36KBl1IeUYzjFZ1N4XYS6lhVOTLnSFb92MgqDNeEg==}
     engines: {node: '>= 22'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
@@ -5361,6 +5364,10 @@ packages:
 
   '@vercel/oidc@6.0.8':
     resolution: {integrity: sha512-bP/o0Uv2viZ8hy9sz+aRDszVC49Jr9Z1gGfpBuRLCJSmXVHuXa2GOE1R+zgHjw9NTEd0KwFm6GPK7KXEdWitCg==}
+    engines: {node: '>= 22'}
+
+  '@vercel/oidc@6.0.9':
+    resolution: {integrity: sha512-WbU6r7cwL5ZV75lRgZnUzNyF3tsFdBdWQ6+Hr/AMwEzElwEurwSJxEGPsxj4ANWsl+Qj8ag2f5Fhs65onN9NVw==}
     engines: {node: '>= 22'}
 
   '@vercel/speed-insights@2.1.1':
@@ -12536,6 +12543,11 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
 
+  '@vercel/cli-config@0.6.5':
+    dependencies:
+      xdg-app-paths: 5.1.0
+      zod: 4.6.7
+
   '@vercel/cli-exec@2.0.2':
     dependencies:
       execa: 5.1.1
@@ -12544,9 +12556,9 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/functions@4.0.8':
+  '@vercel/functions@4.0.9':
     dependencies:
-      '@vercel/oidc': 6.0.8
+      '@vercel/oidc': 6.0.9
 
   '@vercel/oidc@6.0.4':
     dependencies:
@@ -12556,6 +12568,11 @@ snapshots:
   '@vercel/oidc@6.0.8':
     dependencies:
       '@vercel/cli-config': 0.6.4
+      '@vercel/cli-exec': 2.0.4
+
+  '@vercel/oidc@6.0.9':
+    dependencies:
+      '@vercel/cli-config': 0.6.5
       '@vercel/cli-exec': 2.0.4
 
   '@vercel/speed-insights@2.1.1(next@16.5.3(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
