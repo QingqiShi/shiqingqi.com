@@ -59,7 +59,7 @@
     "ai": "^7.1.21",
     "esm-env": "catalog:",
     "next": "catalog:",
-    "posthog-js": "^1.467.13",
+    "posthog-js": "^1.467.17",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-error-boundary": "^6.1.7",
