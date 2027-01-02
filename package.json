@@ -33,7 +33,7 @@
     "@tuja/eslint-plugin": "workspace:*",
     "@typescript/native": "catalog:",
     "eslint": "catalog:",
-    "eslint-config-turbo": "^2.11.17",
+    "eslint-config-turbo": "^2.11.18",
     "eslint-plugin-import-x": "^4.20.4",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-unicorn": "^81.0.2",
