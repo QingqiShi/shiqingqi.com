@@ -3,7 +3,6 @@ import { MailAccountAuthError } from "#src/assistant/mail/imap/mail-account-auth
 import { MoveUnsupportedError } from "#src/assistant/mail/imap/move-unsupported-error.ts";
 import type {
   FetchedMessage,
-  MailAccountAuth,
   ImapConnector,
   ImapSession,
 } from "#src/assistant/mail/imap/types.ts";
@@ -155,7 +154,7 @@ export function createFakeMailServer({
     };
   }
 
-  const connector: ImapConnector = (_server, auth: MailAccountAuth) => {
+  const connector: ImapConnector = (_server, auth) => {
     if (failure) return Promise.reject(failure);
     const accepted =
       auth.user === user &&

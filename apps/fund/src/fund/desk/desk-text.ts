@@ -51,7 +51,7 @@ export function deskText(write: (words: DeskWords) => string): DeskText {
   return { en: write(wordsIn("en")), zh: write(wordsIn("zh")) };
 }
 
-export const NO_SUCH_ORDER: DeskText = deskText(({ say }) =>
+export const NO_SUCH_ORDER = deskText(({ say }) =>
   say("There is no such order.", "没有这笔订单。"),
 );
 
@@ -65,11 +65,11 @@ export function orderNotOpen(order: Pick<Order, "status">): DeskText {
   );
 }
 
-export const SPLIT_ALREADY_CONFIRMED: DeskText = deskText(({ say }) =>
+export const SPLIT_ALREADY_CONFIRMED = deskText(({ say }) =>
   say("This split is already confirmed.", "这次拆股已经确认过了。"),
 );
 
-export const FRACTION_CASH: DeskText = deskText(({ say }) =>
+export const FRACTION_CASH = deskText(({ say }) =>
   say(
     "The cash for a fractional share must be zero or more, and a whole number of cents.",
     "零股折现金额必须不小于 0，精确到美分。",

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { t } from "@tuja/i18n";
-import type { PageProps, SupportedLocale } from "@tuja/i18n/types";
+import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { Skeleton } from "@tuja/ui/components/skeleton";
 import { justify } from "@tuja/ui/primitives/flex.stylex";
@@ -45,7 +45,7 @@ export default async function Page(
 ) {
   await connection();
   const params = await props.params;
-  const validatedLocale: SupportedLocale = validateLocale(params.locale);
+  const validatedLocale = validateLocale(params.locale);
   const searchParams = await props.searchParams;
 
   const { genres, matchMode, sort, mediaType, view } =

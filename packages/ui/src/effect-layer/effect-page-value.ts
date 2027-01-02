@@ -10,7 +10,6 @@ import type {
   EffectInput,
   EffectPointer,
   EffectScope as EffectScopeRecord,
-  ElementRange,
 } from "./types.ts";
 
 /**
@@ -89,8 +88,7 @@ export function effectRangeValues(
 ): EffectInput<typeof EffectRange>[] {
   return scopes.flatMap(({ ranges }) =>
     ranges.map(
-      ({ firstElement, elementCount }: ElementRange) =>
-        [firstElement, elementCount] as const,
+      ({ firstElement, elementCount }) => [firstElement, elementCount] as const,
     ),
   );
 }

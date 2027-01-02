@@ -16,7 +16,6 @@ import {
   type ScrollRegionWatch,
 } from "./create-scroll-region.ts";
 import { EFFECT_MARKS } from "./effect-content.ts";
-import type { EffectColor } from "./parse-css-color.ts";
 import { readPageBackdrop } from "./plan-scopes.ts";
 import {
   regionsOf,
@@ -129,7 +128,7 @@ export function trackElements(
   let queued = new Set<Measurable>();
   const root = document.documentElement;
   const regions = new Map<number, ScrollRegionWatch>();
-  let pageBackdrop: EffectColor = readPageBackdrop();
+  let pageBackdrop = readPageBackdrop();
   let followBackdrop = true;
   const isPageBox = (element: Element) =>
     element === root || element === document.body;

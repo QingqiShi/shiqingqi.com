@@ -11,7 +11,6 @@ import type {
   ReplicaTableWrites,
   ReplicaMeta,
   ReplicaPersistence,
-  ReplicaTables,
 } from "./types.ts";
 
 /**
@@ -20,7 +19,7 @@ import type {
  */
 export function createMemoryPersistence(): ReplicaPersistence {
   let meta: ReplicaMeta | null = null;
-  let tables: ReplicaTables = emptyReplicaTables();
+  let tables = emptyReplicaTables();
   let exchangeRates: ReadonlyMap<string, ExchangeRateRow> = new Map();
   const outbox = new Map<string, OutboxEntry>();
 

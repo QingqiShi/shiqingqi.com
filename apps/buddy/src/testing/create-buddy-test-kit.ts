@@ -2,10 +2,7 @@ import { randomUUID } from "node:crypto";
 import { buddyAuthStore } from "#src/server/auth/buddy-auth-store.ts";
 import { buddySessionCookie } from "#src/server/auth/buddy-session-cookie.ts";
 import { accounts } from "#src/server/db/schema.ts";
-import {
-  createTestDb,
-  type TestDb,
-} from "#src/server/db/testing/create-test-db.ts";
+import { createTestDb } from "#src/server/db/testing/create-test-db.ts";
 import { makeMacRegistry } from "#src/server/macs/make-mac-registry.ts";
 import { MemoryBuddyKv } from "#src/server/store/memory-buddy-kv.ts";
 
@@ -17,7 +14,7 @@ export const TEST_SECRET = "test-auth-secret";
  */
 export async function createBuddyTestKit(start = 1_800_000_000_000) {
   const clock = { now: start };
-  const db: TestDb = await createTestDb();
+  const db = await createTestDb();
   const kv = new MemoryBuddyKv(() => clock.now);
   const registry = makeMacRegistry({ kv, secret: TEST_SECRET });
 

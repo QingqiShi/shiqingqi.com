@@ -1,12 +1,7 @@
 import { px } from "@tuja/ui/motion/px";
 import type { RefObject } from "react";
 import { createLightDrawing } from "./create-light-drawing.ts";
-import {
-  createSnake,
-  START_LENGTH,
-  type Cell,
-  type Heading,
-} from "./create-snake.ts";
+import { createSnake, START_LENGTH, type Heading } from "./create-snake.ts";
 
 /**
  * `demo` is the snake that plays by itself until somebody takes it over. A
@@ -67,7 +62,7 @@ export function runLightSnake({
   let collected = 0;
   let size = { width: 0, height: 0, cell: 1, density: 1 };
   let snake = createSnake({ columns: 12, rows: 12 });
-  let previous: readonly Cell[] = snake.body;
+  let previous = snake.body;
   let progress = 0;
   let frame = 0;
   let last = 0;

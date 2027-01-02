@@ -129,7 +129,7 @@ export default async function Layout({
   params: Promise<{ locale: string; type: string; id: string }>;
 }) {
   const { locale } = await params;
-  const validatedLocale: SupportedLocale = validateLocale(locale);
+  const validatedLocale = validateLocale(locale);
   return (
     <>
       {children}

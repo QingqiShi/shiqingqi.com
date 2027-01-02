@@ -26,8 +26,7 @@ export async function segmentResponse<T>(
   },
 ): Promise<Response> {
   // The store answers 304 only to a strong etag, and a proxy may have made it weak.
-  const ifNoneMatch =
-    request.headers.get("If-None-Match")?.replace(/^W\//, "") ?? undefined;
+  const ifNoneMatch = request.headers.get("If-None-Match")?.replace(/^W\//, "");
   const stored = await blobs.read(pathname, ifNoneMatch);
   const headers = new Headers({ "Fund-Now": String(Date.now()) });
   if (stored === null) {

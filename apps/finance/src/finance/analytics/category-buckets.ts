@@ -99,7 +99,7 @@ export function categoryBuckets(
     ranked.length > SERIES_TONES.length
       ? SERIES_TONES.length - 1
       : ranked.length;
-  const tones: SeriesTone[] = new Array<SeriesTone>(count).fill("other");
+  const tones = new Array<SeriesTone>(count).fill("other");
   ranked.forEach((bucket, rank) => {
     if (rank < named) tones[bucket] = seriesToneAt(rank);
   });

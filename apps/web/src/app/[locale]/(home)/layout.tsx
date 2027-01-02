@@ -67,7 +67,7 @@ export default async function Layout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const validatedLocale: SupportedLocale = validateLocale(locale);
+  const validatedLocale = validateLocale(locale);
 
   if (!i18nConfig.locales.includes(validatedLocale)) {
     notFound();

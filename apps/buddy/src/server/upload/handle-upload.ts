@@ -93,7 +93,7 @@ export async function handleUpload(
   }
   const upload = parsed.data;
   const receivedAt = now();
-  const previous = parseSnapshot(storedSnapshot ?? null);
+  const previous = parseSnapshot(storedSnapshot);
   if (
     Math.abs(receivedAt - upload.at) > MAX_CLOCK_SKEW_MS ||
     (previous !== null && upload.at <= previous.at)

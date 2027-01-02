@@ -8,7 +8,7 @@ import {
   buildTransactionMutations,
   type BuildMutationsContext,
 } from "./build-transaction-mutations.ts";
-import { editorDraft, type EditorDraft } from "./editor-draft.ts";
+import { editorDraft } from "./editor-draft.ts";
 
 const ids = TEST_IDS;
 const MORTGAGE = "00000000-0000-4000-8000-0000000000c9";
@@ -56,7 +56,7 @@ function mortgagePayment(status: "posted" | "expected" = "posted") {
     amountMinor: 60_000,
     position: 1,
   };
-  const draft: EditorDraft = editorDraft("expense", "2026-09-01", {
+  const draft = editorDraft("expense", "2026-09-01", {
     amountText: "1000.00",
     accountId: ids.current,
     categoryId: ids.groceries,

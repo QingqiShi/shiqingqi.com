@@ -77,7 +77,7 @@ test.describe("the rail", () => {
     const railHeight = await page
       .getByRole("navigation", { name: "Finance" })
       .evaluate((nav) => {
-        let rail: HTMLElement | null = nav.parentElement;
+        let rail = nav.parentElement;
         while (rail !== null && getComputedStyle(rail).position !== "sticky") {
           rail = rail.parentElement;
         }
