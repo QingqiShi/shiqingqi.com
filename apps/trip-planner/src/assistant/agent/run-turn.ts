@@ -12,7 +12,7 @@ import {
 } from "ai";
 import "server-only";
 import { addStepUse } from "#src/ai/add-step-use.ts";
-import { emptyUse, type ModelUse } from "#src/ai/empty-use.ts";
+import { emptyUse } from "#src/ai/empty-use.ts";
 import { logAiRun } from "#src/ai/log-ai-run.ts";
 import {
   checkAttachments,
@@ -415,7 +415,7 @@ async function drive({
 }): Promise<TurnStatus> {
   const { db, userId, conversationId } = request;
   const started = performance.now();
-  const use: ModelUse = emptyUse();
+  const use = emptyUse();
   let stored = 0;
   let saving = Promise.resolve();
 

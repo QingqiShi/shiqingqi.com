@@ -1,14 +1,12 @@
 /**
- * Appends `params` to the URL as query string entries. It takes a concrete
- * type instead of the caller's generic `Parameters<T>[0]`. Inside a generic
- * function, that type resolves to the constraint's `never`, which cannot take
- * `{}` as a default when `params` is missing.
+ * Appends `params` to the URL as query string entries. It takes `unknown`
+ * instead of the caller's generic `Parameters<T>[0]`. Inside a generic
+ * function, that type resolves to the constraint's `never`, which
+ * no-unsafe-never refuses to pass as any concrete type.
  */
-function appendSearchParams(
-  url: URL,
-  params: Record<string, unknown> | undefined,
-) {
-  for (const [key, value] of Object.entries(params ?? {})) {
+function appendSearchParams(url: URL, params: unknown) {
+  if (typeof params !== "object" || params === null) return;
+  for (const [key, value] of Object.entries(params)) {
     if (value == null) continue;
 
     if (Array.isArray(value)) {

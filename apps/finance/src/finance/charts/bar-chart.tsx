@@ -206,10 +206,7 @@ export function BarChart({
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Enter" && active !== null && onActivate) {
       event.preventDefault();
-      onActivate(
-        active,
-        series.length === 1 ? series[0].key : (activeSeriesKey ?? null),
-      );
+      onActivate(active, series.length === 1 ? series[0].key : activeSeriesKey);
     } else {
       pick.onKeyDown(event);
     }

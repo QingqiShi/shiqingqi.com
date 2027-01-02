@@ -37,7 +37,6 @@ import type {
   ReplicaMeta,
   ReplicaPersistence,
   ReplicaRejection,
-  ReplicaTables,
 } from "./types.ts";
 
 /** A mutation as a caller writes it; the store gives it an id when it has none. */
@@ -82,7 +81,7 @@ export function createReplicaStore(options: ReplicaStoreOptions) {
     lastSyncedAt: null,
     exchangeRateCursor: null,
   };
-  let base: ReplicaTables = emptyReplicaTables();
+  let base = emptyReplicaTables();
   let exchangeRates: ReplicaExchangeRates = new Map();
   const writer = createReplicaWriter(persistence, (exchangeRateCursor) => {
     meta = { ...meta, exchangeRateCursor };

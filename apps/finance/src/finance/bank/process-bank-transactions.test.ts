@@ -7,7 +7,6 @@ import {
   createFailingLabellingModel,
   createLabellingModel,
   type ModelAnswer,
-  type PromptRow,
 } from "../ai/testing/create-labelling-model.ts";
 import { valuationRepository } from "../db/repositories/valuation-repository.ts";
 import {
@@ -142,9 +141,7 @@ function process(
 
 /** A model that answers each row by its description. */
 function modelFor(answers: Record<string, ModelAnswer | null>) {
-  return createLabellingModel(
-    (row: PromptRow) => answers[row.description] ?? null,
-  );
+  return createLabellingModel((row) => answers[row.description] ?? null);
 }
 
 async function transactionById(id: string) {

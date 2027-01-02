@@ -1,5 +1,5 @@
 import { t } from "@tuja/i18n";
-import type { PageProps, SupportedLocale } from "@tuja/i18n/types";
+import type { PageProps } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import type { Metadata } from "next";
 import { BASE_URL } from "#src/constants.ts";
@@ -65,7 +65,7 @@ export default async function Layout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const validatedLocale: SupportedLocale = validateLocale(locale);
+  const validatedLocale = validateLocale(locale);
   return (
     <Providers>
       <AIChatProvider locale={validatedLocale}>

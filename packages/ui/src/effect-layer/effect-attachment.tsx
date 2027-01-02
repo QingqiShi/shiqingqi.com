@@ -8,7 +8,6 @@ import {
 import {
   VIEWPORT_BOTTOM_ATTACHMENT,
   VIEWPORT_ATTACHMENT,
-  type EffectAttachmentRef,
 } from "./resolve-attachment.ts";
 import type { EffectSticky } from "./use-effect-sticky.ts";
 import type { ScrollRegionRef } from "./use-scroll-region.ts";
@@ -66,7 +65,7 @@ export function EffectAttachment({ value, children }: EffectAttachmentProps) {
   if (isContained) {
     return children;
   }
-  const declared: EffectAttachmentRef =
+  const declared =
     value === "viewport"
       ? VIEWPORT_ATTACHMENT
       : value === "viewport-bottom"

@@ -1,6 +1,5 @@
 import { t } from "@tuja/i18n";
 import { setLocale } from "@tuja/i18n/server-locale";
-import type { SupportedLocale } from "@tuja/i18n/types";
 import { validateLocale } from "@tuja/i18n/validate-locale";
 import { SiteNavigationStack } from "#src/site-shell/site-navigation-stack.tsx";
 
@@ -18,7 +17,7 @@ export default async function Layout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const validatedLocale: SupportedLocale = validateLocale(locale);
+  const validatedLocale = validateLocale(locale);
   // A layout can render before the root layout sets the locale, so it sets it too.
   setLocale(validatedLocale);
 

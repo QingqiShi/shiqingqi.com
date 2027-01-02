@@ -215,7 +215,10 @@ export function readInsets(
 ): Insets {
   // getComputedStyle gives the used px value for an `auto` inset on a
   // positioned box, so read the computed style map, which keeps `auto`.
-  if ("computedStyleMap" in box) {
+  // The DOM types give every Element this method, but jsdom and some engines
+  // lack it.
+  const styleMapSource: Partial<Pick<Element, "computedStyleMap">> = box;
+  if (styleMapSource.computedStyleMap) {
     const map = box.computedStyleMap();
     const read = (side: string) => map.get(side)?.toString() ?? "";
     return {

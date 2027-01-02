@@ -31,7 +31,7 @@ async function cities(locale: string) {
   }>(`cldr-dates-full@${CLDR}/main/${locale}/timeZoneNames.json`);
   const tree = file.main[locale]?.dates.timeZoneNames.zone;
   return (zone: string): string | undefined => {
-    let node: unknown = tree;
+    let node = tree;
     for (const part of zone.split("/")) {
       if (typeof node !== "object" || node === null) return undefined;
       node = Reflect.get(node, part);

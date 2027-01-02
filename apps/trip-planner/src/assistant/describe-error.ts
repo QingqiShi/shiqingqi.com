@@ -35,7 +35,7 @@ function codesOf(value: unknown): string[] {
  */
 export function describeError(error: unknown): string {
   const links: string[] = [];
-  let current: unknown = error;
+  let current = error;
   for (let depth = 0; depth < MAX_CAUSES && current != null; depth++) {
     const codes = codesOf(current);
     links.push(

@@ -49,7 +49,7 @@ interface ChecklistStore {
 
 function createStore(storageKey: string): ChecklistStore {
   const listeners = new Set<() => void>();
-  let snapshot: Record<string, boolean> = EMPTY;
+  let snapshot = EMPTY;
   let loaded = false;
 
   const notify = () => {

@@ -5,7 +5,7 @@ import type { StoredPreference } from "./types";
 // treats every snapshot as a change and loops infinitely.
 const EMPTY_PREFERENCES: ReadonlyArray<StoredPreference> = [];
 
-let cachedPreferences: ReadonlyArray<StoredPreference> = EMPTY_PREFERENCES;
+let cachedPreferences = EMPTY_PREFERENCES;
 let cachedContext: string | null = null;
 let cacheLoaded = false;
 let pendingLoad: Promise<string | null> | null = null;

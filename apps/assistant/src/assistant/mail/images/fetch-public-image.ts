@@ -154,7 +154,7 @@ export async function fetchPublicImage(
 ): Promise<FetchImageResult> {
   const lookup = guardedLookup(resolve, isAllowedAddress);
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  let next: string = raw;
+  let next = raw;
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const url = targetOf(next, isAllowedAddress);
