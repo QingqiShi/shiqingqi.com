@@ -1,1 +1,1 @@
-Sets a reminder for yourself for a date. The reminder is due from that date, and it stays due until you cancel it with cancel_reminder. get_reminders lists your reminders. At the start of each session, you are told how many of them are due.
+Sets a reminder for yourself for a date. The reminder is due from that date, and it stays due until you cancel it with the cancel tool. get_status lists your reminders. At the start of each session, you are told how many of them are due.

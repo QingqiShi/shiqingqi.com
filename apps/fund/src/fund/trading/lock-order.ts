@@ -13,7 +13,7 @@ export async function lockOrder(tx: FundDb, orderId: string): Promise<Order> {
     throw new ServerError(
       404,
       "no_such_order",
-      "There is no order with this id. get_status lists the open orders, and get_orders lists every order.",
+      "There is no order with this id. get_status lists the open orders, and orders.json in the logs folder has every order.",
     );
   }
   return order;

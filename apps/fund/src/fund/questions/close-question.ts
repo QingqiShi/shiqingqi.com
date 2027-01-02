@@ -45,7 +45,7 @@ export async function closeQuestion(
     throw new ServerError(
       409,
       "question_closed",
-      "This question was closed before, so its result stays as it is. Open a new question with open_question.",
+      "This question was closed before, so its result stays as it is. Open a new question with write_question.",
     );
   }
   const [closed] = await db

@@ -2,6 +2,7 @@ import { defaultValues } from "@tuja/agent-harness/default-values";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { HARNESS_IDS } from "#src/fund/runner/harness-ids.ts";
+import { MERGED_TOOLS } from "#src/fund/runner/merged-tools.ts";
 import { RUNNER_TOOL_INPUTS } from "#src/fund/runner/runner-tool-inputs.ts";
 import { RESEARCH_TOOLS } from "#src/research/research-tools.ts";
 import { fakeSourceProvider } from "#src/research/testing/fake-source-provider.ts";
@@ -62,6 +63,7 @@ const team = new Team({
  */
 const TOOL_NAMES = [
   ...Object.keys(RUNNER_TOOL_INPUTS),
+  ...Object.keys(MERGED_TOOLS),
   ...RESEARCH_TOOLS.map((researchTool) => researchTool.name),
   "run_code",
   "withdraw_order",
@@ -280,38 +282,23 @@ describe("what the portfolio manager sees", () => {
       [
         "bash",
         "get_data",
+        "look_at_page",
         "get_status",
-        "get_orders",
-        "get_trade_log",
-        "get_reminders",
+        "get_judgements",
+        "score_judgement",
+        "write_question",
+        "cancel",
+        "run_screen",
         "set_reminder",
-        "cancel_reminder",
-        "get_investor_notes",
-        "get_cases",
-        "get_views",
-        "get_cash_views",
-        "open_question",
-        "update_question",
-        "close_question",
-        "get_questions",
-        "get_scoreboard",
+        "plan_session",
         "place_order",
-        "cancel_order",
         "write_own_case",
         "write_watch_case",
         "write_pass_case",
-        "score_case",
         "write_view",
-        "score_view",
         "write_cash_view",
-        "score_cash_view",
-        "write_screen",
-        "get_screen",
         "write_summary",
         "edit_text",
-        "plan_session",
-        "cancel_planned_session",
-        "look_at_page",
       ].toSorted(),
     );
   });

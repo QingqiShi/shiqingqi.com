@@ -116,7 +116,11 @@ export class ScriptedSessions implements AgentSessions {
       const { symbol, verdict, note } = action.signOff;
       const orderId = this.#placed.get(symbol);
       if (verdict === "veto" && orderId !== undefined) {
-        await callNamed("cancel_order", { orderId, reason: note });
+        await callNamed("cancel", {
+          what: "order",
+          id: orderId,
+          reason: note,
+        });
       }
     } else {
       const { agent: _agent, ...remind } = action.remind;

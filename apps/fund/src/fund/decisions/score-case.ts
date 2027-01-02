@@ -32,7 +32,7 @@ export async function scoreCase(
     throw new ServerError(
       404,
       "unknown_case",
-      `There is no case version with the id ${id}. get_cases gives the id of each version.`,
+      `There is no case version with the id ${id}. get_judgements gives the id of each version.`,
     );
   }
   if (row.decision !== "own" || row.proofBy === null) {

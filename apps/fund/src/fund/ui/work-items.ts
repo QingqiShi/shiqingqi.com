@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { riskKey } from "../decisions/risk-key.ts";
+import { asServerCall } from "../runner/merged-tools.ts";
 import type { TranscriptEntry } from "../runner/transcript-entry.ts";
 import type { MessageLogLine } from "../views/load-team-session.ts";
 import { subagentOf, type StartedSubagent } from "./transcript-rows.ts";
@@ -108,7 +109,8 @@ export type ChatItem = {
   happenedAt: number;
 } & ({ line: MessageLogLine; work: null } | { line: null; work: WorkItem });
 
-function decisionOf({ name, input }: Of<"tool_use">): Decision | null {
+function decisionOf(entry: Of<"tool_use">): Decision | null {
+  const { name, input } = asServerCall(entry.name, entry.input);
   switch (name) {
     case "write_own_case":
     case "write_watch_case":
@@ -194,7 +196,7 @@ export function feedEntries(
       case "thinking":
         return entry.text.trim() === "" ? [] : [entry];
       case "tool_use":
-        return entry.name in DECIDED ||
+        return asServerCall(entry.name, entry.input).name in DECIDED ||
           entry.name === "SendMessage" ||
           subagentOf(entry) !== null
           ? [entry]

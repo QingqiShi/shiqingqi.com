@@ -1,0 +1,10 @@
+Returns your judgements. kind says which ones:
+
+- case: your judgement on one stock, to own, watch or pass. Without key, you get a list with the current case of each stock, grouped by kind. Each case has the stock's return since the case was written and the S&P 500's over the same days. An own or watch case also has its confidence, its main risk, expectedReturn, the stock's latest close and checkDates, which has every date on which something in the case is due to be checked. key is the stock's symbol.
+- view: your judgement on how the whole market, an industry or a group of businesses will change, as a map of cause and effect. The view named market is the one about the whole market. Without key, you get a list with the name, title and date of each view, in two groups: held and dropped. A held view also has its confidence, checkOn, and nextSignalBy, the earliest check date among its signals. key is the view's name.
+- cash_view: your judgement that keeps cash in the fund. You get every cash view, newest first. Each has the fund's cash share and the S&P 500's close when it was written, the S&P 500's return since, and its outcome once it is scored. It takes no key.
+- question: a question that you opened on a case or a view. Without key, you get the open questions in full, oldest first, and the closed ones, newest first, without their findings and answers. key is the question's id.
+
+The lists of cases and views leave out what each one says. With key, you get the current version in full, and one line with the id of each earlier version. With key and version, you get that version in full. A version has its outcome once it is scored. Older versions of cases and views can have other fields, or null in a field that did not exist yet.
+
+expectedReturn is what the stock gains when your judgement is right: how far the upside price is above the average cost of the fund's shares, in percent, by the upside date. For a stock that the fund does not hold, it is measured from the price at writing. It changes when you change the upside price, not when the share price moves.

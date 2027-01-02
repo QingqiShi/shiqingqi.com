@@ -1,1 +1,0 @@
-Returns the questions that you opened on your cases and views. Without id, the tool returns two lists: the open questions in full, the oldest first, and the closed ones, the newest first, each with its result and without its findings and its answer. With id, it returns that question in full.

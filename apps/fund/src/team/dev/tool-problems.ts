@@ -1,36 +1,19 @@
 import { BUILT_IN_TOOLS, SERVER, type AgentSessionCall } from "../team.ts";
 
-/** The read tools that the portfolio manager has. */
-const READ_TOOLS = [
+/** The tools that read and write the fund's records and orders. */
+const FUND_TOOLS = [
   "get_status",
-  "get_orders",
-  "get_trade_log",
-  "get_reminders",
-  "get_investor_notes",
-  "get_cases",
-  "get_views",
-  "get_cash_views",
-  "get_screen",
-  "get_scoreboard",
-  "get_questions",
-];
-
-/** The tools that write the fund's records and orders. */
-const WRITE_TOOLS = [
+  "get_judgements",
+  "run_screen",
   "place_order",
-  "cancel_order",
+  "cancel",
   "write_own_case",
   "write_watch_case",
   "write_pass_case",
-  "score_case",
   "write_view",
-  "score_view",
   "write_cash_view",
-  "score_cash_view",
-  "write_screen",
-  "open_question",
-  "update_question",
-  "close_question",
+  "write_question",
+  "score_judgement",
   "edit_text",
 ];
 
@@ -48,7 +31,7 @@ const FORMER_TOOLS = [
 
 /**
  * What is wrong with the tools of a turn. The portfolio manager must have
- * the read tools and the write tools, an allowed-tools list that matches
+ * the tools of the fund, an allowed-tools list that matches
  * its tools, and the built-in tools of the Claude Agent SDK. No turn may
  * have a tool of the former team, or a tool that returns the whole message
  * log.
@@ -79,9 +62,7 @@ export function toolProblems(call: AgentSessionCall): string[] {
   ) {
     problem("a tool returns the whole message log");
   }
-  const missing = [...READ_TOOLS, ...WRITE_TOOLS].filter(
-    (name) => !names.includes(name),
-  );
+  const missing = FUND_TOOLS.filter((name) => !names.includes(name));
   if (missing.length > 0) problem(`no ${missing.join(", ")}`);
   const former = FORMER_TOOLS.filter((name) => names.includes(name));
   if (former.length > 0) problem(`the former team's ${former.join(", ")}`);
