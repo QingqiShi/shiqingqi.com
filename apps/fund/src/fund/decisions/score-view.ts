@@ -19,7 +19,7 @@ export async function scoreView(
     throw new ServerError(
       404,
       "unknown_view",
-      `There is no view version with the id ${id}. get_views gives the id of each version.`,
+      `There is no view version with the id ${id}. get_judgements gives the id of each version.`,
     );
   }
   if (today < row.checkOn) {

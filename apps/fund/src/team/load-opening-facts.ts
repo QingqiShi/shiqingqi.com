@@ -218,7 +218,7 @@ export function scoreboardLines(
     `Spending: USD ${usd(spending.thisMonthUsd)} this month and USD ${usd(spending.last30DaysUsd)} over the last 30 days.`,
     passed.stocks.length === 0
       ? "Passed-on stocks: none yet."
-      : `Passed-on stocks: ${String(passed.beatSp500)} of ${String(passed.stocks.length)} beat the S&P 500 since the team passed on them${beaters.length === 0 ? "." : `: ${listed(beaters, (stock) => `${stock.symbol} by ${(stock.beatSp500ByPct ?? 0).toFixed(1)} points`, "get_scoreboard")}.`}`,
+      : `Passed-on stocks: ${String(passed.beatSp500)} of ${String(passed.stocks.length)} beat the S&P 500 since the team passed on them${beaters.length === 0 ? "." : `: ${listed(beaters, (stock) => `${stock.symbol} by ${(stock.beatSp500ByPct ?? 0).toFixed(1)} points`, "get_status with scoreboard: true")}.`}`,
     `Scores overdue: ${overdue.length === 0 ? "none" : overdue.join(" and ")}.`,
     `Purchase limit for one stock: ${String(purchaseLimit.limitPct)}% of the net value, from a hit rate of ${purchaseLimit.hitRate.toFixed(2)} (${String(purchaseLimit.hits)} of ${String(purchaseLimit.judged)} high-confidence cases to own a stock closed at or above the upside price on the upside date).`,
   ];
@@ -229,8 +229,8 @@ export function viewsLine({ heldViews }: OpeningFacts): string {
   const unmapped = heldViews.filter((view) => !view.hasMap);
   return [
     heldViews.length === 0
-      ? "Views held (get_views): none yet."
-      : `Views held (get_views): ${heldViews.map((view) => `${view.name} (${view.confidence} confidence)`).join(", ")}.`,
+      ? "Views held (get_judgements): none yet."
+      : `Views held (get_judgements): ${heldViews.map((view) => `${view.name} (${view.confidence} confidence)`).join(", ")}.`,
     ...(heldViews.some((view) => view.name === MARKET_VIEW)
       ? []
       : [
@@ -247,7 +247,7 @@ export function viewsLine({ heldViews }: OpeningFacts): string {
 /** The questions that the portfolio manager opened and has not closed, the oldest first. */
 export function questionsLine({ openQuestions }: OpeningFacts): string {
   if (openQuestions.length === 0) {
-    return "Open questions (get_questions): none.";
+    return "Open questions (get_judgements): none.";
   }
   const lines = openQuestions
     .slice(0, LISTED)
@@ -257,7 +257,7 @@ export function questionsLine({ openQuestions }: OpeningFacts): string {
     );
   const rest = openQuestions.length - lines.length;
   return [
-    "Open questions, the oldest first (get_questions):",
+    "Open questions, the oldest first (get_judgements):",
     ...lines,
     ...(rest > 0 ? [`- and ${String(rest)} more`] : []),
   ].join("\n");
@@ -285,7 +285,7 @@ export function changeLines(facts: OpeningFacts): string[] {
     list.length === 0
       ? []
       : [
-          `${label}: ${listed(list, (order) => `${order.symbol} ${order.side} (now ${order.status})`, "get_orders")} (get_orders).`,
+          `${label}: ${listed(list, (order) => `${order.symbol} ${order.side} (now ${order.status})`, "orders.json")} (orders.json).`,
         ];
   const counted = (n: number, line: string) => (n > 0 ? [line] : []);
   return [
@@ -297,32 +297,32 @@ export function changeLines(facts: OpeningFacts): string[] {
     ...(facts.viewsDue.length === 0
       ? []
       : [
-          `View check dates arrived, to score with score_view: ${listed(facts.viewsDue, (due) => `${due.name} version ${String(due.version)}, check on ${due.checkOn} (${due.id})`, "get_views")}.`,
+          `View check dates arrived, to score with score_judgement: ${listed(facts.viewsDue, (due) => `${due.name} version ${String(due.version)}, check on ${due.checkOn} (${due.id})`, "get_judgements")}.`,
         ]),
     ...(facts.signalsDue.length === 0
       ? []
       : [
-          `Signals of views due to check: ${listed(facts.signalsDue, (due) => `${due.name}, "${due.signal}" by ${due.checkBy}`, "get_views")}.`,
+          `Signals of views due to check: ${listed(facts.signalsDue, (due) => `${due.name}, "${due.signal}" by ${due.checkBy}`, "get_judgements")}.`,
         ]),
     ...(facts.proofDue.length === 0
       ? []
       : [
-          `Proof dates arrived, to score with score_case: ${listed(facts.proofDue, (due) => `${due.symbol} version ${String(due.version)}, proof by ${due.proofBy} (${due.id})`, "get_cases")}.`,
+          `Proof dates arrived, to score with score_judgement: ${listed(facts.proofDue, (due) => `${due.symbol} version ${String(due.version)}, proof by ${due.proofBy} (${due.id})`, "get_judgements")}.`,
         ]),
     ...(facts.wrongIfDue.length === 0
       ? []
       : [
-          `Wrong-if conditions due to check: ${listed(facts.wrongIfDue, (due) => `${due.symbol}, "${due.condition}" by ${due.checkBy}`, "get_cases")}.`,
+          `Wrong-if conditions due to check: ${listed(facts.wrongIfDue, (due) => `${due.symbol}, "${due.condition}" by ${due.checkBy}`, "get_judgements")}.`,
         ]),
     ...(facts.waitingForDue.length === 0
       ? []
       : [
-          `Waiting-for conditions of stocks on watch due to check: ${listed(facts.waitingForDue, (due) => `${due.symbol}, "${due.condition}" by ${due.checkBy}`, "get_cases")}.`,
+          `Waiting-for conditions of stocks on watch due to check: ${listed(facts.waitingForDue, (due) => `${due.symbol}, "${due.condition}" by ${due.checkBy}`, "get_judgements")}.`,
         ]),
     ...(facts.cashViewsDue.length === 0
       ? []
       : [
-          `Cash views to score with score_cash_view: ${listed(facts.cashViewsDue, (due) => `written on ${due.writtenOn}, check on ${due.checkOn} (${due.id})`, "get_cash_views")}.`,
+          `Cash views to score with score_judgement: ${listed(facts.cashViewsDue, (due) => `written on ${due.writtenOn}, check on ${due.checkOn} (${due.id})`, "get_judgements")}.`,
         ]),
     ...orderLine("Orders with a fill recorded", orders.filled),
     ...orderLine("Orders cancelled", orders.cancelled),
@@ -339,15 +339,15 @@ export function changeLines(facts: OpeningFacts): string[] {
         ]),
     ...counted(
       facts.investorNotes,
-      `Notes from the investor: ${String(facts.investorNotes)} (get_investor_notes).`,
+      `Notes from the investor: ${String(facts.investorNotes)} (get_status).`,
     ),
     ...counted(
       facts.dueReminders,
-      `Reminders due: ${String(facts.dueReminders)} (get_reminders).`,
+      `Reminders due: ${String(facts.dueReminders)} (get_status).`,
     ),
     ...counted(
       facts.deskNotes,
-      `Notes from the trading desk: ${String(facts.deskNotes)} (get_orders).`,
+      `Notes from the trading desk: ${String(facts.deskNotes)} (orders.json).`,
     ),
     ...counted(
       facts.unconfirmedSplits,

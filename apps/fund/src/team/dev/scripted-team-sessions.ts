@@ -260,7 +260,7 @@ async function main() {
         " Today is a trading day.",
       ) &&
       opening.includes(
-        "\n\nThe scoreboard (get_scoreboard):\n- Return after costs since the start",
+        "\n\nThe scoreboard (get_status with scoreboard: true):\n- Return after costs since the start",
       ) &&
       opening.includes("\n\nThis is the team's first session.\n\n") &&
       !opening.includes("screen") &&
@@ -269,7 +269,7 @@ async function main() {
     opening,
   );
   checks.check(
-    "N. get_screen saves its lists as a file in the research folder and says where the file is",
+    "N. run_screen stores conditions, saves its lists as a file in the research folder and says where the file is",
     /research folder at screen\/\S+\.json/.test(answer("screen")),
     answer("screen"),
   );
@@ -347,7 +347,7 @@ async function main() {
     answer("cancelled"),
   );
   checks.check(
-    "W. get_orders gives the quantity of each open order",
+    "W. get_status gives the quantity of each open order",
     /quantity: 2\b/.test(answer("orders")),
     answer("orders").slice(0, 300),
   );
@@ -399,7 +399,7 @@ async function main() {
   checks.check(
     "V. the PM's opening lists the views it holds, with their confidence",
     answer("d2-opening").includes(
-      `\n\nViews held (get_views): ${heldView} (medium confidence).\n`,
+      `\n\nViews held (get_judgements): ${heldView} (medium confidence).\n`,
     ),
     answer("d2-opening").slice(0, 1200),
   );
@@ -411,8 +411,8 @@ async function main() {
     answer("d2-opening").slice(0, 2400),
   );
   checks.check(
-    "R. a due reminder is counted in the PM's opening without its text, and get_reminders lists it",
-    answer("d2-opening").includes("- Reminders due: 1 (get_reminders).") &&
+    "R. a due reminder is counted in the PM's opening without its text, and get_status lists it",
+    answer("d2-opening").includes("- Reminders due: 1 (get_status).") &&
       !answer("d2-opening").includes(reminder) &&
       answer("d2-reminders").includes(reminder),
     answer("d2-opening").slice(0, 600),

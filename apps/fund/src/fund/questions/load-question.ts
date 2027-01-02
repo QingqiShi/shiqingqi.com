@@ -22,6 +22,6 @@ export function noSuchQuestion(): ServerError {
   return new ServerError(
     404,
     "no_such_question",
-    "There is no question with this id. get_questions lists the questions.",
+    "There is no question with this id. get_judgements lists the questions.",
   );
 }

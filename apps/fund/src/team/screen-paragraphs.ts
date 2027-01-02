@@ -189,7 +189,7 @@ function fileName(dir: string, at: Date): string {
 }
 
 /**
- * What the portfolio manager reads when it calls `get_screen`, from the
+ * What the portfolio manager reads when it calls `run_screen`, from the
  * server's answer. It saves both lists in a new file in the research folder, with the
  * market figures of each stock and the conditions that found them, but not
  * the reason for the conditions, which stocks the fund holds or any case,
@@ -205,7 +205,7 @@ export async function screenParagraphs(
   const { criteria, lists } = screenSchema.parse(answer);
   if (criteria === null) {
     return [
-      "The fund's screen has no conditions yet, so it cannot run. write_screen sets them.",
+      "The fund's screen has no conditions yet, so it cannot run. run_screen sets them with set.",
     ];
   }
   const conditions = `Your conditions, set on ${criteria.writtenOn}: ${criteria.conditions.map(conditionText).join("; ")}. Your reason: ${sentence(criteria.reason)}`;

@@ -1,0 +1,1 @@
+Records whether one version of a case to own, a view or a cash view was right or wrong, with a note on what showed it. You can score a version of a case from its proofBy date on, and a view or a cash view from its checkOn date on. Each version can be scored once. id is the id of the version, from get_judgements.

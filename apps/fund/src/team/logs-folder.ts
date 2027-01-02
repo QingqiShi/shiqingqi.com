@@ -308,9 +308,13 @@ export class LogsFolder {
       `${JSON.stringify({ format: MESSAGE_LOG_FILE_FORMAT, teamSessions: written }, null, 1)}\n`,
       new Date(),
     );
+    await this.#writeTrading();
+    return teamSessions.length;
+  }
+
+  async #writeTrading(): Promise<void> {
     await this.#json("orders.json", "get_orders", {});
     await this.#json("trade-log.json", "get_trade_log", {});
-    return teamSessions.length;
   }
 
   /**
@@ -395,13 +399,16 @@ export class LogsFolder {
     return append;
   }
 
-  /** Writes the orders and this session's file again. It never throws. */
-  async ordersChanged(): Promise<void> {
-    await this.#latest("orders", () =>
-      this.#keep("orders.json", () =>
-        this.#json("orders.json", "get_orders", {}),
-      ),
+  /** Writes the orders and the trade log again. It never throws. */
+  tradingRead(): Promise<void> {
+    return this.#latest("trading", () =>
+      this.#keep("the orders and the trade log", () => this.#writeTrading()),
     );
+  }
+
+  /** Writes the orders, the trade log and this session's file again. It never throws. */
+  async ordersChanged(): Promise<void> {
+    await this.tradingRead();
     await this.teamSessionChanged();
   }
 }

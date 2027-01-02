@@ -19,7 +19,7 @@ export async function scoreCashView(
     throw new ServerError(
       404,
       "unknown_cash_view",
-      `There is no cash view with the id ${id}. get_cash_views gives the id of each view.`,
+      `There is no cash view with the id ${id}. get_judgements gives the id of each view.`,
     );
   }
   if (today < row.checkOn) {

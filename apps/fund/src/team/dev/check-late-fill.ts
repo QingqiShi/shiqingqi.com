@@ -27,7 +27,7 @@ const LATER_NOTE = "[scripted] The rest filled the next morning.";
  * Records fills as the user would on the site after the scripted days, as
  * the broker reports them: first part of an open order, with a note; then a
  * note on the order alone; then the rest. The order stays open after the
- * partial fill and is filled after the rest. The PM's `get_orders` returns
+ * partial fill and is filled after the rest. The server's `get_orders` returns
  * both fills and both notes, and the PM's next first message counts the
  * notes. Returns that first message.
  */
@@ -87,7 +87,7 @@ export async function checkLateFill(
   );
   checks.check(
     "L. the PM's next first message counts the notes from the trading desk",
-    opening.includes("\n- Notes from the trading desk: 2 (get_orders)."),
+    opening.includes("\n- Notes from the trading desk: 2 (orders.json)."),
     opening,
   );
   return opening;

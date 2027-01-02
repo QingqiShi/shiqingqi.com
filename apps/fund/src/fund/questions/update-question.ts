@@ -33,7 +33,7 @@ export async function updateQuestion(
     throw new ServerError(
       409,
       "question_closed",
-      "This question is closed, so its findings stay as they are. Open a new question with open_question.",
+      "This question is closed, so its findings stay as they are. Open a new question with write_question.",
     );
   }
   const [updated] = await db

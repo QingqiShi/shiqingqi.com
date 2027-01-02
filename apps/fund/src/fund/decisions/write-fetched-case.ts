@@ -301,7 +301,7 @@ export async function writeFetchedCase(
               ? `The view ${name} is dropped.`
               : `There is no view named ${name}.`,
           )
-          .join(" ")} get_views lists the views; write_view writes one.`,
+          .join(" ")} get_judgements lists the views; write_view writes one.`,
       );
     }
     if (price.instrument !== null) {

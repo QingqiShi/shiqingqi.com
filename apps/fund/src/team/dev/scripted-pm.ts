@@ -270,16 +270,20 @@ export function scriptedPm({
 
     if (processIndex === PROCESS.day1Cut && turn === 1) {
       answers.set("d1-opening", prompt);
-      await tool("write_screen", {
-        conditions: [
-          { measure: "market_value_usd", above: 100_000_000_000 },
-          { measure: "return_on_capital_pct", above: 20 },
-        ],
-        movers: { movePct: 7, minMarketValueUsd: 10_000_000_000 },
-        reason:
-          "[scripted] Large companies that earn well on their capital, and the large ones that moved sharply.",
-      });
-      answers.set("screen", await tool("get_screen", {}));
+      answers.set(
+        "screen",
+        await tool("run_screen", {
+          set: {
+            conditions: [
+              { measure: "market_value_usd", above: 100_000_000_000 },
+              { measure: "return_on_capital_pct", above: 20 },
+            ],
+            movers: { movePct: 7, minMarketValueUsd: 10_000_000_000 },
+            reason:
+              "[scripted] Large companies that earn well on their capital, and the large ones that moved sharply.",
+          },
+        }),
+      );
       await writePlan(draftPlan);
       await tool("bash", {
         command: inOwnFolder(folders, pm.id, writeCommand(ownFile, ownText)),
@@ -300,7 +304,7 @@ export function scriptedPm({
       await aCase(tool, "AAPL", date, true);
       answers.set("order-aapl", await buy(tool, "AAPL", 2, date));
       answers.set("refused-no-case", await buy(tool, "NVDA", 2, date));
-      await tool("open_question", { symbol: "MSFT", question: openQuestion });
+      await tool("write_question", { symbol: "MSFT", question: openQuestion });
       await aCase(tool, "MSFT", date, false);
       answers.set("refused-no-bear-case", await buy(tool, "MSFT", 2, date));
       answers.set("refused-purchase-limit", await buy(tool, "AAPL", 200, date));
@@ -319,12 +323,13 @@ export function scriptedPm({
       answers.set("refused-main-risk", await buy(tool, "MSFT", 60, date));
       answers.set(
         "cancelled",
-        await tool("cancel_order", {
-          orderId: firstId(answers.get("order-aapl-big") ?? ""),
+        await tool("cancel", {
+          what: "order",
+          id: firstId(answers.get("order-aapl-big") ?? ""),
           reason: "[scripted] too large for now",
         }),
       );
-      answers.set("orders", await tool("get_orders", { status: ["open"] }));
+      answers.set("orders", await tool("get_status", {}));
       await writePlan(finalPlan);
       await tool("write_summary", { text: summaries[0] });
       return "[note-pm-d1-2] MSFT is bought as well.";
@@ -334,7 +339,7 @@ export function scriptedPm({
     }
     if (processIndex === PROCESS.day2 && turn === 1) {
       answers.set("d2-opening", prompt);
-      answers.set("d2-reminders", await tool("get_reminders", { due: true }));
+      answers.set("d2-reminders", await tool("get_status", {}));
       answers.set(
         "d2-own-file",
         await tool("bash", {

@@ -3,6 +3,12 @@ import type { HarnessValues } from "@tuja/agent-harness/types";
 import { toolDescription } from "@tuja/agent-harness/value-of";
 import { z } from "zod";
 import {
+  isMergedTool,
+  MERGED_TOOLS,
+  mergedRoute,
+  type MergedToolName,
+} from "#src/fund/runner/merged-tools.ts";
+import {
   CONCLUSION_MAX_CHARACTERS,
   RUNNER_TOOL_INPUTS,
   IF_WRONG_MAX,
@@ -51,53 +57,24 @@ import type { AgentTool } from "./team.ts";
 /** How long a bash command may run when the agent gives no timeout. */
 const DEFAULT_COMMAND_SECONDS = 900;
 
-const EVERY_AGENT: readonly RunnerToolName[] = [
-  "get_status",
-  "get_orders",
-  "get_trade_log",
-  "get_reminders",
+/** The server tools that the portfolio manager calls by their own names. */
+const DIRECT_TOOLS = [
   "set_reminder",
-  "cancel_reminder",
-  "get_cases",
-  "get_views",
-  "get_cash_views",
-  "get_scoreboard",
-];
+  "plan_session",
+  "place_order",
+  "write_own_case",
+  "write_watch_case",
+  "write_pass_case",
+  "write_view",
+  "write_cash_view",
+  "write_summary",
+  "edit_text",
+] as const satisfies readonly RunnerToolName[];
 
-/** The server tools that only the portfolio manager may use. The server enforces this too. */
-const BY_ROLE: Record<TeamAgent["role"], readonly RunnerToolName[]> = {
-  pm: [
-    "get_investor_notes",
-    "place_order",
-    "cancel_order",
-    "write_own_case",
-    "write_watch_case",
-    "write_pass_case",
-    "score_case",
-    "write_view",
-    "score_view",
-    "open_question",
-    "update_question",
-    "close_question",
-    "get_questions",
-    "write_cash_view",
-    "score_cash_view",
-    "write_screen",
-    "get_screen",
-    "write_summary",
-    "edit_text",
-    "plan_session",
-    "cancel_planned_session",
-  ],
-};
+const MERGED_NAMES = Object.keys(MERGED_TOOLS).filter(isMergedTool);
 
 /** After one of these, the runner rewrites the orders and today's message log file. */
 const ORDER_ACTIONS = new Set<RunnerToolName>(["place_order", "cancel_order"]);
-
-/** The server tools for an agent with `role`. They are the same in every working turn. */
-export function serverToolsFor(role: TeamAgent["role"]): RunnerToolName[] {
-  return [...EVERY_AGENT, ...BY_ROLE[role]];
-}
 
 function shapeOf(schema: z.ZodType): z.ZodRawShape {
   if (!(schema instanceof z.ZodObject)) {
@@ -264,26 +241,119 @@ export async function callForAgent(
   return forAgent(name, await server.call(name, input, agentId));
 }
 
-function serverTool(
+interface ServerToolDeps {
+  server: ServerClient;
+  logs: LogsFolder;
+  folders: TeamFolders;
+  afterCall?: AfterCall;
+  site: SiteAccess;
+  values: HarnessValues;
+}
+
+type Answer = ReturnType<typeof answer>;
+
+/** Makes one server call for the agent, with what the runner does after it. */
+async function callServer(
   agent: TeamAgent,
+  { name, input }: { name: RunnerToolName; input: unknown },
+  { server, logs, afterCall }: ServerToolDeps,
+): Promise<{ ok: boolean; body: unknown }> {
+  const result = await server.call(name, input, agent.id);
+  if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
+  const checked = forAgent(name, result);
+  if (checked.ok) afterCall?.(name, input, checked.body);
+  return checked;
+}
+
+/** The answer to a call that the server accepted: its body, and pictures of the pages that show a text that it saved. */
+async function savedAnswer(
   name: RunnerToolName,
-  {
-    server,
-    logs,
-    folders,
-    afterCall,
-    site,
-    values,
-  }: {
-    server: ServerClient;
-    logs: LogsFolder;
-    folders: TeamFolders;
-    afterCall?: AfterCall;
-    site: SiteAccess;
-    values: HarnessValues;
-  },
+  body: unknown,
+  site: SiteAccess,
+): Promise<Answer> {
+  const pages = shownOn(name, body);
+  if (pages === null) return answer(body);
+  return {
+    content: [...answer(body).content, ...(await savedTextShown(pages, site))],
+  };
+}
+
+function directTool(
+  agent: TeamAgent,
+  name: (typeof DIRECT_TOOLS)[number],
+  deps: ServerToolDeps,
 ): AgentTool {
-  const description = toolDescription(values, name, {
+  return tool(
+    name,
+    describedTool(deps.values, name),
+    shapeOf(RUNNER_TOOL_INPUTS[name].input),
+    async (input) => {
+      const { ok, body } = await callServer(agent, { name, input }, deps);
+      return ok ? savedAnswer(name, body, deps.site) : answer(body, true);
+    },
+  );
+}
+
+async function ranScreen(
+  agent: TeamAgent,
+  deps: ServerToolDeps,
+): Promise<Answer> {
+  const { ok, body } = await callServer(
+    agent,
+    { name: "get_screen", input: {} },
+    deps,
+  );
+  if (!ok) return answer(body, true);
+  const paragraphs = await screenParagraphs(body, {
+    dir: deps.folders.research,
+    ranAt: deps.server.now(),
+  });
+  return answer(paragraphs.join("\n\n"));
+}
+
+/** A tool that stands for several server tools. */
+function mergedTool(
+  agent: TeamAgent,
+  name: MergedToolName,
+  deps: ServerToolDeps,
+): AgentTool {
+  return tool(
+    name,
+    describedTool(deps.values, name),
+    shapeOf(MERGED_TOOLS[name]),
+    async (input) => {
+      const route = mergedRoute(name, input);
+      if ("problem" in route) return answer(route.problem, true);
+      const [first, ...others] = route.calls;
+      if (first.name === "get_screen") return ranScreen(agent, deps);
+      const { ok, body } = await callServer(agent, first, deps);
+      if (!ok) return answer(body, true);
+      if (name === "run_screen") {
+        const stored = await savedAnswer(first.name, body, deps.site);
+        const ran = await ranScreen(agent, deps);
+        return { ...ran, content: [...stored.content, ...ran.content] };
+      }
+      if (name !== "get_status") {
+        return savedAnswer(first.name, body, deps.site);
+      }
+      const extras: Record<string, unknown> = {};
+      for (const call of others) {
+        const more = await callServer(agent, call, deps);
+        if (!more.ok) return answer(more.body, true);
+        extras[
+          call.name === "get_scoreboard" ? "scoreboard" : "notesFromTheInvestor"
+        ] = more.body;
+      }
+      await deps.logs.tradingRead();
+      // The notes come first, because a long answer is cut at its end and no other tool gives them.
+      return answer({ ...extras, ...z.looseObject({}).parse(body) });
+    },
+  );
+}
+
+/** The description of a server tool, with the limits that it states. */
+function describedTool(values: HarnessValues, name: string): string {
+  return toolDescription(values, name, {
     maxConclusionCharacters: CONCLUSION_MAX_CHARACTERS,
     maxSteps: VIEW_STEPS_MAX,
     maxLinks: VIEW_LINKS_MAX,
@@ -295,38 +365,11 @@ function serverTool(
     maxLineStoryCharacters: LINE_STORY_MAX_CHARACTERS,
     maxIfWrongSteps: IF_WRONG_MAX,
   });
-  const shape = shapeOf(RUNNER_TOOL_INPUTS[name].input);
-  return tool(name, description, shape, async (input) => {
-    const result = await server.call(name, input, agent.id);
-    if (ORDER_ACTIONS.has(name)) await logs.ordersChanged();
-    const checked = forAgent(name, result);
-    if (!checked.ok) return answer(checked.body, true);
-    afterCall?.(name, input, checked.body);
-    const pages = shownOn(name, checked.body);
-    if (pages !== null) {
-      return {
-        content: [
-          ...answer(checked.body).content,
-          ...(await savedTextShown(pages, site)),
-        ],
-      };
-    }
-    return name === "get_screen"
-      ? answer(
-          (
-            await screenParagraphs(checked.body, {
-              dir: folders.research,
-              ranAt: server.now(),
-            })
-          ).join("\n\n"),
-        )
-      : answer(checked.body);
-  });
 }
 
 /**
  * The tools an agent uses for its own work: bash, get_data, look_at_page,
- * and the server tools for its role.
+ * and the tools that call the server.
  */
 export function workTools(
   agent: TeamAgent,
@@ -356,8 +399,7 @@ export function workTools(
       LOOK_AT_PAGE_INPUT.shape,
       ({ path }) => lookAtPage(path, site),
     ),
-    ...serverToolsFor(agent.role).map((name) =>
-      serverTool(agent, name, { ...deps, site }),
-    ),
+    ...MERGED_NAMES.map((name) => mergedTool(agent, name, { ...deps, site })),
+    ...DIRECT_TOOLS.map((name) => directTool(agent, name, { ...deps, site })),
   ];
 }

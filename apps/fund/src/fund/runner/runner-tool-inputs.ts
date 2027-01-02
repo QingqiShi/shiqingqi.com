@@ -95,7 +95,15 @@ const screenCondition = z
     "above must be less than below.",
   );
 
-const day = z.iso.date();
+/** A text that `format` accepts. Its JSON Schema names the format without the format's regular expression, which takes hundreds of tokens in an agent's context. */
+const formatted = (format: z.ZodType<string>, name: string) =>
+  z
+    .string()
+    .refine((text) => format.safeParse(text).success, `Invalid ${name}`)
+    .meta({ format: name });
+
+const day = formatted(z.iso.date(), "date");
+const id = formatted(z.uuid(), "uuid");
 const symbols = z.array(z.string().min(1)).min(1);
 const orderStatus = z.enum([
   "withdrawn",
@@ -326,16 +334,16 @@ export const RUNNER_TOOL_INPUTS = {
     }),
   },
   cancel_reminder: {
-    input: z.strictObject({ id: z.uuid(), note: z.string() }),
+    input: z.strictObject({ id, note: z.string() }),
   },
   plan_session: {
     input: z.strictObject({
-      startAt: z.iso.datetime({ offset: true }),
+      startAt: formatted(z.iso.datetime({ offset: true }), "date-time"),
       reason: z.string(),
     }),
   },
   cancel_planned_session: {
-    input: z.strictObject({ id: z.uuid() }),
+    input: z.strictObject({ id }),
   },
   get_status: {
     input: z.strictObject({}),
@@ -346,7 +354,7 @@ export const RUNNER_TOOL_INPUTS = {
   get_orders: {
     input: z.strictObject({
       status: z.array(orderStatus).optional(),
-      teamSessionId: z.uuid().optional(),
+      teamSessionId: id.optional(),
       symbol: z.string().min(1).optional(),
     }),
   },
@@ -391,7 +399,7 @@ export const RUNNER_TOOL_INPUTS = {
     }),
   },
   cancel_order: {
-    input: z.strictObject({ orderId: z.uuid(), reason: z.string() }),
+    input: z.strictObject({ orderId: id, reason: z.string() }),
   },
   write_own_case: {
     input: z.strictObject({
@@ -452,7 +460,7 @@ export const RUNNER_TOOL_INPUTS = {
     }),
   },
   score_case: {
-    input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
+    input: z.strictObject({ id, outcome, note: z.string() }),
   },
   write_view: {
     input: z.strictObject({
@@ -505,7 +513,7 @@ export const RUNNER_TOOL_INPUTS = {
     }),
   },
   score_view: {
-    input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
+    input: z.strictObject({ id, outcome, note: z.string() }),
   },
   open_question: {
     input: z.strictObject({
@@ -517,25 +525,25 @@ export const RUNNER_TOOL_INPUTS = {
   },
   update_question: {
     input: z.strictObject({
-      id: z.uuid(),
+      id,
       findings: z.string(),
     }),
   },
   close_question: {
     input: z.strictObject({
-      id: z.uuid(),
+      id,
       result: z.enum(["answered", "does_not_matter", "judged"]),
       answer: z.string(),
     }),
   },
   get_questions: {
-    input: z.strictObject({ id: z.uuid().optional() }),
+    input: z.strictObject({ id: id.optional() }),
   },
   write_cash_view: {
     input: z.strictObject({ view: z.string(), checkOn: day }),
   },
   score_cash_view: {
-    input: z.strictObject({ id: z.uuid(), outcome, note: z.string() }),
+    input: z.strictObject({ id, outcome, note: z.string() }),
   },
   get_cash_views: {
     input: z.strictObject({}),

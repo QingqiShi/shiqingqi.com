@@ -66,7 +66,7 @@ async function readSubject(
       throw new ServerError(
         404,
         "no_view",
-        `There is no view named ${name}. get_views lists the views.`,
+        `There is no view named ${name}. get_judgements lists the views.`,
       );
     }
     return { symbol: null, view: name };

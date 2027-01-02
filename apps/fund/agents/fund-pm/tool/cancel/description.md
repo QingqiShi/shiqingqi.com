@@ -1,0 +1,1 @@
+Cancels an open order, one of your reminders, or a planned session that has not started. what says which, and id is its id, from get_status. An order is cancelled at once, even one that you placed in an earlier session. An order and a reminder need a reason, which is kept. A session takes none.

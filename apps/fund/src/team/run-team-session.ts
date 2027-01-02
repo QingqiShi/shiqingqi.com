@@ -287,7 +287,7 @@ export function openingMessage(
   return [
     dateTimeLine(at),
     GOAL,
-    `The scoreboard (get_scoreboard):\n${bullets(scoreboardLines(facts.scoreboard))}`,
+    `The scoreboard (get_status with scoreboard: true):\n${bullets(scoreboardLines(facts.scoreboard))}`,
     viewsLine(facts),
     facts.previousSessionBegan === null
       ? changes.length === 0
